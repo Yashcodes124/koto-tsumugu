@@ -1,0 +1,8 @@
+{
+  "name": "KOTO — Japanese Editorial Language Studio",
+  "description": "A quiet, editorial Japanese language-learning studio built around typography, spatial clarity, and deliberate study modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  /* KOTO Font Families (2+1 Editorial Pairing) */
+  --font-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --font-sans: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* KOTO 60-30-10 Color System (Cool Archival Washi, Sumi Ink, Aizome Indigo, Shu Seal) */
+  --color-washi: #F6F7F5;
+  --color-paper: #FFFFFF;
+  --color-mist: #ECEEEB;
+  --color-hairline: #DFE2DD;
+  --color-hairline-strong: #C9CEC7;
+
+  --color-sumi: #141615;
+  --color-graphite: #454B48;
+  --color-ash: #656C68;
+
+  --color-aizome: #1E3A5F;
+  --color-aizome-hover: #152B47;
+  --color-aizome-soft: #EAF0F6;
+
+  --color-shu: #B33A2E;
+  --color-shu-hover: #922D23;
+  --color-shu-soft: #F9EDEB;
+
+  --color-tokiwa: #2B5942;
+  --color-tokiwa-soft: #EBF3EE;
+
+  --color-kitsune: #8A5D1F;
+  --color-kitsune-soft: #F6EFE4;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-washi);
+    color: var(--color-sumi);
+    scroll-behavior: smooth;
+    font-feature-settings: "palt" 1;
+  }
+
+  body {
+    overflow-x: hidden;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Precision Japanese ruby / furigana typography */
+  ruby {
+    ruby-align: center;
+  }
+
+  rt {
+    font-family: var(--font-sans);
+    font-size: 0.44em;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--color-ash);
+    line-height: 1;
+    user-select: none;
+  }
+}
+
+.writing-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Genkouyoushi subtle square practice grid */
+.kanji-grid-bg {
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
