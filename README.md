@@ -1,8 +1,31 @@
-# KOTO — Japanese Editorial Language Studio
+# KOTO — Japanese Adventure Learning
 
-**KOTO** (言葉) is a quiet, editorial Japanese language-learning studio built around print-inspired typography, generous *Ma* (間) negative space, and deliberate single-focus study modes.
+**KOTO** (言葉) is an interactive Japanese adventure language-learning application inspired by the playful clarity of Duolingo, the structured Japanese pedagogy of LingoDeer, and classic Japanese RPG world exploration.
 
-Currently in **Phase 1 (Design Foundation & Interactive Interface Shell)** — establishing the complete visual design system, responsive desktop/mobile navigation, learning dashboard, three configurable learning modes, and an interactive Phase 1 lesson preview.
+Learners travel across an illustrated Japanese world alongside **Mochi** (モチ) and a recurring cast of original local guides—progressing from **Hiragana Harbor** and **Katakana Market** through **Foundation Village** and **N5 Sakura District**, with visible milestones ahead in **N4 Kyoto** and **N3 Mountain Journey**.
+
+---
+
+## Product Highlights (Milestone 2: Product Transformation)
+
+- **Original Illustrated World & Cast:** Custom Gemini-generated anime-inspired world map, companion portraits (default & celebratory), and three scenic Japanese environments paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
+- **6-Destination Navigation:** Responsive desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Practice**, **Speaking**, **Review**, and **Profile**.
+- **Interactive Japanese Adventure Map:** Six clickable illustrated landmarks showing `Completed`, `Active`, `Available`, and `Locked` quests with animated transitions and environment showcases.
+- **Complete Foundation-to-N5 Curriculum (8 Playable Lessons):**
+  1. Hiragana Recognition (`あ・い・う・え・お`)
+  2. Basic Greetings (`あいさつ`)
+  3. Katakana Recognition (`カタカナの看板`)
+  4. Self-Introduction (`じこしょうかい`)
+  5. Basic Vocabulary (`まいにちのことば`)
+  6. Introductory Grammar (`〜は〜です・か`)
+  7. Particle Exercises (`は・を・に・で・の`)
+  8. Sentence Construction (`ぶんをつくろう`)
+- **Dedicated Learning Studios:**
+  - **Practice:** Separate interactive activities for *Vocabulary*, *Grammar*, *Kanji* (with readings & visual clues), and *Sentence Construction* (interactive word tiles).
+  - **Speaking:** Multi-turn RPG *Conversations*, visual *Pronunciation & Tokyo Pitch-Accent* contour guide, and audio-first *Listening Check* powered by browser `ja-JP` Speech Synthesis.
+  - **Review:** Spaced-repetition *Review Sanctuary* with audio, revealable meaning/examples, memory strength tracking, and XP rewards.
+  - **Profile:** Traveler rank, streak & XP stats, **Foundation → N5 → N4 → N3** progress bars, Achievement Medals, and a cleanly separated **JLPT N5 Readiness Assessment**.
+- **Supabase-Ready Data Layer:** Progress state is decoupled behind `ProgressRepository` (`src/services/progressRepository.ts`), currently backed by `localStorage` so Supabase can be swapped in without modifying UI components.
 
 ---
 
@@ -13,10 +36,12 @@ Currently in **Phase 1 (Design Foundation & Interactive Interface Shell)** — e
 | Framework | React 19 + TypeScript |
 | Build & Dev Server | Vite 8 (`port 3000`) |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`, `@theme` tokens in `src/index.css`) |
-| Icons | `lucide-react` |
-| Fonts | Google Fonts — *Shippori Mincho*, *Zen Kaku Gothic New*, *IBM Plex Mono* |
+| Motion | `motion` (`motion/react` with `<MotionConfig reducedMotion="user">`) |
+| Icons | `lucide-react` + custom SVG adventure emblems (`IllustrationIcons.tsx`) |
+| Audio | Web Speech API (`ja-JP` normal & slow speed) + Web Audio API feedback chimes |
+| Fonts | Google Fonts — *Outfit*, *Zen Maru Gothic*, *IBM Plex Mono* |
 | Unit Testing | Node built-in `node:test` + `node:assert/strict` executed via `tsx` |
-| Persistence (Phase 1) | Browser `localStorage` (`koto_phase1_state_v1`) |
+| Persistence (Current) | `LocalStorageProgressRepository` (`koto_adventure_progress_v1`) behind `ProgressRepository` |
 
 ---
 
@@ -24,43 +49,52 @@ Currently in **Phase 1 (Design Foundation & Interactive Interface Shell)** — e
 
 ```text
 .
-├── index.html                          # Entry HTML, metadata & Google Fonts
-├── metadata.json                       # Applet metadata & title
-├── package.json                        # Scripts & dependencies
-├── vite.config.ts                      # Vite + Tailwind v4 + asset copy plugin
+├── index.html                                  # Entry HTML, metadata & Google Fonts
+├── metadata.json                               # Applet metadata
+├── package.json                                # Scripts & dependencies
+├── vite.config.ts                              # Vite + Tailwind v4 + asset copy plugin
 ├── docs/
-│   ├── DESIGN_SYSTEM.md                # Colors, typography, Ma spacing & UI inventory
-│   ├── ARCHITECTURE.md                 # Navigation, modes, lesson flow & state
-│   └── PROGRESS_LOG.md                 # Phase-by-phase build & verification log
+│   ├── DESIGN_SYSTEM.md                        # Daylight Adventure tokens, typography, art assets & motion
+│   ├── ARCHITECTURE.md                         # App shell, views, curriculum engine, audio & repository layer
+│   └── PROGRESS_LOG.md                         # Milestone-by-milestone transformation & verification log
 └── src/
-    ├── main.tsx                        # React root mount
-    ├── App.tsx                         # Top-level view state & localStorage persistence
-    ├── index.css                       # Tailwind v4 @theme tokens, ruby & kanji grid rules
+    ├── main.tsx                                # React root mount
+    ├── App.tsx                                 # MotionConfig shell, 6-tab routing, lesson runner & repository sync
+    ├── index.css                               # Daylight Adventure palette, tactile RPG bevels & petal animations
     ├── types/
-    │   └── koto.ts                     # Core domain TypeScript interfaces
+    │   └── adventure.ts                        # Domain types for world map, lessons, exercises, reviews & progress
     ├── data/
-    │   └── kotoData.ts                 # Phase 1 seed lessons, modes, specimens & token specs
+    │   ├── assets.ts                           # Centralized manifest for generated Gemini artwork paths
+    │   ├── characters.ts                       # Recurring original cast (Mochi, Hana, Ren, Sora) & reaction lines
+    │   ├── curriculum.ts                       # 6 regions, 8 playable Foundation-N5 lessons, N4/N3 milestones & badges
+    │   ├── practiceData.ts                     # Vocabulary, Grammar, Kanji & Sentence Construction drills
+    │   └── speakingData.ts                     # Guided RPG conversations, pitch-accent words & listening prompts
+    ├── services/
+    │   └── progressRepository.ts               # Abstract ProgressRepository interface + localStorage implementation
     ├── utils/
-    │   ├── studyLogic.ts               # Pure WCAG contrast, Tokyo pitch contour & progress math
-    │   └── studyLogic.test.ts          # Unit tests for studyLogic.ts
-    ├── assets/images/                  # Generated editorial study & mode photography
+    │   ├── progression.ts                      # Pure unlock rules, XP/rank curve, review deck & achievement checks
+    │   ├── progression.test.ts                 # Deterministic unit tests for progression.ts
+    │   ├── audio.ts                            # Japanese Web Speech playback & Web Audio chime synthesizer
+    │   ├── studyLogic.ts                       # Reusable Tokyo pitch-accent contour math & WCAG helpers
+    │   └── studyLogic.test.ts                  # Unit tests for studyLogic.ts
+    ├── assets/images/                          # Generated anime-inspired world map, Mochi & environment artwork
     └── components/
         ├── layout/
-        │   └── Navigation.tsx          # Desktop 3-zone header, mobile bottom bar & footer
+        │   └── AppShell.tsx                    # Responsive desktop rail + mobile top/bottom tab navigation
+        ├── character/
+        │   └── CompanionAvatar.tsx             # Expressive Mochi portraits, cast SVG avatars & speech cards
         ├── ui/
-        │   ├── Button.tsx              # Primary, secondary, ghost & seal button variants
-        │   ├── EditorialCard.tsx       # Paper/washi cards & fallback-safe EditorialImage
-        │   └── ProgressIndicators.tsx  # LinearProgress, MasteryRing & VolumeSpineProgress
+        │   ├── AdventureMotion.tsx             # AnimatedProgressBar, FloatingPetals & CelebrationBurst
+        │   └── IllustrationIcons.tsx           # Custom Japanese adventure SVG emblems
         ├── lesson/
-        │   ├── FuriganaText.tsx        # Semantic <ruby>/<rt> with always/tap/hidden modes
-        │   ├── PitchAccentLine.tsx     # SVG Tokyo pitch-accent mora contour diagram
-        │   ├── KanjiSpecimenCard.tsx   # Gallery Kanji viewer with toggleable balance grid
-        │   └── LessonRowCard.tsx       # Numbered Volume I lesson row with progress & CTA
+        │   └── LessonRunnerView.tsx            # Explanation -> Examples -> Practice/Assessment -> Celebration
         └── views/
-            ├── DashboardView.tsx       # Editorial hero, archive KPIs, modes & margin rail
-            ├── ModesView.tsx           # 3-mode triptych, live specimen preview & configurator
-            ├── LessonPreviewView.tsx   # Working 2-step preview stage across all 3 modes
-            └── DesignSystemView.tsx    # Interactive Color & Ma, Typography & Components manual
+            ├── HomeView.tsx                    # Companion welcome, daily goal, streak, XP, continue CTA & side quests
+            ├── JourneyMapView.tsx              # Interactive illustrated Japan world map & region quest list
+            ├── PracticeView.tsx                # Vocabulary, Grammar, Kanji & Sentence Construction studio
+            ├── SpeakingView.tsx                # Conversations, Pronunciation pitch guide & Listening check
+            ├── ReviewView.tsx                  # Spaced-repetition recall sanctuary & concept strength list
+            └── ProfileView.tsx                 # Rank, stats, Foundation-to-N3 bars, badges & JLPT N5 check
 ```
 
 ---
@@ -77,20 +111,17 @@ npm run dev
 # Type-check with TypeScript
 npm run lint
 
-# Run pure-logic unit tests
-npx --yes tsx --test src/utils/studyLogic.test.ts
+# Run unit tests
+npx --yes tsx --test src/utils/progression.test.ts src/utils/studyLogic.test.ts
 
 # Production build
 npm run build
-
-# Preview production build
-npm run preview
 ```
 
 ---
 
 ## Documentation Index
 
-- **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Color tokens, WCAG contrast rules, 2+1 typography pairing, *Ma* spatial geometry, and reusable component inventory.
-- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — View routing, responsive desktop/mobile navigation contract, the three learning modes, interactive lesson flow, and live progress state.
-- **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Phase-by-phase build history, implemented vs. upcoming scope, and verification status.
+- **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure color system, typography, tactile RPG buttons, generated artwork catalog, character direction, and motion guidelines.
+- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, curriculum & progression model, lesson runner flow, audio system, and Supabase-ready repository abstraction.
+- **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Complete milestone history, implemented scope, and verification log.

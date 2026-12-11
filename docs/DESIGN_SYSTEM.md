@@ -1,79 +1,85 @@
-# KOTO Design System
+# KOTO — Japanese Adventure Learning Design System
 
-Visual and interaction specification for **KOTO — Japanese Editorial Language Studio**. All tokens are defined in [`src/index.css`](../src/index.css) and surfaced interactively inside the live app via [`src/components/views/DesignSystemView.tsx`](../src/components/views/DesignSystemView.tsx).
-
----
-
-## 1. Color System (60 / 30 / 10 Budget)
-
-KOTO uses a strictly cool-neutral archival palette inspired by Japanese bookmaking and natural pigments—never mixing warm and cool neutrals, and never conveying critical state through color alone.
-
-| Token (`src/index.css`) | Name (Japanese) | Hex | Budget | Primary Role | Contrast Pairing |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `--color-washi` | Washi Canvas (白練) | `#F6F7F5` | 60% Canvas | Primary page canvas | `16.91:1` (AAA) vs Sumi Ink |
-| `--color-paper` | Archival Paper (胡粉) | `#FFFFFF` | 60% Canvas | Elevated editorial cards & specimens | `18.18:1` (AAA) vs Sumi Ink |
-| `--color-mist` | Soft Mist | `#ECEEEB` | 30% Structure | Segmented tab rails & subtle hovers | Structural surface |
-| `--color-hairline` | Hairline Rule (薄鼠) | `#DFE2DD` | 30% Structure | 1px card boundaries & section rules | Structural divider |
-| `--color-hairline-strong` | Hairline Strong | `#C9CEC7` | 30% Structure | Secondary button borders & kanji grid frame | Structural divider |
-| `--color-sumi` | Sumi Ink (墨) | `#141615` | 30% Structure | Headlines, Kanji specimens, primary ink | `16.91:1` (AAA) vs Washi |
-| `--color-graphite` | Graphite Prose (消炭) | `#454B48` | 30% Structure | Body descriptions, translations, notes | `8.89:1` (AAA) vs Paper |
-| `--color-ash` | Stone Ash (灰汁) | `#656C68` | 30% Structure | Furigana ruby text, quiet unboxed metadata | `5.25:1` (AA) vs Paper |
-| `--color-aizome` | Aizome Indigo (藍染) | `#1E3A5F` | 10% Accent | Primary buttons, active navigation, pitch lines | `11.49:1` (AAA) vs White |
-| `--color-aizome-hover` | Aizome Hover | `#152B47` | 10% Accent | Primary action hover state | `14.54:1` (AAA) vs White |
-| `--color-aizome-soft` | Aizome Soft | `#EAF0F6` | 10% Accent | Selected option tint & active surfaces | Subtle highlight |
-| `--color-shu` | Shu Seal Crimson (朱) | `#B33A2E` | 10% Accent | Pitch downstep `┐` markers, seal buttons, errors | `5.83:1` (AA) vs White |
-| `--color-tokiwa` | Tokiwa Pine (常磐) | `#2B5942` | 10% Accent | Mastered/completed status (always paired with text + icon) | `8.13:1` (AAA) vs White |
-| `--color-kitsune` | Kitsune Ochre | `#8A5D1F` | 10% Accent | Reserved warm archival highlight | `5.75:1` (AA) vs White |
-
-> Contrast ratios in the live `System` tab are calculated programmatically via `getContrastRatio()` and `getWcagGrade()` in [`src/utils/studyLogic.ts`](../src/utils/studyLogic.ts).
+This document defines the visual language, color system, typography, illustration catalog, tactile game-UI primitives, and animation architecture for the **KOTO Japanese Adventure Learning** transformation.
 
 ---
 
-## 2. Typography Specification (2 + 1 Pairing)
+## 1. Visual Direction & Personality
 
-Loaded via Google Fonts in [`index.html`](../index.html) and mapped to Tailwind utilities in [`src/index.css`](../src/index.css). Proportional Japanese metrics (`font-feature-settings: "palt" 1`) are enabled globally.
+KOTO transitioned from a muted editorial magazine aesthetic to a **bright, encouraging Japanese daylight adventure world** inspired by Duolingo's tactile clarity, LingoDeer's structured Japanese presentation, and Studio Ghibli / Japanese RPG overworld storytelling.
 
-| Role | Font Family | Utility | Weight | Size & Rhythm | Usage |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Display & Literary Serif** | `Shippori Mincho` | `font-serif` | `400`, `500`, `600`, `700` | Hero: `2rem–2.75rem`, LH `1.18`; Headings: `1.25rem–1.625rem` | Wordmark, hero titles, section headings, Kanji canvases, literary Japanese passages |
-| **UI & Bilingual Body Sans** | `Zen Kaku Gothic New` | `font-sans` | `400`, `500`, `700` | Body: `14px–16px`, LH `1.5–1.85`; Meta: `12px–13px` | Controls, English prose, Japanese UI labels, `<rt>` furigana guides |
-| **Tabular Metrics & Specs** | `IBM Plex Mono` | `font-mono` | `400`, `500` | `11px–14px`, always paired with `tabular-nums` | Study durations, percentages, chapter indices (`01.`), pitch drop `[2]`, hex tokens |
-
-### Japanese Typesetting Rules
-- **Furigana (`<ruby>` / `<rt>`):** `rt` is set at `0.44em` in `Zen Kaku Gothic New`, `color: var(--color-ash)`. Containers using `FuriganaText` enforce `leading-[2.3]` so phonetic guides never collide across wrapped lines.
-- **Vertical Writing (`Tate-gaki`):** Supported via `.writing-vertical` (`writing-mode: vertical-rl; text-orientation: mixed;`) and demonstrated interactively in the `System → Typography` sandbox.
-- **Word Integrity:** Mixed English/Japanese headings (such as comprehension prompts in `LessonPreviewView`) use `[word-break:keep-all]` to prevent mid-word kana breaks, while headings globally apply `text-wrap: balance`.
+Core design principles:
+- **Warm & Encouraging:** Characters greet learners, explain concepts briefly, react visibly to correct and incorrect answers, and celebrate completed milestones without stern exam framing.
+- **60–30–10 Color Discipline:** Bright sky-washi daylight canvas (60%), crisp white elevated cards and subtle borders (30%), and vibrant Japanese-inspired accents reserved strictly for interactive actions, map beacons, and progress feedback (10%).
+- **Zero-Pill Metadata:** Status labels, tracks, and XP metadata use clean inline text separated by `·` rather than pill-badge clutter.
+- **Dual-Coded Semantic Feedback:** Correct, retry, locked, and active states always combine color with explicit iconography (`CheckCircle2`, `XCircle`, `Lock`, `Play`) and clear human text labels.
 
 ---
 
-## 3. Spatial & Structural Rules (*Ma* — 間)
+## 2. Color Tokens (`src/index.css`)
 
-- **Content Container:** Centered `max-w-[1200px]` canvas with responsive horizontal padding (`px-4 sm:px-6 lg:px-8`).
-- **Single-Level Elevation:** Cards use flat `1px solid #DFE2DD` hairline borders (`bg-paper` on `bg-washi`) without nested cards-within-cards or thick left accent bars.
-- **Radius Scale:** `4px` (`rounded-[4px]`) for buttons, inputs, tabs, and inner specimen frames; `6px` (`rounded-[6px]`) for outer editorial cards.
-- **Zero-Pill Metadata:** Static metadata (JLPT level, volume, duration, mode name) renders as unboxed inline text separated by typographic `·` dividers.
-- **Touch & Motion Budgets:** Interactive targets maintain `≥ 40px` height (`≥ 44px` on mobile bottom navigation). Micro-interactions animate only compositor properties (`transform`, `opacity`, colors) within `150ms` using `cubic-bezier(0.16, 1, 0.3, 1)`, honoring `prefers-reduced-motion`.
-
----
-
-## 4. Reusable Component Inventory
-
-### Primitive UI Components (`src/components/ui/`)
-
-| Component | File | Key Props | Notes |
+| Role | Token | Hex | Usage |
 | :--- | :--- | :--- | :--- |
-| `Button` | `src/components/ui/Button.tsx` | `variant?: 'primary' \| 'secondary' \| 'ghost' \| 'seal'`, `size?: 'sm' \| 'md' \| 'lg'`, `fullWidth?`, `iconLeft?`, `iconRight?` | Single-line (`whitespace-nowrap`), `focus-visible` Aizome outline, accessible disabled states. |
-| `EditorialCard` | `src/components/ui/EditorialCard.tsx` | `variant?: 'paper' \| 'washi' \| 'subtle'`, `padding?: 'none' \| 'md' \| 'lg'` | Archival sheet wrapper with hairline border. |
-| `EditorialImage` | `src/components/ui/EditorialCard.tsx` | `src`, `alt`, `caption?`, `aspectClass?`, `fallbackGlyph?`, `fallbackTitle?` | Sets `referrerPolicy="no-referrer"` and renders a styled typographic fallback if an image fails to load. |
-| `LinearProgress` | `src/components/ui/ProgressIndicators.tsx` | `value`, `label?`, `metaText?`, `tone?: 'aizome' \| 'tokiwa' \| 'sumi'` | `3px` hairline track with `role="progressbar"` and compositor `scaleX` fill. |
-| `MasteryRing` | `src/components/ui/ProgressIndicators.tsx` | `value`, `size?`, `label`, `sublabel?` | Minimalist SVG circular gauge with tabular percentage center. |
-| `VolumeSpineProgress` | `src/components/ui/ProgressIndicators.tsx` | `lessons`, `onSelectLesson?` | Archive bookshelf visual; each lesson is an interactive vertical book spine that fills proportionally. |
+| Dominant Canvas | `--color-canvas` | `#F6F8FC` | Crisp daylight sky-washi page ground |
+| Subtle Surface | `--color-canvas-subtle` | `#EDF2F9` | Locked cards, recessed trays, secondary tints |
+| Structural Card | `--color-surface` | `#FFFFFF` | Primary cards, lesson stage, sidebar rail |
+| Hairline Border | `--color-border-soft` | `#DCE4F0` | Card edges, dividers, tile outlines |
+| Primary Ink | `--color-ink` | `#172033` | Display titles, Japanese script, primary text |
+| Secondary Ink | `--color-ink-secondary` | `#475569` | Body prose, supporting descriptions |
+| Muted Ink | `--color-ink-muted` | `#64748B` | Captions, romaji hints, metadata |
+| Primary CTA / Active | `--color-torii` / `--color-torii-dark` | `#E5484D` / `#C23035` | Torii Vermilion primary quest actions & active beacons |
+| Brand / Navigation | `--color-indigo-wave` / `--color-indigo-deep` | `#2563EB` / `#1D4ED8` | Indigo Wave navigation active state, audio buttons, tiles |
+| Mastery / Correct | `--color-matcha` / `--color-matcha-dark` | `#16A34A` / `#15803D` | Completed quests, positive feedback, speaking studio |
+| Streak / XP / Caution | `--color-yuzu` / `--color-yuzu-bright` | `#D97706` / `#F59E0B` | Streaks, XP rewards, gentle retry encouragement |
+| N5 Accent | `--color-sakura` | `#DB2777` | Sakura District highlights & achievement banners |
+| Harbor Accent | `--color-sky-harbor` | `#0284C7` | Hiragana Harbor & Foundation track bars |
 
-### Japanese Lesson Components (`src/components/lesson/`)
+---
 
-| Component | File | Key Props | Notes |
+## 3. Typography (2+1 System)
+
+Loaded via Google Fonts in `index.html`:
+
+1. **Display & UI Headings:** `Outfit` (`500`, `600`, `700`, `800`) — Friendly geometric headings with `text-wrap: balance` to prevent orphan words.
+2. **Body & Japanese Script:** `Zen Maru Gothic` (`400`, `500`, `700`) — Softly rounded, highly legible Hiragana, Katakana, Kanji, and English prose.
+3. **Metrics & Romaji:** `IBM Plex Mono` (`500`, `600`) paired with `.tabular-nums` (`font-variant-numeric: tabular-nums`) for XP, streaks, progress ratios, and romaji cues.
+
+---
+
+## 4. Tactile Game-UI Primitives
+
+Defined in `src/index.css`:
+- **`.btn-tactile-torii`**, **`.btn-tactile-indigo`**, **`.btn-tactile-matcha`:** Crisp `4px` bottom bevel buttons that press down smoothly (`translateY(2px)`) in `140ms` using `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **`.tile-tactile`:** Interactive option cards and Japanese sentence-building word tiles with `2px` border + `4px` tactile bottom edge and Indigo hover highlight.
+- **Measured Media Scrims:** Environment backdrops on `HomeView` and `JourneyMapView` apply high-contrast bottom scrims (`from-[#0F172A]/92 via-[#0F172A]/45 to-transparent`) so white captions remain legible over sunlit illustrations.
+
+---
+
+## 5. Generated Artwork & Cast Catalog (`src/data/assets.ts`)
+
+All primary illustrations were generated with Gemini image generation and saved locally under `src/assets/images/` (copied into `dist/src/assets` during production builds via `vite.config.ts`):
+
+| Asset Key | File | Aspect | Role |
 | :--- | :--- | :--- | :--- |
-| `FuriganaText` | `src/components/lesson/FuriganaText.tsx` | `segments: RubySegment[]`, `policy?: 'always' \| 'tap' \| 'hidden'` | Semantic `<ruby>` renderer; `tap` mode turns each Kanji segment into an accessible toggle button with a tight dotted baseline underline. |
-| `PitchAccentLine` | `src/components/lesson/PitchAccentLine.tsx` | `word: PitchWord`, `compact?` | SVG Tokyo pitch contour rendered from `buildPitchContour()`; marks downstep mora in Shu Crimson with `┐` and shows particle `が`. |
-| `KanjiSpecimenCard` | `src/components/lesson/KanjiSpecimenCard.tsx` | `specimen: KanjiSpecimen`, `onPractice?` | Gallery Kanji canvas with toggleable 4-quadrant `.kanji-grid-bg` balance grid, Furigana toggle, On/Kun readings, and radical breakdown. |
-| `LessonRowCard` | `src/components/lesson/LessonRowCard.tsx` | `lesson: CuratedLesson`, `onOpen` | Horizontal lesson list row with editorial numbering, status icon + text label, `LinearProgress`, and contextual action (`Review` / `Resume` / `Preview`). |
+| `worldMap` | `koto_world_map_1797011291668.jpg` | `16:9` | Interactive Japanese adventure map spanning all 6 regions |
+| `companionMochi` | `koto_companion_mochi_1797011291594.jpg` | `1:1` | Mochi (Shiba-fox spirit guide) welcoming portrait |
+| `companionCelebrate` | `koto_companion_celebrate_1797011294213.jpg` | `1:1` | Mochi leaping in victory with sakura petals & origami stars |
+| `envHarborMarket` | `koto_env_harbor_market_1797011294885.jpg` | `16:9` | Hiragana Harbor & Katakana Market coastal boardwalk scene |
+| `envSakuraVillage` | `koto_env_sakura_village_1797011295361.jpg` | `16:9` | Foundation Village & N5 Sakura District blossom bridge scene |
+| `envKyotoMountain` | `koto_env_kyoto_mountain_1797011296226.jpg` | `16:9` | N4 Kyoto torii path & N3 Mountain Journey alpine vista |
+
+### Original Character Cast (`src/data/characters.ts` & `src/components/character/CompanionAvatar.tsx`)
+- **Mochi (`モチ`):** Primary learning companion using generated portraits with mood-driven animated rings and poses (`happy`, `explaining`, `encouraging`, `celebrating`, `listening`).
+- **Hana (`ハナ`):** Harbor baker & market host (custom illustrated SVG portrait) guiding Hiragana Harbor & Katakana Market.
+- **Ren (`レン`):** Lantern-maker & storyteller (custom illustrated SVG portrait) guiding Foundation Village & N5 Sakura District.
+- **Sora (`ソラ`):** Mountain trail guide (custom illustrated SVG portrait) previewing N4 Kyoto & N3 Mountain Journey.
+
+---
+
+## 6. Animation & Reduced Motion (`src/components/ui/AdventureMotion.tsx`)
+
+All Motion animations live inside `<MotionConfig reducedMotion="user">` in `src/App.tsx` and animate compositor-only properties (`transform`, `opacity`):
+- **`AnimatedProgressBar`:** Smooth `scaleX` progress bars for daily XP, lesson steps, review strength, and JLPT track mastery.
+- **`FloatingPetals`:** Subtle drifting sakura petals in the Home hero, disabled automatically under `prefers-reduced-motion: reduce`.
+- **`CelebrationBurst`:** Radiating festive confetti anchored behind Mochi's celebratory portrait on lesson completion without obscuring text.
+- **View & Exercise Transitions:** `<AnimatePresence mode="wait">` transitions across tabs, lesson stages, practice sets, and review flashcards.

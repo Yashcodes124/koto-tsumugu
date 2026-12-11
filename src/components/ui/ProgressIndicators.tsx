@@ -1,25 +1,30 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import type { CuratedLesson } from '../../types/koto';
+import { KOTO_EASE } from './MotionPrimitives';
 
 export interface LinearProgressProps {
   value: number;
   label?: string;
   metaText?: string;
-  tone?: 'aizome' | 'tokiwa' | 'sumi';
+  tone?: 'persimmon' | 'moss' | 'mulberry' | 'brass';
+  dark?: boolean;
   className?: string;
 }
 
 const BAR_TONE_CLASSES = {
-  aizome: 'bg-aizome',
-  tokiwa: 'bg-tokiwa',
-  sumi: 'bg-sumi',
+  persimmon: 'bg-persimmon',
+  moss: 'bg-moss',
+  mulberry: 'bg-mulberry',
+  brass: 'bg-brass',
 };
 
 export function LinearProgress({
   value,
   label,
   metaText,
-  tone = 'aizome',
+  tone = 'persimmon',
+  dark = false,
   className = '',
 }: LinearProgressProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
@@ -28,8 +33,18 @@ export function LinearProgress({
     <div className={`w-full ${className}`}>
       {(label || metaText) && (
         <div className="flex items-baseline justify-between gap-3 mb-2 text-xs">
-          {label ? <span className="text-graphite font-medium">{label}</span> : <span />}
-          <span className="font-mono tabular-nums text-ash shrink-0">
+          {label ? (
+            <span className={dark ? 'text-paper/90 font-medium' : 'text-ink-secondary font-medium'}>
+              {label}
+            </span>
+          ) : (
+            <span />
+          )}
+          <span
+            className={`font-mono tabular-nums shrink-0 ${
+              dark ? 'text-wisteria' : 'text-ink-muted'
+            }`}
+          >
             {metaText ?? `${clamped}%`}
           </span>
         </div>
@@ -40,11 +55,15 @@ export function LinearProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={label ?? 'Study progress'}
-        className="w-full h-[3px] bg-hairline overflow-hidden rounded-full"
+        className={`w-full h-[3px] overflow-hidden rounded-full ${
+          dark ? 'bg-paper/15' : 'bg-plum-line'
+        }`}
       >
-        <div
-          className={`h-full rounded-full transition-[transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-left ${BAR_TONE_CLASSES[tone]}`}
-          style={{ transform: `scaleX(${clamped / 100})` }}
+        <motion.div
+          initial={false}
+          animate={{ scaleX: clamped / 100 }}
+          transition={{ duration: 0.55, ease: KOTO_EASE }}
+          className={`h-full rounded-full origin-left ${BAR_TONE_CLASSES[tone]}`}
         />
       </div>
     </div>
@@ -56,16 +75,24 @@ export interface MasteryRingProps {
   size?: number;
   label: string;
   sublabel?: string;
+  tone?: 'mulberry' | 'persimmon' | 'moss';
 }
+
+const RING_STROKE = {
+  mulberry: '#4D3656',
+  persimmon: '#D9684B',
+  moss: '#71836C',
+};
 
 export function MasteryRing({
   value,
   size = 76,
   label,
   sublabel,
+  tone = 'mulberry',
 }: MasteryRingProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
-  const strokeWidth = 3;
+  const strokeWidth = 3.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
@@ -85,30 +112,32 @@ export function MasteryRing({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#DFE2DD"
+            stroke="#DDD4CA"
             strokeWidth={strokeWidth}
           />
-          <circle
+          <motion.circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#1E3A5F"
+            stroke={RING_STROKE[tone]}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
-            strokeDashoffset={offset}
+            initial={false}
+            animate={{ strokeDashoffset: offset }}
+            transition={{ duration: 0.55, ease: KOTO_EASE }}
             strokeLinecap="butt"
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="font-mono text-sm font-medium tabular-nums text-sumi">
+          <span className="font-mono text-sm font-medium tabular-nums text-ink">
             {clamped}%
           </span>
         </div>
       </div>
       <div className="min-w-0">
-        <div className="text-sm font-medium text-sumi">{label}</div>
-        {sublabel ? <div className="text-xs text-ash mt-0.5">{sublabel}</div> : null}
+        <div className="text-sm font-medium text-ink">{label}</div>
+        {sublabel ? <div className="text-xs text-ink-muted mt-0.5">{sublabel}</div> : null}
       </div>
     </div>
   );
@@ -129,37 +158,42 @@ export function VolumeSpineProgress({
 }: VolumeSpineProgressProps) {
   return (
     <div className="w-full">
-      <div className="flex items-end gap-2.5 h-24 pb-2 border-b border-sumi/20">
+      <div className="flex items-end gap-2.5 h-24 pb-2 border-b border-brass/50">
         {lessons.map((lesson) => {
           const fillColor =
             lesson.status === 'completed'
-              ? 'bg-tokiwa'
+              ? 'bg-moss'
               : lesson.status === 'in_progress'
-                ? 'bg-aizome'
-                : 'bg-hairline';
+                ? 'bg-persimmon'
+                : 'bg-plum-line';
           return (
-            <button
+            <motion.button
               key={lesson.id}
               type="button"
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.18, ease: KOTO_EASE }}
               onClick={() => onSelectLesson?.(lesson)}
               title={`${lesson.number}. ${lesson.titleEn} (${lesson.progress}%)`}
               aria-label={`Lesson ${lesson.number}: ${lesson.titleEn}, ${lesson.progress}% complete`}
-              className="group relative flex-1 h-full min-w-[40px] flex flex-col justify-end rounded-[2px] border border-hairline bg-washi overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aizome hover:border-aizome transition-colors"
+              className="group relative flex-1 h-full min-w-[40px] flex flex-col justify-end rounded-[3px] border border-plum-line bg-mineral overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-persimmon-deep hover:border-mulberry transition-colors"
             >
-              <div
-                className={`w-full origin-bottom transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${fillColor}`}
-                style={{ height: `${Math.max(lesson.progress, 6)}%`, opacity: lesson.progress === 0 ? 0.35 : 0.88 }}
+              <motion.div
+                initial={false}
+                animate={{ height: `${Math.max(lesson.progress, 8)}%` }}
+                transition={{ duration: 0.5, ease: KOTO_EASE }}
+                className={`w-full origin-bottom ${fillColor}`}
+                style={{ opacity: lesson.progress === 0 ? 0.45 : 0.9 }}
               />
-              <span className="absolute top-1.5 inset-x-0 text-center font-mono text-[11px] tabular-nums text-sumi/80 group-hover:text-sumi">
+              <span className="absolute top-1.5 inset-x-0 text-center font-mono text-[11px] tabular-nums text-ink/85 group-hover:text-ink">
                 {lesson.number}
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
-      <div className="flex items-center justify-between mt-2 text-xs text-ash">
+      <div className="flex items-center justify-between mt-2.5 text-xs text-ink-muted">
         <span>Vol. 01 · Spine Archive</span>
-        <span className="font-mono tabular-nums">
+        <span className="font-mono tabular-nums text-ink-secondary">
           {lessons.filter((l) => l.status === 'completed').length} / {lessons.length} complete
         </span>
       </div>

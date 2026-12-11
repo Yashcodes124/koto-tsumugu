@@ -4,12 +4,14 @@ import type { FuriganaPolicy, RubySegment } from '../../types/koto';
 export interface FuriganaTextProps {
   segments: RubySegment[];
   policy?: FuriganaPolicy;
+  dark?: boolean;
   className?: string;
 }
 
 export function FuriganaText({
   segments,
   policy = 'always',
+  dark = false,
   className = '',
 }: FuriganaTextProps) {
   const [revealedIndices, setRevealedIndices] = useState<Record<number, boolean>>({});
@@ -19,7 +21,7 @@ export function FuriganaText({
   };
 
   return (
-    <span className={`inline leading-[2.3] ${className}`}>
+    <span className={`inline leading-[2.3] ${dark ? 'ruby-dark' : ''} ${className}`}>
       {segments.map((seg, idx) => {
         if (!seg.reading) {
           return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
@@ -40,7 +42,6 @@ export function FuriganaText({
           return <span key={idx}>{seg.text}</span>;
         }
 
-        // policy === 'tap': interactive tap-to-reveal per Kanji segment
         const isShown = Boolean(revealedIndices[idx]);
         return (
           <button
@@ -49,12 +50,26 @@ export function FuriganaText({
             onClick={() => toggleIndex(idx)}
             aria-label={`${seg.text}: ${isShown ? `hide reading ${seg.reading}` : 'reveal reading'}`}
             aria-pressed={isShown}
-            className="inline-block leading-[1.35] pb-[2px] mx-[1px] align-baseline cursor-pointer border-b border-dotted border-aizome/60 hover:border-aizome focus-visible:outline-2 focus-visible:outline-aizome rounded-[1px] transition-colors"
+            className={[
+              'inline-block leading-[1.35] pb-[2px] mx-[1px] align-baseline cursor-pointer border-b border-dotted rounded-[1px] transition-colors',
+              'focus-visible:outline-2 focus-visible:outline-persimmon-deep',
+              dark
+                ? 'border-brass/75 hover:border-persimmon'
+                : 'border-persimmon-deep/65 hover:border-persimmon-deep',
+            ].join(' ')}
           >
             <ruby>
               {seg.text}
               <rp>(</rp>
-              <rt className={isShown ? 'opacity-100 text-aizome' : 'opacity-0'}>
+              <rt
+                className={
+                  isShown
+                    ? dark
+                      ? 'opacity-100 !text-brass'
+                      : 'opacity-100 !text-persimmon-deep'
+                    : 'opacity-0'
+                }
+              >
                 {seg.reading}
               </rt>
               <rp>)</rp>

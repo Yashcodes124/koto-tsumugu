@@ -11,22 +11,38 @@ import {
 } from './studyLogic';
 import type { CuratedLesson } from '../types/koto';
 
-test('getContrastRatio meets WCAG AA/AAA for core KOTO palette pairings', () => {
-  const sumiOnWashi = getContrastRatio('#141615', '#F6F7F5');
-  assert.ok(sumiOnWashi >= 15, `Expected Sumi on Washi >= 15, got ${sumiOnWashi}`);
-  assert.equal(getWcagGrade(sumiOnWashi), 'AAA');
+test('getContrastRatio meets WCAG AA/AAA for Murasaki After Rain palette pairings', () => {
+  const inkOnMineral = getContrastRatio('#28232D', '#F1ECE5');
+  assert.ok(inkOnMineral >= 12, `Expected Main Text on Mineral Paper >= 12, got ${inkOnMineral}`);
+  assert.equal(getWcagGrade(inkOnMineral), 'AAA');
 
-  const aizomeOnPaper = getContrastRatio('#1E3A5F', '#FFFFFF');
-  assert.ok(aizomeOnPaper >= 10, `Expected Aizome on Paper >= 10, got ${aizomeOnPaper}`);
-  assert.equal(getWcagGrade(aizomeOnPaper), 'AAA');
+  const softPaperOnNightPlum = getContrastRatio('#FAF6EF', '#281F30');
+  assert.ok(softPaperOnNightPlum >= 13, `Expected Soft Paper on Night Plum >= 13, got ${softPaperOnNightPlum}`);
+  assert.equal(getWcagGrade(softPaperOnNightPlum), 'AAA');
 
-  const ashOnPaper = getContrastRatio('#656C68', '#FFFFFF');
-  assert.ok(ashOnPaper >= 4.5, `Expected Ash metadata on Paper >= 4.5, got ${ashOnPaper}`);
-  assert.equal(getWcagGrade(ashOnPaper), 'AA');
+  const softPaperOnMulberry = getContrastRatio('#FAF6EF', '#4D3656');
+  assert.ok(softPaperOnMulberry >= 9, `Expected Soft Paper on Deep Mulberry >= 9, got ${softPaperOnMulberry}`);
+  assert.equal(getWcagGrade(softPaperOnMulberry), 'AAA');
+
+  const persimmonOnNightPlum = getContrastRatio('#D9684B', '#281F30');
+  assert.ok(persimmonOnNightPlum >= 4.5, `Expected Persimmon on Night Plum >= 4.5, got ${persimmonOnNightPlum}`);
+  assert.equal(getWcagGrade(persimmonOnNightPlum), 'AA');
+
+  const persimmonDeepWithSoftPaper = getContrastRatio('#B84B30', '#FAF6EF');
+  assert.ok(
+    persimmonDeepWithSoftPaper >= 4.5,
+    `Expected Deep Persimmon button with Soft Paper >= 4.5, got ${persimmonDeepWithSoftPaper}`
+  );
+  assert.equal(getWcagGrade(persimmonDeepWithSoftPaper), 'AA');
+
+  const brassOnNightPlum = getContrastRatio('#C5A56A', '#281F30');
+  assert.ok(brassOnNightPlum >= 6, `Expected Aged Brass on Night Plum >= 6, got ${brassOnNightPlum}`);
+
+  const wisteriaOnNightPlum = getContrastRatio('#B7A2C0', '#281F30');
+  assert.ok(wisteriaOnNightPlum >= 6, `Expected Muted Wisteria on Night Plum >= 6, got ${wisteriaOnNightPlum}`);
 });
 
 test('buildPitchContour accurately computes Heiban, Atamadaka, Nakadaka, and Odaka', () => {
-  // Heiban: わたし (L-H-H + H)
   const heiban = buildPitchContour(['わ', 'た', 'し'], 0);
   assert.equal(heiban.patternName, 'Heiban');
   assert.deepEqual(
@@ -35,7 +51,6 @@ test('buildPitchContour accurately computes Heiban, Atamadaka, Nakadaka, and Oda
   );
   assert.equal(heiban.particleNode.level, 'H');
 
-  // Atamadaka: あめ (rain: H-L + L)
   const atamadaka = buildPitchContour(['あ', 'め'], 1);
   assert.equal(atamadaka.patternName, 'Atamadaka');
   assert.deepEqual(
@@ -45,7 +60,6 @@ test('buildPitchContour accurately computes Heiban, Atamadaka, Nakadaka, and Oda
   assert.equal(atamadaka.nodes[0].isDropMora, true);
   assert.equal(atamadaka.particleNode.level, 'L');
 
-  // Nakadaka: こころ (L-H-L + L)
   const nakadaka = buildPitchContour(['こ', 'こ', 'ろ'], 2);
   assert.equal(nakadaka.patternName, 'Nakadaka');
   assert.deepEqual(
@@ -54,7 +68,6 @@ test('buildPitchContour accurately computes Heiban, Atamadaka, Nakadaka, and Oda
   );
   assert.equal(nakadaka.nodes[1].isDropMora, true);
 
-  // Odaka: ことば (L-H-H + L particle)
   const odaka = buildPitchContour(['こ', 'と', 'ば'], 3);
   assert.equal(odaka.patternName, 'Odaka');
   assert.deepEqual(

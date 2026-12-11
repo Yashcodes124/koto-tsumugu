@@ -1,43 +1,52 @@
 # KOTO Build & Progress Log
 
-Living phase-by-phase tracker for **KOTO — Japanese Editorial Language Studio**. Update this file in place as new phases are built and verified.
+Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated in place as each milestone is completed and verified.
 
 ---
 
-## Phase 1 — Design Foundation & Working Interface Shell (`Completed`)
+## Milestone 2 — Product Transformation: Japanese Adventure Learning (`Completed`)
 
 **Date:** 2026-12-11  
-**Goal:** Research Japanese editorial UI/typography and deliver the complete visual design system, responsive navigation, learning dashboard, three learning-mode selection interfaces, reusable UI/lesson primitives, and an interactive Phase 1 lesson preview—without building the full curriculum yet.
+**Goal:** Transform KOTO from its initial editorial magazine prototype into an engaging, illustrated Japanese adventure language-learning application inspired by Duolingo, LingoDeer, and Japanese RPGs—delivering a complete working Foundation-to-N5 learning journey with original Gemini-generated artwork, recurring characters, interactive lessons, dedicated studios, animations, and a Supabase-ready local data layer.
 
 ### Key Deliverables Implemented
-- **Design Tokens & Typography (`index.html`, `src/index.css`, `metadata.json`):**
-  - Configured *Shippori Mincho*, *Zen Kaku Gothic New*, and *IBM Plex Mono* via Google Fonts.
-  - Defined 60-30-10 cool-neutral Washi/Sumi/Aizome/Shu color tokens, semantic `<ruby>`/`<rt>` furigana styles, `.writing-vertical` support, `.kanji-grid-bg` balance grid, and `prefers-reduced-motion` rules.
-- **Editorial Photography (`src/assets/images/`):**
-  - Generated 4 cohesive Japanese editorial photographs (`koto_hero_study`, `koto_mode_script`, `koto_mode_reading`, `koto_mode_cadence`).
-- **Core Types, Data & Pure Logic (`src/types/koto.ts`, `src/data/kotoData.ts`, `src/utils/studyLogic.ts`):**
-  - Modeled Phase 1 Volume I lessons, 3 learning modes, Kanji specimen (`静`), 4 Tokyo pitch-accent specimens, and design token specs.
-  - Built pure functions for WCAG 2.1 contrast calculation, Tokyo pitch-accent SVG contour geometry, and immutable progress updates (`src/utils/studyLogic.test.ts`).
-- **Reusable Component Library (`src/components/ui/`, `src/components/lesson/`):**
-  - Built `Button`, `EditorialCard`, `EditorialImage`, `LinearProgress`, `MasteryRing`, `VolumeSpineProgress`, `FuriganaText`, `PitchAccentLine`, `KanjiSpecimenCard`, and `LessonRowCard`.
-- **Views & Navigation (`src/components/layout/Navigation.tsx`, `src/components/views/`, `src/App.tsx`):**
-  - Implemented 3-zone desktop `TopNavigation`, 13.4%-height mobile sticky header + `MobileBottomNav`, `DashboardView`, `ModesView`, `LessonPreviewView`, and `DesignSystemView`, wired with `localStorage` persistence (`koto_phase1_state_v1`).
-- **Living Documentation (`README.md`, `docs/DESIGN_SYSTEM.md`, `docs/ARCHITECTURE.md`, `docs/PROGRESS_LOG.md`):**
-  - Documented verified file paths, design tokens, component props, architecture, and phase boundaries.
+- **New Daylight Adventure Visual Identity (`index.html`, `src/index.css`):**
+  - Replaced the muted purple editorial palette with crisp Daylight Adventure tokens (Sky-Washi `#F6F8FC`, Torii Vermilion `#E5484D`, Indigo Wave `#2563EB`, Matcha Emerald `#16A34A`, Yuzu Gold `#D97706`, Sakura `#DB2777`), tactile RPG bevel buttons (`.btn-tactile-*`, `.tile-tactile`), and *Outfit* + *Zen Maru Gothic* + *IBM Plex Mono* typography.
+- **Original Gemini-Generated Artwork (`src/assets/images/`, `src/data/assets.ts`):**
+  - Generated 6 cohesive anime-inspired game illustrations: illustrated Japanese world map (`koto_world_map`), Mochi welcoming companion (`koto_companion_mochi`), Mochi victory celebration (`koto_companion_celebrate`), Hiragana Harbor & Katakana Market boardwalk (`koto_env_harbor_market`), Foundation Village & N5 Sakura District (`koto_env_sakura_village`), and N4 Kyoto & N3 Mountain Journey (`koto_env_kyoto_mountain`).
+- **Recurring Cast & Expressive Reactions (`src/data/characters.ts`, `src/components/character/CompanionAvatar.tsx`):**
+  - Created *Mochi*, *Hana*, *Ren*, and *Sora* with contextual greeting, explanation, encouragement, and celebration reactions plus animated mood rings and poses.
+- **6-Destination Responsive Navigation (`src/components/layout/AppShell.tsx`):**
+  - Implemented **Home**, **Learning Journey**, **Practice**, **Speaking**, **Review**, and **Profile** with a desktop left navigation rail and compact mobile top/bottom bars.
+- **Illustrated World Map & Foundation-to-N5 Curriculum (`src/data/curriculum.ts`, `src/components/views/JourneyMapView.tsx`, `src/components/lesson/LessonRunnerView.tsx`):**
+  - Built 6 clickable world-map regions (*Hiragana Harbor*, *Katakana Market*, *Foundation Village*, *N5 Sakura District*, *N4 Kyoto*, *N3 Mountain Journey*) displaying `Completed`, `Active`, `Available`, and `Locked` states.
+  - Built 8 complete interactive Foundation-to-N5 lessons covering Hiragana recognition, Basic greetings, Katakana recognition, Self-introduction, Basic vocabulary, Introductory grammar, Particle exercises, and Sentence construction—each with short explanations, script/romaji/English examples with Japanese audio playback, interactive drills, assessment checks, immediate character feedback, and animated celebrations.
+- **Dedicated Learning Studios & Profile (`src/components/views/`):**
+  - **PracticeView:** Separate interactive activities for Vocabulary, Grammar, Kanji, and Sentence Construction word tiles.
+  - **SpeakingView:** Multi-turn RPG Conversations with Hana and Ren, Tokyo pitch-accent visual pronunciation trainer (reusing `buildPitchContour`), and audio-first Listening checks.
+  - **ReviewView:** Spaced-repetition Review Sanctuary populated dynamically from starter & completed lesson items with recall rating and memory strength bars.
+  - **ProfileView:** Rank progression, XP/streak stats, Foundation-to-N3 mastery tracks, Achievement Medals, Journey Reset control, and a cleanly separated **JLPT N5 Readiness Assessment**.
+- **Pure Progression Engine & Supabase-Ready Abstraction (`src/utils/progression.ts`, `src/services/progressRepository.ts`, `src/utils/audio.ts`):**
+  - Decoupled all unlock rules, XP/rank calculations, review scheduling, sentence validation, and achievement triggers into pure TypeScript functions backed by `ProgressRepository`.
 
 ### Verification Status
-- **Unit Tests:** `npx --yes tsx --test src/utils/studyLogic.test.ts` — 3/3 suites passing (WCAG contrast ratios, pitch-accent contours, lesson progress math).
-- **Type Check & Build:** `npm run lint` (`tsc --noEmit`) and `npm run build` (`vite build`) — passing with zero errors.
-- **Live Browser Review (Headless Chromium):**
-  - Verified desktop (`1440x900`) and mobile (`390x844`, `0px` horizontal overflow, `113px` total sticky chrome) across `Dashboard`, `Modes`, `Lesson`, and `System` with zero console errors.
-  - Polished tap-to-reveal dotted underline spacing in `FuriganaText`, Japanese heading word-breaking (`[word-break:keep-all]`), `LessonPreviewView` progress bar framing, mobile hero CTA stacking, and contrast pair labels in `DesignSystemView`.
+- **Unit Tests:** `npx --yes tsx --test src/utils/progression.test.ts src/utils/studyLogic.test.ts` — 9/9 passing.
+- **Type Check & Production Build:** `npm run lint` (`tsc --noEmit`) and `npm run build` (`vite build`) — passing with zero errors.
+- **Browser End-to-End & Visual Verification:** Tested in headless Chromium across Desktop (`1440x900`) and Mobile (`390x844`) with zero console errors and zero horizontal overflow—verifying Home, interactive Japan World Map, full Lesson 1 completion with wrong/right character feedback, Celebration & quest unlock, Practice Sentence Construction, Speaking Conversations & Pitch Visualizer, Review recall, Profile badges, and reload persistence.
 
 ---
 
-## Upcoming Planned Milestones (`Not Yet Started`)
+## Phase 1.5 — Murasaki After Rain Editorial Prototype (`Superseded by Milestone 2`)
+
+**Date:** 2026-12-11  
+Established the earlier editorial prototype (*Murasaki After Rain*), reusable `buildPitchContour` Tokyo pitch-accent logic (`src/utils/studyLogic.ts`), and `motion/react` setup. Core pitch-accent math and Motion configuration were carried forward into Milestone 2.
+
+---
+
+## Upcoming Planned Phases (`Not Yet Started`)
 
 | Phase | Planned Scope | Status |
 | :--- | :--- | :--- |
-| **Phase 2 — Curriculum Engine & Study Decks** | Expand Volume I–III lessons across Script, Reading, and Cadence modes with structured lesson data and unit progression rules. | Planned |
-| **Phase 3 — Audio, Pitch Playback & Stroke Practice** | Add native audio/TTS playback with slow/natural pacing for `Pitch & Spoken Cadence` and interactive stroke-order canvas practice for `Script & Stroke Atelier`. | Planned |
-| **Phase 4 — Spaced Repetition & Cloud Sync** | Add SRS review scheduling, user authentication, and persistent cross-device study history. | Planned |
+| **Phase 3 — Supabase Auth & Cloud Sync** | Implement `SupabaseProgressRepository`, user accounts, and cross-device progress/review syncing. | Planned |
+| **Phase 4 — N4 Kyoto & N3 Mountain Content** | Expand playable lesson quests across N4 Kyoto and N3 Mountain Journey plus Kanji stroke-order tracing. | Planned |
+| **Phase 5 — Expanded Audio & Speech Recognition** | Add high-fidelity recorded Japanese voice clips and optional microphone pronunciation shadowing. | Planned |

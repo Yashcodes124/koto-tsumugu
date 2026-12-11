@@ -1,178 +1,177 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
-  AppView,
-  CuratedLesson,
-  LearningModeId,
-  SessionConfig,
-  WeeklyCadenceDay,
-} from './types/koto';
-import { INITIAL_LESSONS, WEEKLY_CADENCE } from './data/kotoData';
-import { applyLessonProgress } from './utils/studyLogic';
+  AppTab,
+  LearnerProgress,
+  LessonDefinition,
+} from './types/adventure';
 import {
-  EditorialFooter,
-  MobileBottomNav,
-  TopNavigation,
-} from './components/layout/Navigation';
-import { DashboardView } from './components/views/DashboardView';
-import { ModesView } from './components/views/ModesView';
-import { LessonPreviewView } from './components/views/LessonPreviewView';
-import { DesignSystemView } from './components/views/DesignSystemView';
-
-const STORAGE_KEY = 'koto_phase1_state_v1';
-
-interface PersistedState {
-  lessons: CuratedLesson[];
-  dailyMinutes: number;
-  sessionConfig: SessionConfig;
-}
-
-const DEFAULT_CONFIG: SessionConfig = {
-  mode: 'cadence',
-  durationMinutes: 12,
-  furiganaPolicy: 'always',
-  focus: 'balanced',
-};
-
-function loadInitialState(): PersistedState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        lessons: INITIAL_LESSONS,
-        dailyMinutes: 18,
-        sessionConfig: DEFAULT_CONFIG,
-      };
-    }
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    return {
-      lessons: Array.isArray(parsed.lessons) && parsed.lessons.length > 0 ? parsed.lessons : INITIAL_LESSONS,
-      dailyMinutes: typeof parsed.dailyMinutes === 'number' ? parsed.dailyMinutes : 18,
-      sessionConfig: parsed.sessionConfig ?? DEFAULT_CONFIG,
-    };
-  } catch {
-    return {
-      lessons: INITIAL_LESSONS,
-      dailyMinutes: 18,
-      sessionConfig: DEFAULT_CONFIG,
-    };
-  }
-}
+  loadProgressSync,
+  progressRepository,
+} from './services/progressRepository';
+import {
+  getReviewDeck,
+  recordLessonCompletion,
+  recordPracticeReward,
+  recordReviewResult,
+  recordSpeakingCompletion,
+} from './utils/progression';
+import { AppShell } from './components/layout/AppShell';
+import { EASE_OUT_EXPO } from './components/ui/AdventureMotion';
+import { HomeView } from './components/views/HomeView';
+import { JourneyMapView } from './components/views/JourneyMapView';
+import { PracticeView } from './components/views/PracticeView';
+import { SpeakingView } from './components/views/SpeakingView';
+import { ReviewView } from './components/views/ReviewView';
+import { ProfileView } from './components/views/ProfileView';
+import {
+  LessonCompletionOutcome,
+  LessonRunnerView,
+} from './components/lesson/LessonRunnerView';
 
 export default function App() {
-  const initial = loadInitialState();
-
-  const [activeView, setActiveView] = useState<AppView>('dashboard');
-  const [lessons, setLessons] = useState<CuratedLesson[]>(initial.lessons);
-  const [dailyMinutes, setDailyMinutes] = useState<number>(initial.dailyMinutes);
-  const [sessionConfig, setSessionConfig] = useState<SessionConfig>(initial.sessionConfig);
-  const [activeLessonId, setActiveLessonId] = useState<string>(
-    initial.lessons.find((l) => l.status === 'in_progress')?.id ?? initial.lessons[0].id
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [progress, setProgress] = useState<LearnerProgress>(() =>
+    loadProgressSync()
   );
-
-  const dailyGoalMinutes = 25;
+  const [activeLesson, setActiveLesson] = useState<LessonDefinition | null>(null);
 
   useEffect(() => {
-    try {
-      const payload: PersistedState = { lessons, dailyMinutes, sessionConfig };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors in restricted frames
-    }
-  }, [lessons, dailyMinutes, sessionConfig]);
+    void progressRepository.save(progress);
+  }, [progress]);
 
-  const weeklyCadence: WeeklyCadenceDay[] = WEEKLY_CADENCE.map((day, idx) =>
-    idx === 5 ? { ...day, minutes: dailyMinutes } : day
-  );
+  const dueReviewCount = getReviewDeck(progress).filter(
+    (item) => item.entry.needsReview
+  ).length;
 
-  const activeLesson =
-    lessons.find((l) => l.id === activeLessonId) ?? lessons[0];
-
-  const handleNavigate = (view: AppView) => {
-    setActiveView(view);
+  const handleSelectTab = (tab: AppTab) => {
+    setActiveLesson(null);
+    setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenLesson = (lesson: CuratedLesson) => {
-    setActiveLessonId(lesson.id);
-    setSessionConfig((prev) => ({ ...prev, mode: lesson.mode }));
-    handleNavigate('lesson');
+  const handleStartLesson = (lesson: LessonDefinition) => {
+    if (!lesson.isPlayable) return;
+    setActiveLesson(lesson);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSelectModeFromDashboard = (mode: LearningModeId) => {
-    setSessionConfig((prev) => ({ ...prev, mode }));
-    handleNavigate('modes');
+  const handleCompleteLesson = (
+    lesson: LessonDefinition,
+    correctCount: number,
+    totalCount: number
+  ): LessonCompletionOutcome => {
+    const result = recordLessonCompletion(
+      progress,
+      lesson,
+      correctCount,
+      totalCount
+    );
+    setProgress(result.progress);
+    return {
+      xpEarned: result.xpEarned,
+      accuracy: result.accuracy,
+      newlyUnlockedLessonIds: result.newlyUnlockedLessonIds,
+      newlyUnlockedAchievements: result.newlyUnlockedAchievements,
+    };
   };
 
-  const handleLaunchMode = (config: SessionConfig) => {
-    setSessionConfig(config);
-    const matchingLesson =
-      lessons.find((l) => l.mode === config.mode && l.status !== 'completed') ??
-      lessons.find((l) => l.mode === config.mode) ??
-      lessons[0];
-    setActiveLessonId(matchingLesson.id);
-    handleNavigate('lesson');
+  const handleEarnPracticeXp = (xp: number, markComplete = false) => {
+    setProgress((prev) => recordPracticeReward(prev, xp, markComplete).progress);
   };
 
-  const handleBeginStudy = () => {
-    const resumeTarget =
-      lessons.find((l) => l.status === 'in_progress') ?? lessons[0];
-    handleOpenLesson(resumeTarget);
+  const handleCompleteSpeaking = (xp: number) => {
+    setProgress((prev) => recordSpeakingCompletion(prev, xp).progress);
   };
 
-  const handleCompletePreview = (lessonId: string, minutesEarned: number) => {
-    setLessons((prev) => applyLessonProgress(prev, lessonId, 100));
-    setDailyMinutes((prev) => prev + minutesEarned);
+  const handleRecordReview = (itemId: string, remembered: boolean) => {
+    setProgress((prev) => recordReviewResult(prev, itemId, remembered));
+  };
+
+  const handleResetProgress = () => {
+    void progressRepository.reset().then((fresh) => {
+      setProgress(fresh);
+      setActiveLesson(null);
+    });
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-washi text-sumi">
-      <TopNavigation
-        activeView={activeView}
-        onNavigate={handleNavigate}
-        onBeginStudy={handleBeginStudy}
-      />
+    <MotionConfig reducedMotion="user">
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        progress={progress}
+        dueReviewCount={dueReviewCount}
+      >
+        <AnimatePresence mode="wait">
+          {activeLesson ? (
+            <motion.div
+              key={`lesson-${activeLesson.id}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            >
+              <LessonRunnerView
+                lesson={activeLesson}
+                onComplete={handleCompleteLesson}
+                onExit={() => {
+                  setActiveLesson(null);
+                  setActiveTab('journey');
+                }}
+                onStartNextLesson={(next) => handleStartLesson(next)}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+            >
+              {activeTab === 'home' ? (
+                <HomeView
+                  progress={progress}
+                  dueReviewCount={dueReviewCount}
+                  onStartLesson={handleStartLesson}
+                  onNavigate={handleSelectTab}
+                />
+              ) : null}
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 pb-8">
-        {activeView === 'dashboard' ? (
-          <DashboardView
-            lessons={lessons}
-            dailyMinutes={dailyMinutes}
-            dailyGoalMinutes={dailyGoalMinutes}
-            weeklyCadence={weeklyCadence}
-            onOpenLesson={handleOpenLesson}
-            onSelectMode={handleSelectModeFromDashboard}
-            onNavigateModes={() => handleNavigate('modes')}
-          />
-        ) : null}
+              {activeTab === 'journey' ? (
+                <JourneyMapView
+                  progress={progress}
+                  onStartLesson={handleStartLesson}
+                />
+              ) : null}
 
-        {activeView === 'modes' ? (
-          <ModesView
-            sessionConfig={sessionConfig}
-            onUpdateConfig={setSessionConfig}
-            onLaunchMode={handleLaunchMode}
-          />
-        ) : null}
+              {activeTab === 'practice' ? (
+                <PracticeView onEarnPracticeXp={handleEarnPracticeXp} />
+              ) : null}
 
-        {activeView === 'lesson' ? (
-          <LessonPreviewView
-            sessionConfig={sessionConfig}
-            activeLesson={activeLesson}
-            onUpdateConfig={setSessionConfig}
-            onCompletePreview={handleCompletePreview}
-            onReturnDashboard={() => handleNavigate('dashboard')}
-          />
-        ) : null}
+              {activeTab === 'speaking' ? (
+                <SpeakingView onCompleteSpeaking={handleCompleteSpeaking} />
+              ) : null}
 
-        {activeView === 'system' ? (
-          <DesignSystemView
-            lessons={lessons}
-            onOpenLesson={handleOpenLesson}
-          />
-        ) : null}
-      </main>
+              {activeTab === 'review' ? (
+                <ReviewView
+                  progress={progress}
+                  onRecordReview={handleRecordReview}
+                  onGoToJourney={() => handleSelectTab('journey')}
+                />
+              ) : null}
 
-      <EditorialFooter onNavigate={handleNavigate} />
-      <MobileBottomNav activeView={activeView} onNavigate={handleNavigate} />
-    </div>
+              {activeTab === 'profile' ? (
+                <ProfileView
+                  progress={progress}
+                  onResetProgress={handleResetProgress}
+                />
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </AppShell>
+    </MotionConfig>
   );
 }

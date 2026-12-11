@@ -1,26 +1,47 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import type { PitchWord } from '../../types/koto';
 import { buildPitchContour } from '../../utils/studyLogic';
+import { KOTO_EASE } from '../ui/MotionPrimitives';
 
 export interface PitchAccentLineProps {
   word: PitchWord;
   compact?: boolean;
+  dark?: boolean;
 }
 
-export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps) {
+export function PitchAccentLine({
+  word,
+  compact = false,
+  dark = false,
+}: PitchAccentLineProps) {
   const stepX = compact ? 40 : 52;
   const paddingX = 24;
   const contour = buildPitchContour(word.morae, word.dropIndex, stepX, 18, 46, paddingX);
   const svgWidth = paddingX * 2 + word.morae.length * stepX;
 
+  const railColor = dark ? '#443550' : '#DDD4CA';
+  const lineColor = dark ? '#C5A56A' : '#4D3656';
+  const dropColor = '#D9684B';
+  const textColor = dark ? '#FAF6EF' : '#28232D';
+  const mutedColor = dark ? '#B7A2C0' : '#6C6175';
+
   return (
     <div className="w-full">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <div className="flex items-baseline gap-2.5">
-          <span className="font-serif text-xl text-sumi font-medium">{word.surface}</span>
-          <span className="text-sm text-graphite">{word.reading}</span>
+          <span className={`font-serif text-xl font-medium ${dark ? 'text-paper' : 'text-ink'}`}>
+            {word.surface}
+          </span>
+          <span className={`text-sm ${dark ? 'text-wisteria' : 'text-ink-secondary'}`}>
+            {word.reading}
+          </span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-ash font-mono tabular-nums">
+        <div
+          className={`flex items-center gap-2 text-xs font-mono tabular-nums ${
+            dark ? 'text-brass' : 'text-ink-muted'
+          }`}
+        >
           <span>
             {contour.patternName} [{word.dropIndex}]
           </span>
@@ -30,7 +51,11 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
       </div>
 
       <div className="overflow-x-auto pb-1">
-        <svg
+        <motion.svg
+          key={word.id}
+          initial={{ opacity: 0.4 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.28, ease: KOTO_EASE }}
           width={svgWidth}
           height={80}
           viewBox={`0 0 ${svgWidth} 80`}
@@ -38,13 +63,12 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
           aria-label={`Pitch accent contour for ${word.surface} (${word.reading}): ${contour.patternName} pattern`}
           className="block"
         >
-          {/* Reference pitch guide rails */}
           <line
             x1={10}
             y1={18}
             x2={svgWidth - 10}
             y2={18}
-            stroke="#DFE2DD"
+            stroke={railColor}
             strokeDasharray="2 4"
             strokeWidth={1}
           />
@@ -53,34 +77,32 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
             y1={46}
             x2={svgWidth - 10}
             y2={46}
-            stroke="#DFE2DD"
+            stroke={railColor}
             strokeDasharray="2 4"
             strokeWidth={1}
           />
 
-          {/* Connecting pitch polyline */}
           <polyline
             points={contour.polylinePoints}
             fill="none"
-            stroke="#1E3A5F"
-            strokeWidth={1.75}
+            stroke={lineColor}
+            strokeWidth={2}
           />
 
-          {/* Word mora nodes */}
           {contour.nodes.map((node, index) => (
             <g key={`${node.mora}-${index}`}>
               <circle
                 cx={node.x}
                 cy={node.y}
                 r={node.isDropMora ? 5.5 : 4.5}
-                fill={node.isDropMora ? '#B33A2E' : '#1E3A5F'}
+                fill={node.isDropMora ? dropColor : lineColor}
               />
               {node.isDropMora ? (
                 <text
                   x={node.x + 11}
                   y={node.y - 4}
-                  fontSize="11"
-                  fill="#B33A2E"
+                  fontSize="12"
+                  fill={dropColor}
                   fontWeight="600"
                 >
                   ┐
@@ -91,7 +113,7 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
                 y={70}
                 textAnchor="middle"
                 fontSize="13"
-                fill="#141615"
+                fill={textColor}
                 className="font-sans"
               >
                 {node.mora}
@@ -99,14 +121,13 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
             </g>
           ))}
 
-          {/* Following particle (open circle) */}
           <g>
             <circle
               cx={contour.particleNode.x}
               cy={contour.particleNode.y}
               r={4.5}
-              fill="#FFFFFF"
-              stroke="#656C68"
+              fill={dark ? '#281F30' : '#FAF6EF'}
+              stroke={mutedColor}
               strokeWidth={1.75}
             />
             <text
@@ -114,18 +135,19 @@ export function PitchAccentLine({ word, compact = false }: PitchAccentLineProps)
               y={70}
               textAnchor="middle"
               fontSize="12"
-              fill="#656C68"
+              fill={mutedColor}
               className="font-sans"
             >
               ({contour.particleNode.label})
             </text>
           </g>
-        </svg>
+        </motion.svg>
       </div>
 
       {!compact ? (
-        <p className="text-xs text-graphite mt-2 leading-relaxed">
-          <span className="font-medium text-sumi">{word.meaning}</span> — {word.registerNote}
+        <p className={`text-xs mt-2 leading-relaxed ${dark ? 'text-wisteria' : 'text-ink-secondary'}`}>
+          <span className={`font-medium ${dark ? 'text-paper' : 'text-ink'}`}>{word.meaning}</span>{' '}
+          — {word.registerNote}
         </p>
       ) : null}
     </div>

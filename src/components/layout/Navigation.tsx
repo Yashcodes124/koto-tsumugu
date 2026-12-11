@@ -1,7 +1,9 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { LayoutGrid, Compass, BookOpen, Sliders } from 'lucide-react';
 import type { AppView } from '../../types/koto';
 import { Button } from '../ui/Button';
+import { KOTO_EASE } from '../ui/MotionPrimitives';
 
 export interface NavigationProps {
   activeView: AppView;
@@ -38,19 +40,19 @@ const NAV_ITEMS: { id: AppView; label: string; mobileLabel: string; icon: React.
 
 export function TopNavigation({ activeView, onNavigate, onBeginStudy }: NavigationProps) {
   return (
-    <header className="sticky top-0 z-30 bg-washi/95 backdrop-blur-sm border-b border-hairline">
+    <header className="sticky top-0 z-30 bg-mineral/92 backdrop-blur-md border-b border-plum-line">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element wordmark */}
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          className="font-serif text-xl font-semibold tracking-[0.16em] text-sumi whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aizome"
+          className="font-serif text-xl font-semibold tracking-[0.18em] text-night-plum whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-persimmon-deep hover:text-mulberry transition-colors"
         >
           KOTO
         </button>
 
-        {/* Zone 2: 4 concise single-line text links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
+        {/* Zone 2: 4 concise single-line text links with sliding Motion indicator */}
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8">
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
             return (
@@ -61,18 +63,19 @@ export function TopNavigation({ activeView, onNavigate, onBeginStudy }: Navigati
                 aria-current={isActive ? 'page' : undefined}
                 className={[
                   'relative py-2 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150',
-                  'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aizome',
-                  isActive ? 'text-sumi' : 'text-ash hover:text-sumi',
+                  'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-persimmon-deep',
+                  isActive ? 'text-night-plum' : 'text-ink-muted hover:text-night-plum',
                 ].join(' ')}
               >
                 <span>{item.label}</span>
-                <span
-                  aria-hidden="true"
-                  className={[
-                    'absolute left-0 right-0 bottom-0 h-[2px] transition-opacity duration-150',
-                    isActive ? 'bg-aizome opacity-100' : 'bg-sumi opacity-0',
-                  ].join(' ')}
-                />
+                {isActive ? (
+                  <motion.span
+                    layoutId="koto-nav-underline"
+                    transition={{ duration: 0.28, ease: KOTO_EASE }}
+                    aria-hidden="true"
+                    className="absolute left-0 right-0 bottom-0 h-[2px] bg-persimmon-deep"
+                  />
+                ) : null}
               </button>
             );
           })}
@@ -96,7 +99,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-paper/95 backdrop-blur-sm border-t border-hairline"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-paper/95 backdrop-blur-md border-t border-plum-line"
     >
       <div className="grid grid-cols-4 h-full">
         {NAV_ITEMS.map((item) => {
@@ -109,14 +112,16 @@ export function MobileBottomNav({
               aria-current={isActive ? 'page' : undefined}
               className={[
                 'relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium cursor-pointer transition-colors',
-                'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-aizome',
-                isActive ? 'text-aizome' : 'text-ash hover:text-sumi',
+                'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-persimmon-deep',
+                isActive ? 'text-persimmon-deep' : 'text-ink-muted hover:text-ink',
               ].join(' ')}
             >
               {isActive ? (
-                <span
+                <motion.span
+                  layoutId="koto-mobile-tab-bar"
+                  transition={{ duration: 0.25, ease: KOTO_EASE }}
                   aria-hidden="true"
-                  className="absolute top-0 inset-x-4 h-[2px] bg-aizome"
+                  className="absolute top-0 inset-x-4 h-[2px] bg-persimmon-deep"
                 />
               ) : null}
               {item.icon}
@@ -131,24 +136,24 @@ export function MobileBottomNav({
 
 export function EditorialFooter({ onNavigate }: { onNavigate: (view: AppView) => void }) {
   return (
-    <footer className="border-t border-hairline mt-20 pb-20 md:pb-12 pt-10 bg-washi">
+    <footer className="bg-night-plum text-paper border-t border-brass/30 mt-20 pb-20 md:pb-12 pt-12">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div>
-          <p className="font-serif text-base tracking-[0.14em] text-sumi font-medium">
-            KOTO <span className="text-ash font-normal tracking-normal ml-2">言葉</span>
+          <p className="font-serif text-lg tracking-[0.16em] text-paper font-medium">
+            KOTO <span className="text-brass font-normal tracking-normal ml-2">言葉</span>
           </p>
-          <p className="text-xs text-ash mt-1">
-            Phase 1 Design Foundation · Japanese Editorial Language Studio
+          <p className="text-xs text-wisteria mt-1.5">
+            Murasaki After Rain · Japanese Editorial Language Studio
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-xs text-graphite">
+        <div className="flex flex-wrap items-center gap-6 text-xs text-wisteria">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="hover:text-sumi underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
+              className="hover:text-paper underline-offset-4 hover:underline cursor-pointer whitespace-nowrap transition-colors"
             >
               {item.label}
             </button>

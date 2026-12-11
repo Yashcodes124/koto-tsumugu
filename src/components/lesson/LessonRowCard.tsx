@@ -10,18 +10,26 @@ export interface LessonRowCardProps {
 }
 
 const MODE_LABELS: Record<CuratedLesson['mode'], string> = {
-  script: 'Script Atelier',
-  reading: 'Reading Salon',
-  cadence: 'Pitch & Cadence',
+  script: 'Script Studio',
+  reading: 'Reading Studio',
+  cadence: 'Speaking Studio',
 };
 
 export function LessonRowCard({ lesson, onOpen }: LessonRowCardProps) {
   const statusDisplay =
     lesson.status === 'completed'
-      ? { label: 'Completed', textClass: 'text-tokiwa', icon: <Check className="w-3.5 h-3.5" aria-hidden="true" /> }
+      ? {
+          label: 'Completed',
+          textClass: 'text-moss-ink',
+          icon: <Check className="w-3.5 h-3.5" aria-hidden="true" />,
+        }
       : lesson.status === 'in_progress'
-        ? { label: 'In Progress', textClass: 'text-aizome', icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" /> }
-        : { label: 'Upcoming', textClass: 'text-ash', icon: null };
+        ? {
+            label: 'In Progress',
+            textClass: 'text-persimmon-deep',
+            icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" />,
+          }
+        : { label: 'Upcoming', textClass: 'text-ink-muted', icon: null };
 
   const actionLabel =
     lesson.status === 'completed'
@@ -31,10 +39,12 @@ export function LessonRowCard({ lesson, onOpen }: LessonRowCardProps) {
         : 'Preview';
 
   return (
-    <article className="group py-5 border-b border-hairline last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <article className="group py-5 border-b border-plum-line last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ash">
-          <span className="font-mono tabular-nums text-sumi font-medium">{lesson.number}.</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+          <span className="font-mono tabular-nums text-mulberry font-medium">
+            {lesson.number}.
+          </span>
           <span>{lesson.volume}</span>
           <span aria-hidden="true">·</span>
           <span>{MODE_LABELS[lesson.mode]}</span>
@@ -50,20 +60,20 @@ export function LessonRowCard({ lesson, onOpen }: LessonRowCardProps) {
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h3 className="font-serif text-lg font-medium text-sumi">
+          <h3 className="font-serif text-lg font-medium text-ink group-hover:text-mulberry transition-colors">
             {lesson.titleEn}
           </h3>
-          <span className="font-serif text-sm text-graphite">{lesson.titleJp}</span>
+          <span className="font-serif text-sm text-ink-secondary">{lesson.titleJp}</span>
         </div>
 
-        <p className="text-sm text-graphite mt-1 leading-relaxed max-w-2xl">
+        <p className="text-sm text-ink-secondary mt-1 leading-relaxed max-w-2xl">
           {lesson.summary}
         </p>
 
         <div className="mt-3 max-w-xs">
           <LinearProgress
             value={lesson.progress}
-            tone={lesson.status === 'completed' ? 'tokiwa' : 'aizome'}
+            tone={lesson.status === 'completed' ? 'moss' : 'persimmon'}
             metaText={`${lesson.progress}%`}
           />
         </div>

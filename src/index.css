@@ -1,44 +1,57 @@
 @import "tailwindcss";
 
 @theme {
-  /* KOTO Font Families (2+1 Editorial Pairing) */
-  --font-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
-  --font-sans: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* KOTO Adventure Typography (2+1 Rule) */
+  --font-display: "Outfit", "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* KOTO 60-30-10 Color System (Cool Archival Washi, Sumi Ink, Aizome Indigo, Shu Seal) */
-  --color-washi: #F6F7F5;
-  --color-paper: #FFFFFF;
-  --color-mist: #ECEEEB;
-  --color-hairline: #DFE2DD;
-  --color-hairline-strong: #C9CEC7;
+  /* Daylight Adventure Palette (60-30-10) */
+  /* 60% Crisp Sky-Washi Daylight Canvas */
+  --color-canvas: #F6F8FC;
+  --color-canvas-subtle: #EDF2F9;
 
-  --color-sumi: #141615;
-  --color-graphite: #454B48;
-  --color-ash: #656C68;
+  /* 30% Elevated Structural Surfaces */
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F8FAFD;
+  --color-border-soft: #DCE4F0;
+  --color-border-strong: #C4D0E2;
 
-  --color-aizome: #1E3A5F;
-  --color-aizome-hover: #152B47;
-  --color-aizome-soft: #EAF0F6;
+  /* Text Ink Hierarchy */
+  --color-ink: #172033;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
 
-  --color-shu: #B33A2E;
-  --color-shu-hover: #922D23;
-  --color-shu-soft: #F9EDEB;
+  /* 10% Vibrant Japanese Adventure Accents */
+  --color-torii: #E5484D;
+  --color-torii-dark: #C23035;
+  --color-torii-soft: #FFF1F2;
 
-  --color-tokiwa: #2B5942;
-  --color-tokiwa-soft: #EBF3EE;
+  --color-indigo-wave: #2563EB;
+  --color-indigo-deep: #1D4ED8;
+  --color-indigo-soft: #EFF6FF;
 
-  --color-kitsune: #8A5D1F;
-  --color-kitsune-soft: #F6EFE4;
+  --color-matcha: #16A34A;
+  --color-matcha-dark: #15803D;
+  --color-matcha-soft: #ECFDF3;
+
+  --color-yuzu: #D97706;
+  --color-yuzu-bright: #F59E0B;
+  --color-yuzu-soft: #FFFBEB;
+
+  --color-sakura: #DB2777;
+  --color-sakura-soft: #FDF2F8;
+
+  --color-sky-harbor: #0284C7;
+  --color-sky-soft: #F0F9FF;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-washi);
-    color: var(--color-sumi);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     scroll-behavior: smooth;
-    font-feature-settings: "palt" 1;
   }
 
   body {
@@ -49,40 +62,116 @@
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
+    font-family: var(--font-display);
     text-wrap: balance;
   }
 
-  /* Precision Japanese ruby / furigana typography */
   ruby {
     ruby-align: center;
   }
 
   rt {
     font-family: var(--font-sans);
-    font-size: 0.44em;
+    font-size: 0.45em;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    color: var(--color-ash);
+    color: var(--color-ink-muted);
     line-height: 1;
     user-select: none;
   }
 }
 
-.writing-vertical {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
+.font-display {
+  font-family: var(--font-display);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Genkouyoushi subtle square practice grid */
-.kanji-grid-bg {
-  background-image:
-    linear-gradient(to right, transparent calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% - 0.5px), rgba(20, 22, 21, 0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+/* Tactile RPG / Duolingo-inspired interactive bevels */
+.btn-tactile-torii {
+  background-color: var(--color-torii);
+  color: #ffffff;
+  border-bottom: 4px solid var(--color-torii-dark);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.btn-tactile-torii:hover:not(:disabled) {
+  background-color: #DC3D42;
+}
+
+.btn-tactile-torii:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn-tactile-indigo {
+  background-color: var(--color-indigo-wave);
+  color: #ffffff;
+  border-bottom: 4px solid var(--color-indigo-deep);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.btn-tactile-indigo:hover:not(:disabled) {
+  background-color: #1E54D1;
+}
+
+.btn-tactile-indigo:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn-tactile-matcha {
+  background-color: var(--color-matcha);
+  color: #ffffff;
+  border-bottom: 4px solid var(--color-matcha-dark);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.btn-tactile-matcha:hover:not(:disabled) {
+  background-color: #159444;
+}
+
+.btn-tactile-matcha:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.tile-tactile {
+  background-color: #ffffff;
+  border: 2px solid var(--color-border-soft);
+  border-bottom-width: 4px;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, background-color 140ms ease;
+}
+
+.tile-tactile:hover:not(:disabled) {
+  border-color: var(--color-indigo-wave);
+  background-color: var(--color-indigo-soft);
+}
+
+.tile-tactile:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+/* Subtle floating sakura petal ambient motion (compositor-only) */
+@keyframes koto-petal-drift {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(38px, 110px, 0) rotate(140deg);
+    opacity: 0;
+  }
+}
+
+.animate-petal-drift {
+  animation: koto-petal-drift 9s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

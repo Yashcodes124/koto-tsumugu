@@ -2,6 +2,8 @@ export type AppView = 'dashboard' | 'modes' | 'lesson' | 'system';
 
 export type LearningModeId = 'script' | 'reading' | 'cadence';
 
+export type LearningExperienceId = 'explore' | 'focus' | 'academy';
+
 export type FuriganaPolicy = 'always' | 'tap' | 'hidden';
 
 export type SessionFocus = 'balanced' | 'new' | 'review';
@@ -9,10 +11,23 @@ export type SessionFocus = 'balanced' | 'new' | 'review';
 export type LessonStatus = 'completed' | 'in_progress' | 'upcoming';
 
 export interface SessionConfig {
+  experience: LearningExperienceId;
   mode: LearningModeId;
   durationMinutes: 5 | 12 | 20;
   furiganaPolicy: FuriganaPolicy;
   focus: SessionFocus;
+}
+
+export interface LearningExperienceSpec {
+  id: LearningExperienceId;
+  index: string;
+  nameEn: string;
+  nameJp: string;
+  tagline: string;
+  description: string;
+  rhythmNote: string;
+  tone: 'moss' | 'persimmon' | 'mulberry';
+  highlights: string[];
 }
 
 export interface RubySegment {
@@ -70,6 +85,7 @@ export interface LearningModeSpec {
   imageUrl: string;
   imageAlt: string;
   cadenceLabel: string;
+  accentTone: 'mulberry' | 'moss' | 'persimmon';
   focusAreas: string[];
   samplePreview: {
     kicker: string;
@@ -104,7 +120,7 @@ export interface ColorTokenSpec {
   token: string;
   hex: string;
   role: string;
-  budgetGroup: '60% Canvas' | '30% Structure' | '10% Accent';
+  budgetGroup: 'Paper Surfaces' | 'Plum Architecture' | 'Pigment Accents';
   pairedAgainstHex: string;
   pairedAgainstLabel: string;
 }

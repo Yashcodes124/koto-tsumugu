@@ -1,77 +1,81 @@
-# KOTO Architecture & State
+# KOTO — Application Architecture
 
-Technical overview of the **KOTO** client-side architecture, navigation shell, learning modes, interactive lesson stage, and live state management as implemented in Phase 1.
-
----
-
-## 1. Navigation & View Structure
-
-KOTO uses a lightweight client-side view state (`AppView = 'dashboard' | 'modes' | 'lesson' | 'system'`) managed in [`src/App.tsx`](../src/App.tsx), keeping transitions instantaneous without external router overhead during Phase 1.
-
-| View ID | Component | Purpose |
-| :--- | :--- | :--- |
-| `dashboard` | [`src/components/views/DashboardView.tsx`](../src/components/views/DashboardView.tsx) | Primary landing screen: active lesson hero split, 4-column Study Archive KPI strip, quick 3-mode overview, filterable Volume I lesson sequence, and companion margin rail (`KanjiSpecimenCard`, `VolumeSpineProgress`, 7-day cadence chart). |
-| `modes` | [`src/components/views/ModesView.tsx`](../src/components/views/ModesView.tsx) | Three learning-mode selection interfaces: editorial visual triptych, live interactive mode specimen preview, and session parameter configurator. |
-| `lesson` | [`src/components/views/LessonPreviewView.tsx`](../src/components/views/LessonPreviewView.tsx) | Working 2-step interactive lesson preview supporting all three learning modes, live Furigana disclosure controls, guided comprehension checks, and completion logging. |
-| `system` | [`src/components/views/DesignSystemView.tsx`](../src/components/views/DesignSystemView.tsx) | Living design system manual with three tabs: `Color & Ma` (copyable tokens + live WCAG contrast math), `Typography` (horizontal/vertical + furigana sandbox), and `Components` (live interactive primitive lab). |
-
-### Desktop vs. Mobile Navigation ([`src/components/layout/Navigation.tsx`](../src/components/layout/Navigation.tsx))
-- **Desktop (`>= md`):** `TopNavigation` follows a strict 3-zone bar (`h-16`) inside `max-w-[1200px]`:
-  1. Single-element wordmark button (`KOTO`) returning to `dashboard`.
-  2. Four single-line text links (`Dashboard`, `Modes`, `Lesson`, `System`) with a `2px` Aizome bottom underline on the active view.
-  3. One primary CTA (`Begin Study`) that resumes the first `in_progress` lesson.
-- **Mobile (`< md`):**
-  - Compact sticky top bar (`57px` rendered height) with `KOTO` wordmark and `Begin Study`.
-  - Fixed `MobileBottomNav` (`56px` height) with 4 native `<button>` items (`Home`, `Modes`, `Lesson`, `System`), `min-h-[44px]` touch targets, and a top Aizome active bar.
-  - Combined sticky chrome totals `113px` (~13.4% of an `844px` mobile viewport), respecting the `<= 15%` mobile sticky cap.
+This document explains the navigation structure, decoupled data modules, progression rules, interactive lesson runner, audio engine, and Supabase-ready persistence layer powering **KOTO — Japanese Adventure Learning**.
 
 ---
 
-## 2. Three Learning Modes
+## 1. Navigation & Responsive Layout (`src/components/layout/AppShell.tsx`)
 
-Defined in [`src/data/kotoData.ts`](../src/data/kotoData.ts) (`LEARNING_MODES`) and rendered in [`ModesView.tsx`](../src/components/views/ModesView.tsx) and [`LessonPreviewView.tsx`](../src/components/views/LessonPreviewView.tsx):
+KOTO implements six primary destinations (`AppTab`):
+1. **Home (`home`)** — Mochi greeting, active quest hero, daily XP goal, streak, total XP, rank, Foundation-to-N3 track progress, and Daily Side Quests.
+2. **Learning Journey (`journey`)** — Illustrated interactive Japanese world map with six clickable region markers, quick region bar, environment showcase, local guide dialog, and region quest cards.
+3. **Practice (`practice`)** — Standalone interactive dojo with four segmented tabs: *Vocabulary*, *Grammar*, *Kanji*, and *Sentence Construction*.
+4. **Speaking (`speaking`)** — Three-mode studio for *Conversations* (multi-turn RPG roleplay), *Pronunciation & Pitch* (Tokyo pitch-accent SVG visualizer), and *Listening Check*.
+5. **Review (`review`)** — Spaced-repetition *Review Sanctuary* showing due vs. all learned concepts, interactive recall flashcards, and concept strength meters.
+6. **Profile (`profile`)** — Traveler rank, study statistics, Foundation → N3 mastery breakdown, Achievement Medal gallery, and a cleanly separated **JLPT N5 Readiness Assessment**.
 
-| # | Mode ID | Name | Focus & Interactive UI |
-| :--- | :--- | :--- | :--- |
-| `01` | `script` | **Script & Stroke Atelier** (文字・筆順) | Architectural Kanji study with toggleable 4-quadrant balance grid, stroke counts, and radical decomposition (`青 + 争`). |
-| `02` | `reading` | **Reading & Furigana Salon** (読解・振り仮名) | Short editorial passages with graduated Furigana policy (`always`, `tap`, `hidden`) and contextual lexical notes. |
-| `03` | `cadence` | **Pitch & Spoken Cadence** (発音・会話) | Tokyo pitch-accent recognition (*Heiban*, *Atamadaka*, *Nakadaka*, *Odaka*) visualized with live SVG `PitchAccentLine` contours. |
-
-In `ModesView`, configuring **Session Duration** (`5 | 12 | 20 min`), **Furigana Support** (`always | tap | hidden`), and **Material Balance** (`balanced | new | review`) immediately updates the Live Interface Preview and passes the resulting `SessionConfig` directly into `LessonPreviewView` when launching a session.
-
----
-
-## 3. Interactive Lesson Flow (`LessonPreviewView.tsx`)
-
-1. **Entry:** Users enter `lesson` via the header `Begin Study` button, any `LessonRowCard` / `VolumeSpineProgress` spine on the Dashboard, or `Start [Mode] Session` from `ModesView`.
-2. **Study Stage:** Displays the two-zone layout:
-   - *Left (7 cols):* Mode-specific Japanese study plate (Kanji grid card, Furigana reading passage, or SVG pitch contour) + Editorial Note.
-   - *Right (5 cols):* Guided comprehension check (`role="radiogroup"`), `Check Understanding` button, and verified feedback panel pairing explicit icons (`Check` / `AlertCircle`) with status text and explanation.
-3. **Completion & Dashboard Sync:** Advancing past the final plate (`2 of 2`) transitions to the completion summary sheet and invokes `onCompletePreview(activeLesson.id, sessionConfig.durationMinutes)`, updating live app state immediately.
+### Viewport Adaptation
+- **Desktop (`>= 1024px`):** Fixed `248px` left adventure rail with brand mark, six single-line nav links (with live due-review count), and bottom level/streak/XP summary card.
+- **Mobile (`< 1024px`):** Slim `52px` top header (brand + streak/XP) and `62px` bottom 6-tab bar (`>= 44px` tap targets; combined sticky height `114px` stays under 15% of standard mobile viewport height).
 
 ---
 
-## 4. State Management & Pure Logic Layer
+## 2. Curriculum & World Map Structure (`src/data/curriculum.ts`)
 
-### Application State ([`src/App.tsx`](../src/App.tsx))
-- `activeView`: Current top-level view (`dashboard` default).
-- `lessons`: Array of `CuratedLesson` items initialized from `INITIAL_LESSONS` (5 Volume I foundation units).
-- `dailyMinutes` (initial `18`, goal `25`): Today's logged study cadence; dynamically updates Saturday's bar in `weeklyCadence`.
-- `sessionConfig`: Active `{ mode, durationMinutes, furiganaPolicy, focus }`.
-- `activeLessonId`: Tracks which lesson is loaded into `LessonPreviewView`.
-- **Persistence:** `lessons`, `dailyMinutes`, and `sessionConfig` synchronize to `window.localStorage` under key `koto_phase1_state_v1` with safe try/catch fallbacks.
+Curriculum content is strictly separated from UI components in `src/data/`:
 
-### Pure Domain Logic ([`src/utils/studyLogic.ts`](../src/utils/studyLogic.ts))
-All mathematical and state-transformation logic is decoupled from React components and unit-tested in [`src/utils/studyLogic.test.ts`](../src/utils/studyLogic.test.ts):
-- `getContrastRatio(hexA, hexB)` & `getWcagGrade(ratio)` — sRGB relative luminance WCAG 2.1 verification.
-- `buildPitchContour(morae, dropIndex)` — Computes Tokyo Japanese H/L mora sequences, pattern classification (`Heiban` / `Atamadaka` / `Nakadaka` / `Odaka`), particle `が` pitch transition, and SVG polyline coordinates.
-- `filterLessonsByMode(lessons, mode)` — Mode-based lesson filtering for the Dashboard sequence.
-- `applyLessonProgress(lessons, lessonId, newProgress)` — Immutable lesson progress & status transition (`upcoming` → `in_progress` → `completed`).
-- `summarizeArchiveProgress(lessons)` & `calculateCompletionPercent(completed, total)` — Archive completion totals and daily goal percentages.
+| Region | Japanese | Track | Map Anchor | Lessons |
+| :--- | :--- | :--- | :--- | :--- |
+| **Hiragana Harbor** | ひらがな港 | Foundation | `(16%, 75%)` | 1. Hiragana Recognition · 2. Basic Greetings |
+| **Katakana Market** | カタカナ市場 | Foundation | `(40%, 63%)` | 3. Katakana Recognition · 4. Self-Introduction |
+| **Foundation Village** | はじまりの里 | Foundation | `(61%, 57%)` | 5. Basic Vocabulary · 6. Introductory Grammar |
+| **N5 Sakura District** | N5 さくら町 | N5 | `(49%, 34%)` | 7. Particle Exercises · 8. Sentence Construction |
+| **N4 Kyoto** | N4 京都 | N4 | `(67%, 29%)` | 9. Polite Te-Form Requests · 10. Expressing Wishes (Roadmap) |
+| **N3 Mountain Journey** | N3 富士の道 | N3 | `(85%, 26%)` | 11. Sharing Opinions · 12. Natural Storytelling (Roadmap) |
 
 ---
 
-## 5. Scope Boundary (Implemented vs. Upcoming)
+## 3. Interactive Lesson Flow (`src/components/lesson/LessonRunnerView.tsx`)
 
-- **Implemented (Phase 1):** Complete visual design system, responsive desktop/mobile navigation, learning dashboard with live local state, 3 configurable learning-mode selection interfaces, reusable UI/lesson primitives, 2-step interactive lesson preview per mode, and pure-logic unit tests.
-- **Upcoming Phases (Not Yet Implemented):** Full multi-volume JLPT N5–N1 curriculum, native Japanese audio playback/TTS for pitch cadence, interactive canvas stroke-order drawing validation, spaced-repetition scheduling backend, and user accounts/cloud sync.
+Every playable Foundation-to-N5 lesson runs through four focused, bite-sized stages:
+1. **Intro (`intro`):** Guide character delivers a concise plain-English explanation plus a friendly cultural/memory tip.
+2. **Examples (`examples`):** Interactive cards presenting Japanese script, romaji, English meaning, usage note, and **Normal / Slow Japanese audio playback**.
+3. **Interactive Practice & Assessment (`exercise`):** Supports four exercise kinds (`multiple_choice`, `audio_match`, `particle_fill`, `sentence_build`) split between practice prompts and a final Quick Assessment Check. Every submission gives immediate character reaction (`celebrating` on correct, `encouraging` on incorrect with explanation and retry).
+4. **Celebration (`celebration`):** Animated victory card featuring celebratory Mochi artwork, `CelebrationBurst`, XP earned, accuracy percentage, newly unlocked quests, newly unlocked achievements, and direct navigation to the next lesson or back to the map.
+
+---
+
+## 4. Pure Progression Logic (`src/utils/progression.ts`)
+
+All learning rules are pure, deterministic functions covered by `node:test` unit tests (`src/utils/progression.test.ts`):
+- **`computeLessonStatuses` & `computeRegionStatus`:** Derives `completed`, `active` (first playable incomplete quest), `available`, and `locked` states from completed prerequisites without hardcoding progress in JSX.
+- **`recordLessonCompletion`:** Calculates lesson XP + perfect-accuracy bonus, adds lesson `reviewSeeds` to the learner's Review Sanctuary deck, increments streak/daily XP, unlocks newly eligible lessons, and evaluates achievements.
+- **`computeLearnerRank`:** Maps total XP across 7 adventure ranks (*Harbor Arrival* → *Summit Traveler*).
+- **`checkSentenceSequence`:** Validates exact Japanese SOV word-tile ordering.
+- **`recordReviewResult` & `getReviewDeck`:** Updates per-item strength (`1..5`), `needsReview` flags, and review XP.
+- **`computeTrackProgress`:** Aggregates real completion metrics across Foundation, N5, N4, and N3.
+
+---
+
+## 5. Audio & Pronunciation Engine (`src/utils/audio.ts` + `src/utils/studyLogic.ts`)
+
+- **Japanese Speech (`speakJapanese`):** Uses the browser Web Speech API (`speechSynthesis`) targeting `ja-JP` voices with normal (`0.96×`) and slow (`0.72×`) playback speeds and graceful fallback timers when voices are unavailable.
+- **Feedback Chimes (`playFeedbackTone`):** Lightweight Web Audio API synthesized tones for taps, correct answers, gentle retries, and pentatonic celebration arpeggios.
+- **Pitch-Accent Visualizer:** Reuses `buildPitchContour` (`src/utils/studyLogic.ts`) inside `SpeakingView` to render interactive Tokyo pitch-accent curves (`Heiban`, `Atamadaka`, `Nakadaka`, `Odaka`).
+
+---
+
+## 6. Supabase-Ready Persistence Layer (`src/services/progressRepository.ts`)
+
+Data persistence is abstracted behind a minimal async `ProgressRepository` contract:
+
+```ts
+export interface ProgressRepository {
+  load(): Promise<LearnerProgress>;
+  save(progress: LearnerProgress): Promise<void>;
+  reset(): Promise<LearnerProgress>;
+}
+```
+
+- **Current implementation:** `LocalStorageProgressRepository` (`koto_adventure_progress_v1`).
+- **Future Supabase integration:** Implement `SupabaseProgressRepository` against tables for `learner_profiles`, `lesson_completions`, `review_items`, and `unlocked_achievements`, and swap the exported `progressRepository` instance with zero changes to views or progression logic.
