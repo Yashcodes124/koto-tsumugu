@@ -1,15 +1,21 @@
 import React from 'react';
 import {
+  AlertTriangle,
   BookOpen,
+  Cloud,
+  CloudOff,
   Compass,
   Flame,
   Home,
+  Loader2,
+  LogIn,
   MessageCircle,
   RotateCcw,
   Sparkles,
   User,
 } from 'lucide-react';
 import type { AppTab, LearnerProgress } from '../../types/adventure';
+import type { AuthUserSummary, SyncStatus } from '../../types/auth';
 import { computeLearnerRank } from '../../utils/progression';
 
 interface AppShellProps {
@@ -17,6 +23,10 @@ interface AppShellProps {
   onSelectTab: (tab: AppTab) => void;
   progress: LearnerProgress;
   dueReviewCount: number;
+  authUser: AuthUserSummary | null;
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  onOpenAuthModal: () => void;
   children: React.ReactNode;
 }
 
@@ -34,18 +44,33 @@ const NAV_ITEMS: {
   { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
 ];
 
+const SYNC_LABEL: Record<SyncStatus, { text: string; toneClass: string }> = {
+  local: { text: 'Guest · Saved on device', toneClass: 'text-[#64748B]' },
+  loading: { text: 'Loading cloud journey...', toneClass: 'text-[#2563EB]' },
+  syncing: { text: 'Syncing to cloud...', toneClass: 'text-[#2563EB]' },
+  synced: { text: 'Synced to cloud', toneClass: 'text-[#15803D]' },
+  offline: { text: 'Offline · Saved locally', toneClass: 'text-[#B45309]' },
+  error: { text: 'Sync paused · Saved locally', toneClass: 'text-[#B45309]' },
+  session_expired: { text: 'Session expired', toneClass: 'text-[#C23035]' },
+};
+
 export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onSelectTab,
   progress,
   dueReviewCount,
+  authUser,
+  syncStatus,
+  syncError,
+  onOpenAuthModal,
   children,
 }) => {
   const rank = computeLearnerRank(progress.xp);
+  const syncMeta = SYNC_LABEL[syncStatus];
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] text-[#172033]">
-      {/* Mobile slim top bar (height ~52px, paired with ~62px bottom nav = 114px < 15% of 844px) */}
+      {/* Mobile slim top bar (height 52px, paired with 62px bottom nav = 114px < 15% of 844px) */}
       <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-[#DCE4F0] bg-white/95 px-4 backdrop-blur-sm lg:hidden">
         <button
           type="button"
@@ -58,7 +83,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <span>KOTO</span>
         </button>
 
-        <div className="flex items-center gap-4 text-xs font-semibold tabular-nums">
+        <div className="flex items-center gap-3 text-xs font-semibold tabular-nums">
           <span className="flex items-center gap-1 text-[#D97706]">
             <Flame className="h-4 w-4" aria-hidden="true" />
             <span>{progress.streakDays}d</span>
@@ -67,6 +92,24 @@ export const AppShell: React.FC<AppShellProps> = ({
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>{progress.xp} XP</span>
           </span>
+          {!authUser ? (
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              className="rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 py-1 text-xs font-bold text-[#1D4ED8] whitespace-nowrap"
+            >
+              Sign In
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSelectTab('profile')}
+              aria-label={`Account: ${authUser.profile.displayName}`}
+              className="max-w-[84px] truncate rounded-lg bg-[#EFF6FF] px-2 py-1 text-xs font-bold text-[#1D4ED8]"
+            >
+              {authUser.profile.displayName}
+            </button>
+          )}
         </div>
       </header>
 
@@ -128,31 +171,101 @@ export const AppShell: React.FC<AppShellProps> = ({
             </nav>
           </div>
 
-          {/* Compact traveler status footer inside rail */}
-          <div className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4">
-            <div className="flex items-center justify-between text-xs text-[#64748B]">
-              <span className="font-semibold text-[#172033]">
-                Lv.{rank.level} · {rank.title}
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-[#2563EB]">
-                {progress.xp} XP
-              </span>
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-[#D97706] tabular-nums">
-                <Flame className="h-4 w-4" aria-hidden="true" />
-                {progress.streakDays} day streak
-              </span>
-              <span className="font-mono text-[#475569] tabular-nums">
-                {progress.dailyXp}/{progress.dailyGoalXp} today
-              </span>
+          {/* Traveler status & Account/Cloud sync card */}
+          <div className="space-y-2.5">
+            <div className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4">
+              <div className="flex items-center justify-between text-xs text-[#64748B]">
+                <span className="truncate font-semibold text-[#172033]">
+                  Lv.{rank.level} · {rank.title}
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-[#2563EB] shrink-0">
+                  {progress.xp} XP
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5 text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-[#D97706] tabular-nums">
+                  <Flame className="h-4 w-4" aria-hidden="true" />
+                  {progress.streakDays}d streak
+                </span>
+                <span className="font-mono text-[#475569] tabular-nums">
+                  {progress.dailyXp}/{progress.dailyGoalXp} today
+                </span>
+              </div>
+
+              <div className="mt-3 border-t border-[#E2E8F0] pt-3">
+                {authUser ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('profile')}
+                    className="flex w-full items-center justify-between gap-2 text-left text-xs hover:opacity-85"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-display font-bold text-[#172033]">
+                        {authUser.profile.displayName}
+                      </span>
+                      <span
+                        className={`mt-0.5 flex items-center gap-1 font-medium ${syncMeta.toneClass}`}
+                      >
+                        {syncStatus === 'syncing' || syncStatus === 'loading' ? (
+                          <Loader2 className="h-3 w-3 animate-spin shrink-0" aria-hidden="true" />
+                        ) : syncStatus === 'synced' ? (
+                          <Cloud className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <CloudOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{syncMeta.text}</span>
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium text-[#64748B]">
+                      {syncMeta.text}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onOpenAuthModal}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 font-display text-xs font-bold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE] whitespace-nowrap"
+                    >
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Sign In to Sync</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </aside>
 
         {/* Main stage */}
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:py-8">
-          <div className="mx-auto max-w-[1060px]">{children}</div>
+          <div className="mx-auto max-w-[1060px]">
+            {syncStatus === 'session_expired' || syncError ? (
+              <div
+                role="alert"
+                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs font-medium text-[#92400E]"
+              >
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                  <span>
+                    {syncError ??
+                      'Your cloud session expired. Sign in again to keep syncing—your progress stays safe on this device.'}
+                  </span>
+                </span>
+                {syncStatus === 'session_expired' ? (
+                  <button
+                    type="button"
+                    onClick={onOpenAuthModal}
+                    className="rounded-lg bg-[#D97706] px-3 py-1.5 font-display text-xs font-bold text-white whitespace-nowrap"
+                  >
+                    Sign In Again
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {children}
+          </div>
         </main>
       </div>
 

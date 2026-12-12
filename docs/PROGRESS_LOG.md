@@ -4,6 +4,31 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 3 — Supabase Authentication & Cloud Progress Synchronization (`Completed`)
+
+**Date:** 2026-12-12  
+**Goal:** Integrate real Supabase email/password authentication, Row Level Security SQL migrations, cloud progress & review synchronization, and safe guest-to-account migration while preserving KOTO's existing visual identity, guest learning experience, and all six navigation sections.
+
+### Key Deliverables Implemented
+- **Supabase Client & Environment Configuration (`src/lib/supabaseClient.ts`, `.env.example`, `docs/SUPABASE_SETUP.md`):**
+  - Installed `@supabase/supabase-js` and created a browser-only client configured via `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or `VITE_SUPABASE_PUBLISHABLE_KEY`), with graceful fallback to guest mode when credentials are not yet configured.
+- **SQL Migrations & Row Level Security (`supabase/migrations/202612120001_koto_auth_and_progress.sql`):**
+  - Added idempotent migration creating `public.profiles`, `public.learner_progress`, `public.review_cards`, and `public.review_logs` with indexes, `updated_at` triggers, automatic profile creation on `auth.users` signup, and strict RLS policies scoped to `auth.uid()`.
+- **Authentication & Profile Management (`src/services/authService.ts`, `src/components/auth/AuthModal.tsx`, `src/components/views/ProfileView.tsx`):**
+  - Implemented email/password registration, login, logout, password reset, reload session restoration, and editable traveler Display Name & Goal Level synced to `profiles`.
+- **Cloud Repository & Safe Guest Migration (`src/services/progressRepository.ts`, `src/utils/progressMigration.ts`, `src/components/auth/MigrationModal.tsx`, `src/App.tsx`):**
+  - Implemented `SupabaseProgressRepository` conforming to `ProgressRepository` with strict session ownership checks, cloud snapshot loading, `review_cards` upsert sync, `review_logs` persistence, and `SESSION_EXPIRED` / network error handling.
+  - Built pure `mergeLearnerProgress` & `MigrationModal` preventing duplicate XP or duplicate lesson completions and saving to Supabase before clearing guest localStorage (`koto_adventure_progress_v1`).
+  - Added compact desktop/mobile account & cloud sync indicators and non-destructive error banners in `AppShell.tsx`.
+
+### Verification Status
+- **Unit Tests:** `npx --yes tsx --test src/utils/progression.test.ts src/utils/progressMigration.test.ts src/utils/studyLogic.test.ts` — 15/15 passing (covering progression, pitch accent, anti-duplicate migration, empty-cloud protection, account isolation, and expired-session handling).
+- **Dependency Audit:** `bun audit` — 0 vulnerabilities found.
+- **Type Check & Production Build:** `npm run lint` (`tsc --noEmit`) and `npm run build` (`vite build`) — verified with zero errors.
+- **Browser End-to-End & Visual Verification:** Verified in headless Chromium across Desktop (`1440x900`) and Mobile (`390x844`) covering guest learning, Profile account & cloud sync panel, Auth modal flows (Log In, Create Account, Reset Password, Continue as Guest), reload persistence, and layout integrity.
+
+---
+
 ## Milestone 2 — Product Transformation: Japanese Adventure Learning (`Completed`)
 
 **Date:** 2026-12-11  
@@ -47,6 +72,6 @@ Established the earlier editorial prototype (*Murasaki After Rain*), reusable `b
 
 | Phase | Planned Scope | Status |
 | :--- | :--- | :--- |
-| **Phase 3 — Supabase Auth & Cloud Sync** | Implement `SupabaseProgressRepository`, user accounts, and cross-device progress/review syncing. | Planned |
+| **Phase 3 — Supabase Auth & Cloud Sync** | Implement `SupabaseProgressRepository`, user accounts, RLS SQL migrations, and safe guest-to-account migration. | **Completed** |
 | **Phase 4 — N4 Kyoto & N3 Mountain Content** | Expand playable lesson quests across N4 Kyoto and N3 Mountain Journey plus Kanji stroke-order tracing. | Planned |
-| **Phase 5 — Expanded Audio & Speech Recognition** | Add high-fidelity recorded Japanese voice clips and optional microphone pronunciation shadowing. | Planned |
+| **Phase 5 — Expanded Audio & Speech Recognition** | Add high-fidelity recorded Japanese voice clips, optional Google OAuth, and microphone pronunciation shadowing. | Planned |

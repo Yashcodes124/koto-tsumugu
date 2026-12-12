@@ -1,0 +1,296 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { LESSONS } from '../data/curriculum';
+import {
+  createInitialProgress,
+  recordLessonCompletion,
+  recordReviewResult,
+} from './progression';
+import {
+  buildMigrationSummary,
+  hasMeaningfulProgress,
+  mergeLearnerProgress,
+  sanitizeProgressPayload,
+} from './progressMigration';
+import {
+  RepositoryError,
+  SupabaseProgressRepository,
+} from '../services/progressRepository';
+
+test('hasMeaningfulProgress distinguishes fresh starter state from active guest learning', () => {
+  const fresh = createInitialProgress('2026-12-12');
+  assert.equal(hasMeaningfulProgress(fresh), false);
+
+  const firstLesson = LESSONS[0];
+  const afterLesson = recordLessonCompletion(
+    fresh,
+    firstLesson,
+    3,
+    3,
+    '2026-12-12T08:00:00.000Z'
+  ).progress;
+  assert.equal(hasMeaningfulProgress(afterLesson), true);
+
+  const afterReview = recordReviewResult(
+    fresh,
+    'rev-umi',
+    true,
+    '2026-12-12T08:05:00.000Z'
+  );
+  assert.equal(hasMeaningfulProgress(afterReview), true);
+});
+
+test('mergeLearnerProgress prevents duplicate XP and duplicate lesson completions on overlapping lessons', () => {
+  const base = createInitialProgress('2026-12-12');
+  const lesson1 = LESSONS.find((l) => l.id === 'hiragana-recognition')!;
+
+  const cloud = recordLessonCompletion(
+    base,
+    lesson1,
+    3,
+    3,
+    '2026-12-12T08:00:00.000Z'
+  ).progress;
+  const local = recordLessonCompletion(
+    base,
+    lesson1,
+    2,
+    3,
+    '2026-12-12T08:10:00.000Z'
+  ).progress;
+
+  const merged = mergeLearnerProgress(cloud, local, 'Yuki');
+
+  assert.equal(Object.keys(merged.completedLessons).length, 1);
+  assert.equal(merged.completedLessons['hiragana-recognition'].bestAccuracy, 100);
+  assert.equal(merged.completedLessons['hiragana-recognition'].completions, 1);
+  // XP must NOT be doubled (cloud had 105 XP including achievements; merged stays 105 XP)
+  assert.equal(merged.xp, cloud.xp);
+  assert.equal(merged.learnerName, 'Yuki');
+});
+
+test('mergeLearnerProgress preserves distinct lessons from both cloud and guest without losing progress', () => {
+  const base = createInitialProgress('2026-12-12');
+  const lesson1 = LESSONS.find((l) => l.id === 'hiragana-recognition')!;
+  const lesson2 = LESSONS.find((l) => l.id === 'basic-greetings')!;
+
+  const cloud = recordLessonCompletion(
+    base,
+    lesson1,
+    3,
+    3,
+    '2026-12-12T08:00:00.000Z'
+  ).progress;
+  const local = recordLessonCompletion(
+    base,
+    lesson2,
+    3,
+    3,
+    '2026-12-12T09:00:00.000Z'
+  ).progress;
+
+  const summary = buildMigrationSummary(cloud, local);
+  assert.equal(summary.overlappingLessonsCount, 0);
+  assert.equal(summary.mergedLessonsCount, 2);
+
+  const merged = mergeLearnerProgress(cloud, local);
+  assert.ok(merged.completedLessons['hiragana-recognition']);
+  assert.ok(merged.completedLessons['basic-greetings']);
+  // Harbor Explorer achievement should unlock automatically once both harbor lessons are merged!
+  assert.ok(merged.unlockedAchievementIds.includes('harbor-explorer'));
+  assert.ok(merged.xp > cloud.xp);
+});
+
+test('sanitizeProgressPayload recovers safely from malformed or partial cloud JSONB', () => {
+  const cleaned = sanitizeProgressPayload(
+    {
+      xp: -50,
+      streakDays: 'broken',
+      completedLessons: { bad: null },
+      unlockedAchievementIds: ['first-steps', 'first-steps', 123],
+    },
+    'Kenji'
+  );
+
+  assert.equal(cleaned.learnerName, 'Kenji');
+  assert.equal(cleaned.xp, 0);
+  assert.equal(cleaned.streakDays, 1);
+  assert.deepEqual(cleaned.unlockedAchievementIds, ['first-steps']);
+});
+
+// ---------------------------------------------------------------------------
+// Mocked SupabaseProgressRepository unit tests (ownership, sync, expiry)
+// ---------------------------------------------------------------------------
+function createMockSupabaseClient(options: {
+  sessionUserId: string | null;
+  cloudRows?: Record<string, { progress_data: unknown }>;
+  cardRows?: Record<string, { item_id: string; review_data: unknown }[]>;
+  failSaveWithExpired?: boolean;
+}) {
+  const progressStore: Record<string, { progress_data: unknown }> = {
+    ...(options.cloudRows ?? {}),
+  };
+  const cardStore: Record<string, { item_id: string; review_data: unknown }[]> = {
+    ...(options.cardRows ?? {}),
+  };
+  const reviewLogs: { user_id: string; item_id: string; rating: string }[] = [];
+
+  const mock = {
+    auth: {
+      async getSession() {
+        if (!options.sessionUserId) {
+          return { data: { session: null }, error: null };
+        }
+        return {
+          data: { session: { user: { id: options.sessionUserId } } },
+          error: null,
+        };
+      },
+    },
+    from(table: string) {
+      return {
+        select() {
+          return {
+            eq(_col: string, val: string) {
+              if (table === 'learner_progress') {
+                return {
+                  async maybeSingle() {
+                    return { data: progressStore[val] ?? null, error: null };
+                  },
+                };
+              }
+              if (table === 'review_cards') {
+                return Promise.resolve({
+                  data: cardStore[val] ?? [],
+                  error: null,
+                });
+              }
+              return Promise.resolve({ data: [], error: null });
+            },
+          };
+        },
+        async upsert(payload: unknown) {
+          if (options.failSaveWithExpired) {
+            return {
+              error: { status: 401, code: 'PGRST301', message: 'JWT expired' },
+            };
+          }
+          if (table === 'learner_progress') {
+            const row = payload as { user_id: string; progress_data: unknown };
+            progressStore[row.user_id] = { progress_data: row.progress_data };
+            return { error: null };
+          }
+          if (table === 'review_cards') {
+            const rows = (Array.isArray(payload) ? payload : [payload]) as {
+              user_id: string;
+              item_id: string;
+              review_data: unknown;
+            }[];
+            for (const row of rows) {
+              const existing = (cardStore[row.user_id] ?? []).filter(
+                (c) => c.item_id !== row.item_id
+              );
+              existing.push({
+                item_id: row.item_id,
+                review_data: row.review_data,
+              });
+              cardStore[row.user_id] = existing;
+            }
+            return { error: null };
+          }
+          return { error: null };
+        },
+        async insert(payload: { user_id: string; item_id: string; rating: string }) {
+          if (table === 'review_logs') {
+            reviewLogs.push(payload);
+          }
+          return { error: null };
+        },
+        delete() {
+          return {
+            async eq(_col: string, val: string) {
+              if (table === 'review_cards') {
+                cardStore[val] = [];
+              }
+              return { error: null };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  return {
+    client: mock as unknown as SupabaseClient,
+    progressStore,
+    cardStore,
+    reviewLogs,
+  };
+}
+
+test('SupabaseProgressRepository returns null on empty cloud, saves & reloads per user, and isolates accounts', async () => {
+  const { client, progressStore, reviewLogs } = createMockSupabaseClient({
+    sessionUserId: 'user-a',
+  });
+
+  const repoA = new SupabaseProgressRepository('user-a', 'Aoi', client);
+  assert.equal(await repoA.loadCloudSnapshot(), null);
+
+  const initial = createInitialProgress('2026-12-12');
+  const completed = recordLessonCompletion(
+    initial,
+    LESSONS[0],
+    3,
+    3,
+    '2026-12-12T10:00:00.000Z'
+  ).progress;
+
+  await repoA.save(completed);
+  assert.ok(progressStore['user-a']);
+
+  await repoA.recordReviewLog('rev-umi', 'good', completed.reviewEntries['rev-umi']);
+  assert.equal(reviewLogs.length, 1);
+  assert.equal(reviewLogs[0].rating, 'good');
+
+  const reloaded = await repoA.loadCloudSnapshot();
+  assert.ok(reloaded);
+  assert.equal(reloaded.xp, completed.xp);
+  assert.ok(reloaded.completedLessons['hiragana-recognition']);
+
+  // Cross-account protection: repo targeting user-b must reject when session is user-a
+  const repoB = new SupabaseProgressRepository('user-b', 'Ren', client);
+  await assert.rejects(
+    () => repoB.loadCloudSnapshot(),
+    (err: unknown) =>
+      err instanceof RepositoryError && err.code === 'UNAUTHORIZED'
+  );
+});
+
+test('SupabaseProgressRepository surfaces SESSION_EXPIRED on expired sessions without crashing', async () => {
+  const { client } = createMockSupabaseClient({
+    sessionUserId: null,
+  });
+  const repo = new SupabaseProgressRepository('user-a', 'Aoi', client);
+
+  await assert.rejects(
+    () => repo.loadCloudSnapshot(),
+    (err: unknown) =>
+      err instanceof RepositoryError && err.code === 'SESSION_EXPIRED'
+  );
+
+  const { client: expiredWriteClient } = createMockSupabaseClient({
+    sessionUserId: 'user-a',
+    failSaveWithExpired: true,
+  });
+  const repoWrite = new SupabaseProgressRepository(
+    'user-a',
+    'Aoi',
+    expiredWriteClient
+  );
+  await assert.rejects(
+    () => repoWrite.save(createInitialProgress('2026-12-12')),
+    (err: unknown) =>
+      err instanceof RepositoryError && err.code === 'SESSION_EXPIRED'
+  );
+});

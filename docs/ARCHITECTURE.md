@@ -65,9 +65,9 @@ All learning rules are pure, deterministic functions covered by `node:test` unit
 
 ---
 
-## 6. Supabase-Ready Persistence Layer (`src/services/progressRepository.ts`)
+## 6. Hybrid Persistence Layer (`src/services/progressRepository.ts`)
 
-Data persistence is abstracted behind a minimal async `ProgressRepository` contract:
+Data persistence is abstracted behind a minimal async `ProgressRepository` contract so all views and pure progression functions remain storage-agnostic:
 
 ```ts
 export interface ProgressRepository {
@@ -77,5 +77,33 @@ export interface ProgressRepository {
 }
 ```
 
-- **Current implementation:** `LocalStorageProgressRepository` (`koto_adventure_progress_v1`).
-- **Future Supabase integration:** Implement `SupabaseProgressRepository` against tables for `learner_profiles`, `lesson_completions`, `review_items`, and `unlocked_achievements`, and swap the exported `progressRepository` instance with zero changes to views or progression logic.
+- **Guest Mode (`LocalStorageProgressRepository`):** Uses localStorage key `koto_adventure_progress_v1` so visitors can explore Japan and complete lessons immediately without signing in.
+- **Cloud Mode (`SupabaseProgressRepository`):** Persists authenticated learners' progress to Supabase (`learner_progress`, `review_cards`, and `review_logs`) while strictly verifying `auth.getSession()` matches the repository's `userId` on every operation (`requireAuthorizedClient`).
+- **Safe Hydration Guard:** `App.tsx` tracks `hydratedUserIdRef` and loads a nullable cloud snapshot (`loadCloudSnapshot()`) before enabling cloud writes, ensuring an existing cloud record is never overwritten by empty initial state during sign-in, reload, or account switching.
+- **Error & Session Handling:** Surfaces typed `RepositoryError` codes (`NOT_CONFIGURED`, `SESSION_EXPIRED`, `UNAUTHORIZED`, `NETWORK_ERROR`, `UNKNOWN`) so expired sessions or transient network failures display non-destructive alerts and retry controls without discarding local state.
+
+---
+
+## 7. Authentication & Database Schema (`src/lib/supabaseClient.ts`, `src/services/authService.ts`, `supabase/migrations/`)
+
+- **Browser Client:** Initialized in `src/lib/supabaseClient.ts` strictly from public environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, with fallback to `VITE_SUPABASE_PUBLISHABLE_KEY`). Service-role or secret keys are never referenced in frontend code.
+- **Auth Flows:** Supports email/password registration (with display name metadata), login, logout, password reset emails, session restoration across page reloads, and `onAuthStateChange` listeners. Guest access remains open by default; Google OAuth is deferred to a later phase.
+- **Database Tables (`supabase/migrations/202612120001_koto_auth_and_progress.sql`):**
+  - `public.profiles` — `id` (UUID FK to `auth.users`), `display_name`, `avatar`, `preferred_level`, `created_at`, `updated_at`. Auto-populated on signup via `handle_new_user()` trigger (`SECURITY DEFINER SET search_path = public`).
+  - `public.learner_progress` — `user_id` (UUID PK FK to `auth.users`), `progress_data` (JSONB), `updated_at`.
+  - `public.review_cards` — `id` (UUID PK), `user_id`, `item_id` (unique per user), `review_data` (JSONB), `updated_at`.
+  - `public.review_logs` — `id` (UUID PK), `user_id`, `item_id`, `rating`, `reviewed_at`.
+- **Row Level Security (RLS):** Enabled on all four tables with explicit `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies enforcing `auth.uid() = id` (on `profiles`) and `auth.uid() = user_id` (on progress and review tables). Curriculum content stays publicly readable from local `src/data/` modules.
+
+---
+
+## 8. Guest-to-Account Migration (`src/utils/progressMigration.ts`, `src/components/auth/MigrationModal.tsx`)
+
+When a guest signs up or logs in with local progress:
+1. Reads local guest progress (`koto_adventure_progress_v1`) and checks `hasMeaningfulProgress(localProgress)`.
+2. Queries `SupabaseProgressRepository.loadCloudSnapshot()` to determine whether cloud progress already exists.
+3. **If cloud progress exists:** Presents `MigrationModal` comparing local vs. cloud progress and offering **Merge Progress (Recommended)** or **Use Cloud Progress Only**.
+4. **If no cloud progress exists:** Offers **Save Guest Progress to Cloud** or **Start Fresh in Cloud**.
+5. **Anti-Duplication (`mergeLearnerProgress`):** Deduplicates completed lessons, counts, and unlocked achievements, keeping the highest best accuracy/strength per item and awarding XP only for non-overlapping completions.
+6. **Crash-Safe Commit Order:** Local guest progress is cleared (`clearGuestLocalProgress()`) only *after* the cloud save succeeds; if saving fails, local data stays intact and the user can retry.
+
