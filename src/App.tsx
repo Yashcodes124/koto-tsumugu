@@ -16,8 +16,8 @@ import type {
 } from './types/auth';
 import {
   clearGuestLocalProgress,
+  guestProgressRepository,
   loadProgressSync,
-  localProgressRepository,
   RepositoryError,
   SupabaseProgressRepository,
 } from './services/progressRepository';
@@ -238,11 +238,11 @@ export default function App() {
           setSyncStatus('synced');
         } catch (err) {
           // Keep safe copy locally if cloud write fails so zero learning progress is lost
-          await localProgressRepository.save(nextProgress);
+          await guestProgressRepository.save(nextProgress);
           handleRepositoryError(err);
         }
       } else if (!authUser) {
-        await localProgressRepository.save(nextProgress);
+        await guestProgressRepository.save(nextProgress);
       }
     },
     [authUser, handleRepositoryError]
@@ -377,7 +377,7 @@ export default function App() {
         })
         .catch(handleRepositoryError);
     } else {
-      void localProgressRepository.reset().then((fresh) => {
+      void guestProgressRepository.reset().then((fresh) => {
         setProgress(fresh);
       });
     }

@@ -77,23 +77,22 @@ export interface ProgressRepository {
 }
 ```
 
-- **Guest Mode (`LocalStorageProgressRepository`):** Uses localStorage key `koto_adventure_progress_v1` so visitors can explore Japan and complete lessons immediately without signing in.
-- **Cloud Mode (`SupabaseProgressRepository`):** Persists authenticated learners' progress to Supabase (`learner_progress`, `review_cards`, and `review_logs`) while strictly verifying `auth.getSession()` matches the repository's `userId` on every operation (`requireAuthorizedClient`).
+- **Guest Mode (`GuestProgressRepository`):** Uses localStorage key `koto_adventure_progress_v1` (with backwards-compatible `LocalStorageProgressRepository` alias) so visitors can explore Japan and complete lessons immediately without signing in.
+- **Cloud Mode (`SupabaseProgressRepository`):** Persists authenticated learners' progress to Supabase PostgreSQL (zero ORMs) via `learner_progress`, `review_cards`, and atomic PostgreSQL RPC functions (`record_review_attempt`, `reset_learner_progress`), verifying `auth.getSession()` matches the repository's `userId` on every call (`requireAuthorizedClient`).
 - **Safe Hydration Guard:** `App.tsx` tracks `hydratedUserIdRef` and loads a nullable cloud snapshot (`loadCloudSnapshot()`) before enabling cloud writes, ensuring an existing cloud record is never overwritten by empty initial state during sign-in, reload, or account switching.
-- **Error & Session Handling:** Surfaces typed `RepositoryError` codes (`NOT_CONFIGURED`, `SESSION_EXPIRED`, `UNAUTHORIZED`, `NETWORK_ERROR`, `UNKNOWN`) so expired sessions or transient network failures display non-destructive alerts and retry controls without discarding local state.
+- **Error & Session Handling:** Surfaces typed `RepositoryError` codes (`UNCONFIGURED`, `SESSION_EXPIRED`, `UNAUTHORIZED`, `NETWORK_ERROR`) so expired sessions or transient network failures display non-destructive alerts and preserve local progress.
 
 ---
 
-## 7. Authentication & Database Schema (`src/lib/supabaseClient.ts`, `src/services/authService.ts`, `supabase/migrations/`)
+## 7. Authentication & Raw PostgreSQL Schema (`src/lib/supabaseClient.ts`, `src/services/authService.ts`, `supabase/migrations/`)
 
-- **Browser Client:** Initialized in `src/lib/supabaseClient.ts` strictly from public environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, with fallback to `VITE_SUPABASE_PUBLISHABLE_KEY`). Service-role or secret keys are never referenced in frontend code.
-- **Auth Flows:** Supports email/password registration (with display name metadata), login, logout, password reset emails, session restoration across page reloads, and `onAuthStateChange` listeners. Guest access remains open by default; Google OAuth is deferred to a later phase.
-- **Database Tables (`supabase/migrations/202612120001_koto_auth_and_progress.sql`):**
-  - `public.profiles` — `id` (UUID FK to `auth.users`), `display_name`, `avatar`, `preferred_level`, `created_at`, `updated_at`. Auto-populated on signup via `handle_new_user()` trigger (`SECURITY DEFINER SET search_path = public`).
-  - `public.learner_progress` — `user_id` (UUID PK FK to `auth.users`), `progress_data` (JSONB), `updated_at`.
-  - `public.review_cards` — `id` (UUID PK), `user_id`, `item_id` (unique per user), `review_data` (JSONB), `updated_at`.
-  - `public.review_logs` — `id` (UUID PK), `user_id`, `item_id`, `rating`, `reviewed_at`.
-- **Row Level Security (RLS):** Enabled on all four tables with explicit `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies enforcing `auth.uid() = id` (on `profiles`) and `auth.uid() = user_id` (on progress and review tables). Curriculum content stays publicly readable from local `src/data/` modules.
+- **Zero-ORM Decision:** All tables, constraints, indexes, triggers, PostgreSQL functions/RPCs, and RLS policies are authored directly in versioned raw PostgreSQL SQL under `supabase/migrations/` (detailed in `docs/DATABASE.md`).
+- **Browser Client:** Initialized in `src/lib/supabaseClient.ts` strictly from public environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`). Database connection strings, passwords, service-role keys, and secret API keys are never referenced in frontend code.
+- **Auth Flows:** Supports email/password registration (with display name & `avatar_url` metadata), login, logout, password recovery emails, session restoration across page reloads, and `onAuthStateChange` listeners. Guest access remains open by default; Google OAuth is deferred to a later phase.
+- **Modular Raw SQL Migrations (`supabase/migrations/`):**
+  1. `001_initial_schema.sql` — Creates `public.profiles` (`id`, `display_name`, `avatar_url`, `preferred_level`, `created_at`, `updated_at`), `public.learner_progress` (`user_id`, `progress_data`, `updated_at`), `public.review_cards` (`id`, `user_id`, `item_id`, `review_data`, `updated_at`), and `public.review_logs` (`id`, `user_id`, `item_id`, integer `rating` 1..4, `reviewed_at`) with constraints and indexes.
+  2. `002_functions_and_triggers.sql` — Creates `set_updated_at()` triggers, `handle_new_user()` (`SECURITY DEFINER SET search_path = public`) on `auth.users`, and `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`).
+  3. `003_rls_policies.sql` — Revokes anonymous access, grants scoped `authenticated` permissions, enables Row Level Security on all four tables, and enforces `auth.uid()` ownership policies. Curriculum content stays publicly readable from local `src/data/` modules.
 
 ---
 

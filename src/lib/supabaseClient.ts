@@ -12,8 +12,8 @@ function readPublicSupabaseEnv(): { url: string; publicKey: string } {
 
   const url = (env.VITE_SUPABASE_URL ?? '').trim();
   const publicKey = (
-    env.VITE_SUPABASE_ANON_KEY ??
     env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+    env.VITE_SUPABASE_ANON_KEY ??
     ''
   ).trim();
 
@@ -30,9 +30,9 @@ export const isSupabaseConfigured = Boolean(
 );
 
 /**
- * Reusable browser Supabase client configured solely with public anon /
- * publishable credentials. Service-role keys are never referenced or allowed
- * in client-side code.
+ * Reusable browser Supabase client configured solely with public publishable
+ * credentials. Database connection strings, database passwords, service-role
+ * keys, and secret API keys are never referenced or allowed in client code.
  */
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
@@ -50,7 +50,7 @@ export function getSupabaseConfigStatus(): {
 } {
   const missingVars: string[] = [];
   if (!SUPABASE_URL) missingVars.push('VITE_SUPABASE_URL');
-  if (!SUPABASE_PUBLIC_KEY) missingVars.push('VITE_SUPABASE_ANON_KEY');
+  if (!SUPABASE_PUBLIC_KEY) missingVars.push('VITE_SUPABASE_PUBLISHABLE_KEY');
   return {
     configured: isSupabaseConfigured,
     missingVars,

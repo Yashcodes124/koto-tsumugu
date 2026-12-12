@@ -14,9 +14,12 @@ import {
   sanitizeProgressPayload,
 } from './progressMigration';
 import {
+  GuestProgressRepository,
   RepositoryError,
+  reviewRatingToInt,
   SupabaseProgressRepository,
 } from '../services/progressRepository';
+import { sanitizeAvatarUrl } from '../services/authService';
 
 test('hasMeaningfulProgress distinguishes fresh starter state from active guest learning', () => {
   const fresh = createInitialProgress('2026-12-12');
@@ -97,12 +100,12 @@ test('mergeLearnerProgress preserves distinct lessons from both cloud and guest 
   const merged = mergeLearnerProgress(cloud, local);
   assert.ok(merged.completedLessons['hiragana-recognition']);
   assert.ok(merged.completedLessons['basic-greetings']);
-  // Harbor Explorer achievement should unlock automatically once both harbor lessons are merged!
+  // Harbor Explorer achievement should unlock automatically once both harbor lessons are merged
   assert.ok(merged.unlockedAchievementIds.includes('harbor-explorer'));
   assert.ok(merged.xp > cloud.xp);
 });
 
-test('sanitizeProgressPayload recovers safely from malformed or partial cloud JSONB', () => {
+test('sanitizeProgressPayload and sanitizeAvatarUrl reject malformed payloads and unsafe URLs', () => {
   const cleaned = sanitizeProgressPayload(
     {
       xp: -50,
@@ -117,10 +120,25 @@ test('sanitizeProgressPayload recovers safely from malformed or partial cloud JS
   assert.equal(cleaned.xp, 0);
   assert.equal(cleaned.streakDays, 1);
   assert.deepEqual(cleaned.unlockedAchievementIds, ['first-steps']);
+
+  assert.equal(sanitizeAvatarUrl('hana'), 'hana');
+  assert.equal(sanitizeAvatarUrl('https://example.com/avatar.png'), 'https://example.com/avatar.png');
+  assert.equal(sanitizeAvatarUrl('javascript:alert(1)'), 'mochi');
+  assert.equal(sanitizeAvatarUrl('data:text/html,<script>'), 'mochi');
+  assert.equal(reviewRatingToInt('again'), 1);
+  assert.equal(reviewRatingToInt('good'), 3);
+});
+
+test('GuestProgressRepository implements ProgressRepository safely under Node without window', async () => {
+  const guestRepo = new GuestProgressRepository();
+  const loaded = await guestRepo.load();
+  assert.equal(loaded.xp, 0);
+  const reset = await guestRepo.reset();
+  assert.equal(reset.xp, 0);
 });
 
 // ---------------------------------------------------------------------------
-// Mocked SupabaseProgressRepository unit tests (ownership, sync, expiry)
+// Mocked SupabaseProgressRepository unit tests (RPCs, RLS ownership, expiry)
 // ---------------------------------------------------------------------------
 function createMockSupabaseClient(options: {
   sessionUserId: string | null;
@@ -134,7 +152,7 @@ function createMockSupabaseClient(options: {
   const cardStore: Record<string, { item_id: string; review_data: unknown }[]> = {
     ...(options.cardRows ?? {}),
   };
-  const reviewLogs: { user_id: string; item_id: string; rating: string }[] = [];
+  const reviewLogs: { user_id: string; item_id: string; rating: number }[] = [];
 
   const mock = {
     auth: {
@@ -148,11 +166,49 @@ function createMockSupabaseClient(options: {
         };
       },
     },
+    async rpc(fnName: string, params: Record<string, unknown>) {
+      if (!options.sessionUserId) {
+        return {
+          data: null,
+          error: { status: 401, code: '42501', message: 'Authentication required' },
+        };
+      }
+      if (options.failSaveWithExpired) {
+        return {
+          data: null,
+          error: { status: 401, code: 'PGRST301', message: 'JWT expired' },
+        };
+      }
+      const uid = options.sessionUserId;
+      if (fnName === 'record_review_attempt') {
+        const itemId = String(params.p_item_id);
+        const rating = Number(params.p_rating);
+        const reviewData = params.p_review_data;
+        const existing = (cardStore[uid] ?? []).filter((c) => c.item_id !== itemId);
+        existing.push({ item_id: itemId, review_data: reviewData });
+        cardStore[uid] = existing;
+        reviewLogs.push({ user_id: uid, item_id: itemId, rating });
+        return { data: 'log-uuid-1', error: null };
+      }
+      if (fnName === 'reset_learner_progress') {
+        cardStore[uid] = [];
+        progressStore[uid] = { progress_data: params.p_fresh_progress };
+        return { data: null, error: null };
+      }
+      return { data: null, error: { message: `Unknown RPC ${fnName}` } };
+    },
     from(table: string) {
       return {
         select() {
           return {
             eq(_col: string, val: string) {
+              // Simulate RLS isolation: only return rows matching active auth.uid()
+              if (val !== options.sessionUserId) {
+                if (table === 'learner_progress') {
+                  return { async maybeSingle() { return { data: null, error: null }; } };
+                }
+                return Promise.resolve({ data: [], error: null });
+              }
               if (table === 'learner_progress') {
                 return {
                   async maybeSingle() {
@@ -201,22 +257,6 @@ function createMockSupabaseClient(options: {
           }
           return { error: null };
         },
-        async insert(payload: { user_id: string; item_id: string; rating: string }) {
-          if (table === 'review_logs') {
-            reviewLogs.push(payload);
-          }
-          return { error: null };
-        },
-        delete() {
-          return {
-            async eq(_col: string, val: string) {
-              if (table === 'review_cards') {
-                cardStore[val] = [];
-              }
-              return { error: null };
-            },
-          };
-        },
       };
     },
   };
@@ -229,8 +269,8 @@ function createMockSupabaseClient(options: {
   };
 }
 
-test('SupabaseProgressRepository returns null on empty cloud, saves & reloads per user, and isolates accounts', async () => {
-  const { client, progressStore, reviewLogs } = createMockSupabaseClient({
+test('SupabaseProgressRepository persists via raw PostgreSQL tables & RPCs and enforces account isolation', async () => {
+  const { client, progressStore, cardStore, reviewLogs } = createMockSupabaseClient({
     sessionUserId: 'user-a',
   });
 
@@ -249,14 +289,22 @@ test('SupabaseProgressRepository returns null on empty cloud, saves & reloads pe
   await repoA.save(completed);
   assert.ok(progressStore['user-a']);
 
+  // Atomic RPC record_review_attempt stores integer rating (3 = Good, 1 = Again)
   await repoA.recordReviewLog('rev-umi', 'good', completed.reviewEntries['rev-umi']);
-  assert.equal(reviewLogs.length, 1);
-  assert.equal(reviewLogs[0].rating, 'good');
+  await repoA.recordReviewLog('rev-umi', 'again', completed.reviewEntries['rev-umi']);
+  assert.equal(reviewLogs.length, 2);
+  assert.equal(reviewLogs[0].rating, 3);
+  assert.equal(reviewLogs[1].rating, 1);
 
   const reloaded = await repoA.loadCloudSnapshot();
   assert.ok(reloaded);
   assert.equal(reloaded.xp, completed.xp);
   assert.ok(reloaded.completedLessons['hiragana-recognition']);
+
+  // Atomic RPC reset_learner_progress clears review cards and resets progress
+  const afterReset = await repoA.reset();
+  assert.equal(afterReset.xp, 0);
+  assert.equal(cardStore['user-a'].length, 0);
 
   // Cross-account protection: repo targeting user-b must reject when session is user-a
   const repoB = new SupabaseProgressRepository('user-b', 'Ren', client);

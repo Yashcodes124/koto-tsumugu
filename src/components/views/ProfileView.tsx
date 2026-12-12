@@ -23,6 +23,7 @@ import {
   computeLearnerRank,
   computeTrackProgress,
 } from '../../utils/progression';
+import { resolveAvatarCharacter } from '../../services/authService';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import { AnimatedProgressBar } from '../ui/AdventureMotion';
 import { AdventureEmblem } from '../ui/IllustrationIcons';
@@ -141,7 +142,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-5">
             <CompanionAvatar
-              characterId={authUser?.profile.avatar ?? 'mochi'}
+              characterId={resolveAvatarCharacter(authUser?.profile.avatarUrl)}
               mood={completedCount > 0 ? 'celebrating' : 'happy'}
               size="lg"
             />

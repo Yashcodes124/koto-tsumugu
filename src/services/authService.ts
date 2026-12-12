@@ -63,7 +63,7 @@ export async function signUpWithEmail(params: {
     return {
       ok: false,
       error:
-        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud accounts.',
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable cloud accounts.',
     };
   }
 
@@ -90,6 +90,7 @@ export async function signUpWithEmail(params: {
       emailRedirectTo: redirectTo,
       data: {
         display_name: displayName,
+        avatar_url: 'mochi',
       },
     },
   });
@@ -114,7 +115,7 @@ export async function signInWithEmail(params: {
     return {
       ok: false,
       error:
-        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud accounts.',
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable cloud accounts.',
     };
   }
 
@@ -154,7 +155,7 @@ export async function sendPasswordResetEmail(
     return {
       ok: false,
       error:
-        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to reset passwords.',
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to reset passwords.',
     };
   }
 
@@ -190,7 +191,7 @@ export async function fetchOrEnsureUserProfile(
   const fallbackProfile: UserProfileRecord = {
     id: userId,
     displayName: defaultName,
-    avatar: 'mochi',
+    avatarUrl: 'mochi',
     preferredLevel: 'Foundation',
   };
 
@@ -198,7 +199,7 @@ export async function fetchOrEnsureUserProfile(
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, display_name, avatar, preferred_level, created_at, updated_at')
+    .select('id, display_name, avatar_url, preferred_level, created_at, updated_at')
     .eq('id', userId)
     .maybeSingle();
 
@@ -210,7 +211,7 @@ export async function fetchOrEnsureUserProfile(
     return {
       id: data.id,
       displayName: data.display_name || defaultName,
-      avatar: validateAvatar(data.avatar),
+      avatarUrl: sanitizeAvatarUrl(data.avatar_url),
       preferredLevel: validateLevel(data.preferred_level),
       createdAt: data.created_at,
       updatedAt: data.updated_at,
@@ -224,12 +225,12 @@ export async function fetchOrEnsureUserProfile(
       {
         id: userId,
         display_name: defaultName,
-        avatar: 'mochi',
+        avatar_url: 'mochi',
         preferred_level: 'Foundation',
       },
       { onConflict: 'id' }
     )
-    .select('id, display_name, avatar, preferred_level, created_at, updated_at')
+    .select('id, display_name, avatar_url, preferred_level, created_at, updated_at')
     .maybeSingle();
 
   if (!inserted) return fallbackProfile;
@@ -237,7 +238,7 @@ export async function fetchOrEnsureUserProfile(
   return {
     id: inserted.id,
     displayName: inserted.display_name || defaultName,
-    avatar: validateAvatar(inserted.avatar),
+    avatarUrl: sanitizeAvatarUrl(inserted.avatar_url),
     preferredLevel: validateLevel(inserted.preferred_level),
     createdAt: inserted.created_at,
     updatedAt: inserted.updated_at,
@@ -248,7 +249,7 @@ export async function updateUserProfile(
   userId: string,
   updates: {
     displayName?: string;
-    avatar?: CharacterId;
+    avatarUrl?: string;
     preferredLevel?: JlptTrack;
   }
 ): Promise<AuthActionResult<UserProfileRecord>> {
@@ -264,8 +265,8 @@ export async function updateUserProfile(
     }
     payload.display_name = clean;
   }
-  if (updates.avatar) {
-    payload.avatar = validateAvatar(updates.avatar);
+  if (typeof updates.avatarUrl === 'string') {
+    payload.avatar_url = sanitizeAvatarUrl(updates.avatarUrl);
   }
   if (updates.preferredLevel) {
     payload.preferred_level = validateLevel(updates.preferredLevel);
@@ -275,7 +276,7 @@ export async function updateUserProfile(
     .from('profiles')
     .update(payload)
     .eq('id', userId)
-    .select('id, display_name, avatar, preferred_level, created_at, updated_at')
+    .select('id, display_name, avatar_url, preferred_level, created_at, updated_at')
     .single();
 
   if (error || !data) {
@@ -287,7 +288,7 @@ export async function updateUserProfile(
     data: {
       id: data.id,
       displayName: data.display_name,
-      avatar: validateAvatar(data.avatar),
+      avatarUrl: sanitizeAvatarUrl(data.avatar_url),
       preferredLevel: validateLevel(data.preferred_level),
       createdAt: data.created_at,
       updatedAt: data.updated_at,
@@ -295,9 +296,31 @@ export async function updateUserProfile(
   };
 }
 
-function validateAvatar(val: unknown): CharacterId {
-  if (val === 'mochi' || val === 'hana' || val === 'ren' || val === 'sora') {
-    return val;
+export function sanitizeAvatarUrl(val: unknown): string {
+  if (typeof val !== 'string') return 'mochi';
+  const trimmed = val.trim();
+  if (
+    trimmed === 'mochi' ||
+    trimmed === 'hana' ||
+    trimmed === 'ren' ||
+    trimmed === 'sora'
+  ) {
+    return trimmed;
+  }
+  if (trimmed.length <= 500 && /^https:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return 'mochi';
+}
+
+export function resolveAvatarCharacter(avatarUrl?: string | null): CharacterId {
+  if (
+    avatarUrl === 'mochi' ||
+    avatarUrl === 'hana' ||
+    avatarUrl === 'ren' ||
+    avatarUrl === 'sora'
+  ) {
+    return avatarUrl;
   }
   return 'mochi';
 }

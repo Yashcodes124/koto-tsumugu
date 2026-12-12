@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LearnerProgress, ReviewProgressEntry } from '../types/adventure';
-import type { ReviewLogRating } from '../types/auth';
+import type { ReviewLogRating, ReviewLogRatingInt } from '../types/auth';
 import { supabase as defaultSupabaseClient } from '../lib/supabaseClient';
 import { createInitialProgress } from '../utils/progression';
 import { sanitizeProgressPayload } from '../utils/progressMigration';
@@ -23,8 +23,16 @@ export class RepositoryError extends Error {
 }
 
 /**
+ * Maps UI review ratings to PostgreSQL review_logs integer scale:
+ * 1 = Again, 2 = Hard, 3 = Good, 4 = Easy.
+ */
+export function reviewRatingToInt(rating: ReviewLogRating): ReviewLogRatingInt {
+  return rating === 'good' ? 3 : 1;
+}
+
+/**
  * Abstract repository contract shared by both local guest storage and
- * authenticated Supabase cloud storage.
+ * authenticated Supabase PostgreSQL cloud storage.
  */
 export interface ProgressRepository {
   load(): Promise<LearnerProgress>;
@@ -32,7 +40,11 @@ export interface ProgressRepository {
   reset(): Promise<LearnerProgress>;
 }
 
-export class LocalStorageProgressRepository implements ProgressRepository {
+/**
+ * LocalStorage-backed repository for guest learners.
+ * Preserves full offline learning without requiring authentication.
+ */
+export class GuestProgressRepository implements ProgressRepository {
   async load(): Promise<LearnerProgress> {
     return loadProgressSync();
   }
@@ -47,6 +59,9 @@ export class LocalStorageProgressRepository implements ProgressRepository {
     return fresh;
   }
 }
+
+/** Backwards-compatible alias for GuestProgressRepository */
+export const LocalStorageProgressRepository = GuestProgressRepository;
 
 export function loadProgressSync(): LearnerProgress {
   const fallback = createInitialProgress();
@@ -112,9 +127,10 @@ function classifySupabaseError(error: {
 }
 
 /**
- * Supabase-backed ProgressRepository scoped strictly to a single authenticated
- * user_id. Verifies active session ownership before mutating cloud records and
- * never overwrites existing cloud progress with empty initial state.
+ * Supabase PostgreSQL-backed ProgressRepository (zero ORM) scoped strictly to
+ * a single authenticated user_id. Verifies active session ownership before
+ * mutating cloud records and uses atomic PostgreSQL RPC functions for
+ * multi-table writes (`record_review_attempt`, `reset_learner_progress`).
  */
 export class SupabaseProgressRepository implements ProgressRepository {
   private readonly userId: string;
@@ -269,55 +285,50 @@ export class SupabaseProgressRepository implements ProgressRepository {
     }
   }
 
+  /**
+   * Atomically updates the review card and records an integer rating log
+   * (1=Again, 3=Good) via PostgreSQL RPC `record_review_attempt`.
+   */
   async recordReviewLog(
     itemId: string,
     rating: ReviewLogRating,
     updatedEntry: ReviewProgressEntry
   ): Promise<void> {
     const client = await this.requireAuthorizedClient();
+    const ratingInt = reviewRatingToInt(rating);
 
-    const [cardRes, logRes] = await Promise.all([
-      client.from('review_cards').upsert(
-        {
-          user_id: this.userId,
-          item_id: itemId,
-          review_data: updatedEntry,
-        },
-        { onConflict: 'user_id,item_id' }
-      ),
-      client.from('review_logs').insert({
-        user_id: this.userId,
-        item_id: itemId,
-        rating,
-      }),
-    ]);
+    const { error } = await client.rpc('record_review_attempt', {
+      p_item_id: itemId,
+      p_rating: ratingInt,
+      p_review_data: updatedEntry,
+    });
 
-    if (cardRes.error) {
-      throw classifySupabaseError(cardRes.error);
-    }
-    if (logRes.error) {
-      throw classifySupabaseError(logRes.error);
+    if (error) {
+      throw classifySupabaseError(error);
     }
   }
 
+  /**
+   * Atomically clears cloud review_cards and resets learner_progress via
+   * PostgreSQL RPC `reset_learner_progress`.
+   */
   async reset(): Promise<LearnerProgress> {
     const client = await this.requireAuthorizedClient();
     const fresh = createInitialProgress();
     fresh.learnerName = this.displayName;
 
-    const { error: delCardsErr } = await client
-      .from('review_cards')
-      .delete()
-      .eq('user_id', this.userId);
+    const { error } = await client.rpc('reset_learner_progress', {
+      p_fresh_progress: fresh,
+    });
 
-    if (delCardsErr) {
-      throw classifySupabaseError(delCardsErr);
+    if (error) {
+      throw classifySupabaseError(error);
     }
 
-    await this.save(fresh);
     return fresh;
   }
 }
 
-export const localProgressRepository = new LocalStorageProgressRepository();
-export const progressRepository: ProgressRepository = localProgressRepository;
+export const guestProgressRepository = new GuestProgressRepository();
+export const localProgressRepository = guestProgressRepository;
+export const progressRepository: ProgressRepository = guestProgressRepository;

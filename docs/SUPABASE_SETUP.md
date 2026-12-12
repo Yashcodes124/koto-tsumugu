@@ -1,48 +1,39 @@
-# KOTO — Supabase Setup Guide (Phase 3)
+# KOTO — Supabase Setup Guide (Phase 3 · Raw PostgreSQL SQL)
 
-Follow these steps to connect your Supabase project to KOTO for email/password authentication and cloud progress synchronization.
+Follow these steps to connect your Supabase PostgreSQL project to KOTO for email/password authentication and cloud progress synchronization.
+
+> **No ORM:** KOTO uses raw PostgreSQL SQL migrations and `@supabase/supabase-js` directly. See [`docs/DATABASE.md`](./DATABASE.md) for the full table, constraint, trigger, RPC, and RLS reference.
 
 ---
 
-## 1. Configure Environment Variables
+## 1. Configure Public Environment Variables
 
-In your local `.env` (or AI Studio Secrets / environment configuration), set your Supabase project URL and public key:
+In your local `.env` (or environment configuration), set your Supabase project URL and publishable key:
 
 ```env
 VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY"
+VITE_SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
 ```
 
-> **Note:** KOTO also supports `VITE_SUPABASE_PUBLISHABLE_KEY` if your project uses Supabase's newer `sb_publishable_...` key format. **Never** place a `service_role` or secret key in any `VITE_*` variable or frontend code.
+> **Security Rule:** **Never** place PostgreSQL connection strings, database passwords, Supabase `service_role` keys, or secret API keys in `VITE_*` variables or frontend code.
 
 ---
 
-## 2. Apply the Database Migration
+## 2. Run the Raw PostgreSQL Migrations (Required Before Live Sync)
 
-Run the migration file located at:
+Execute the three SQL scripts under `supabase/migrations/` **in numerical order** inside **Supabase Dashboard → SQL Editor**:
 
-```text
-supabase/migrations/202612120001_koto_auth_and_progress.sql
-```
+1. `supabase/migrations/001_initial_schema.sql` — Tables (`profiles`, `learner_progress`, `review_cards`, `review_logs`), constraints, and indexes.
+2. `supabase/migrations/002_functions_and_triggers.sql` — `set_updated_at()` triggers, automatic `on_auth_user_created` profile creation trigger, and atomic RPC functions (`record_review_attempt`, `reset_learner_progress`).
+3. `supabase/migrations/003_rls_policies.sql` — Role privilege hardening and `auth.uid()` Row Level Security policies on every table.
 
-You can apply it either way:
-
-### Option A: Supabase Dashboard SQL Editor
-1. Open your Supabase project dashboard → **SQL Editor**.
-2. Create a new query, paste the contents of `supabase/migrations/202612120001_koto_auth_and_progress.sql`, and click **Run**.
-
-### Option B: Supabase CLI
+Or via Supabase CLI:
 ```bash
 supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 ```
 
-This creates:
-- `public.profiles` (auto-created on registration via the `on_auth_user_created` trigger)
-- `public.learner_progress` (JSONB progress snapshot per user)
-- `public.review_cards` (per-item spaced-repetition card state)
-- `public.review_logs` (review history per recall rating)
-- Indexes and Row Level Security (`RLS`) policies ensuring users can only read and modify their own rows.
+After running all three scripts, execute the verification queries in [`docs/DATABASE.md`](./DATABASE.md) to confirm every table, trigger, RPC, and RLS policy is active.
 
 ---
 
@@ -50,15 +41,15 @@ This creates:
 
 In your Supabase Dashboard → **Authentication → URL Configuration**:
 1. Set **Site URL** to your deployed or preview app URL (e.g., `http://localhost:3000` for local development).
-2. Add your app URLs to **Redirect URLs** so email verification and password reset links return cleanly to KOTO.
-3. Under **Authentication → Providers → Email**, ensure Email authentication is enabled.
+2. Add your app URLs to **Redirect URLs** so email confirmation and password recovery links return cleanly to KOTO.
+3. Under **Authentication → Providers → Email**, confirm Email authentication is enabled.
 
 ---
 
 ## 4. Guest Learning & Cloud Migration Behavior
 
-- Learners can explore KOTO and complete lessons immediately as a **Guest** (saved locally under `koto_adventure_progress_v1`).
-- When a guest with local progress registers or signs in:
+- Learners can explore KOTO and complete lessons immediately as a **Guest** (`GuestProgressRepository`, saved locally under `koto_adventure_progress_v1`).
+- When a guest with local progress registers or logs in:
   - If the account has **no cloud progress yet**, KOTO offers to save the guest progress to the cloud (or start fresh).
   - If the account **already has cloud progress**, KOTO lets the learner choose between **Merging Progress** (deduplicating completed lessons and XP so nothing is double-counted) or **Using Cloud Progress**.
-  - Local guest progress is only replaced after the cloud save succeeds.
+  - Local guest progress is cleared only after the cloud save succeeds.

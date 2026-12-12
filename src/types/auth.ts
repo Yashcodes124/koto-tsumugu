@@ -1,4 +1,4 @@
-import type { CharacterId, JlptTrack, LearnerProgress } from './adventure';
+import type { JlptTrack, LearnerProgress } from './adventure';
 
 export type SyncStatus =
   | 'local'
@@ -10,11 +10,13 @@ export type SyncStatus =
   | 'session_expired';
 
 export type ReviewLogRating = 'again' | 'good';
+export type ReviewLogRatingInt = 1 | 2 | 3 | 4;
 
 export interface UserProfileRecord {
   id: string;
   displayName: string;
-  avatar: CharacterId;
+  /** Built-in companion key ('mochi' | 'hana' | 'ren' | 'sora') or validated https:// URL */
+  avatarUrl: string | null;
   preferredLevel: JlptTrack;
   createdAt?: string;
   updatedAt?: string;
