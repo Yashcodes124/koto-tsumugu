@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Compass,
   Flame,
+  Languages,
+  Library,
   MessageCircle,
   RotateCcw,
   Sparkles,
@@ -346,20 +348,42 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
               <button
                 type="button"
-                aria-label="Open Sentence and Kanji Practice Dojo"
-                onClick={() => onNavigate('practice')}
+                aria-label="Open Dedicated Kanji Learning Center"
+                onClick={() => onNavigate('kanji')}
+                className="tile-tactile flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706]">
+                    <Languages className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span className="block font-display text-sm font-bold text-[#172033]">
+                      Kanji Learning Center (N5–N3)
+                    </span>
+                    <span className="block text-xs text-[#64748B]">
+                      90 Kanji, animated stroke order, radicals, drills &amp; level exams
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Open KOTO Community Resource Library"
+                onClick={() => onNavigate('library')}
                 className="tile-tactile flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left"
               >
                 <div className="flex items-center gap-3.5">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
-                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                    <Library className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
                     <span className="block font-display text-sm font-bold text-[#172033]">
-                      Kana, Kanji &amp; Writing Studio
+                      KOTO Community Library
                     </span>
                     <span className="block text-xs text-[#64748B]">
-                      Full Hiragana/Katakana charts, stroke tracing, reading &amp; drills
+                      Browse and share moderated Japanese guides, sheets &amp; study packs
                     </span>
                   </div>
                 </div>

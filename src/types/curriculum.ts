@@ -90,14 +90,32 @@ export interface GrammarEntry {
   practiceQuestions: GrammarPracticeItem[];
 }
 
+export interface KanjiRadicalInfo {
+  symbol: string;
+  name: string;
+  meaning: string;
+}
+
+export interface KanjiExampleSentence {
+  japanese: string;
+  furigana: string;
+  romaji: string;
+  english: string;
+}
+
 export interface KanjiEntry {
   id: string;
   character: string;
   track: 'N5' | 'N4' | 'N3';
+  unitNumber: number;
+  unitTitle: string;
   strokes: number;
   onyomi: string[];
   kunyomi: string[];
   meaning: string;
+  meanings: string[];
+  radical: KanjiRadicalInfo;
+  components: string[];
   radicalHint: string;
   strokeSteps: string[];
   compounds: {
@@ -106,7 +124,19 @@ export interface KanjiEntry {
     romaji: string;
     meaning: string;
   }[];
+  exampleSentence: KanjiExampleSentence;
   audioText: string;
+}
+
+export interface KanjiProgressRecord {
+  kanjiId: string;
+  masteryLevel: number; // 0..5 (4+ mastered)
+  attempts: number;
+  correct: number;
+  weakCount: number;
+  traced: boolean;
+  lastPracticedAt: string | null;
+  nextReviewAt: string | null;
 }
 
 export interface ReadingPassage {
@@ -226,4 +256,9 @@ export interface SkillMasteryData {
   kanaMasteredIds: string[];
   skillStats: Record<SkillDomain, SkillAttemptRecord>;
   jlptMockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>>;
+  kanjiProgress?: Record<string, KanjiProgressRecord>;
+  dailyKanjiTarget?: number;
+  dailyKanjiDate?: string;
+  dailyKanjiIds?: string[];
+  kanjiAssessmentsPassed?: Partial<Record<'N5' | 'N4' | 'N3', number>>;
 }

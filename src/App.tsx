@@ -34,11 +34,14 @@ import {
   createInitialProgress,
   getReviewDeck,
   recordJlptMockResult,
+  recordKanjiAssessmentResult,
+  recordKanjiStudyAttempt,
   recordLessonCompletion,
   recordPracticeReward,
   recordReviewResult,
   recordSkillAttempt,
   recordSpeakingCompletion,
+  setDailyKanjiTarget,
   toggleKanaMastery,
 } from './utils/progression';
 import {
@@ -49,9 +52,11 @@ import { AppShell } from './components/layout/AppShell';
 import { EASE_OUT_EXPO } from './components/ui/AdventureMotion';
 import { HomeView } from './components/views/HomeView';
 import { JourneyMapView } from './components/views/JourneyMapView';
+import { KanjiCenterView } from './components/views/KanjiCenterView';
 import { PracticeView } from './components/views/PracticeView';
 import { SpeakingView } from './components/views/SpeakingView';
 import { ReviewView } from './components/views/ReviewView';
+import { CommunityLibraryView } from './components/views/CommunityLibraryView';
 import { ProfileView } from './components/views/ProfileView';
 import {
   LessonCompletionOutcome,
@@ -395,6 +400,42 @@ export default function App() {
     void persistProgressUpdate(updated);
   };
 
+  const handleRecordKanjiAttempt = (
+    kanjiId: string,
+    isCorrect: boolean,
+    options?: { traced?: boolean; xpDelta?: number }
+  ) => {
+    const updated = recordKanjiStudyAttempt(
+      progress,
+      kanjiId,
+      isCorrect,
+      options
+    ).progress;
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleSetDailyKanjiTarget = (target: number) => {
+    const updated = setDailyKanjiTarget(progress, target);
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleRecordKanjiAssessment = (
+    level: 'N5' | 'N4' | 'N3',
+    scorePercent: number,
+    xpDelta = 45
+  ) => {
+    const updated = recordKanjiAssessmentResult(
+      progress,
+      level,
+      scorePercent,
+      xpDelta
+    ).progress;
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
   const handleOpenKanaStudio = () => {
     setPracticeInitialCategory('kana');
     handleSelectTab('practice');
@@ -522,6 +563,15 @@ export default function App() {
                 />
               ) : null}
 
+              {activeTab === 'kanji' ? (
+                <KanjiCenterView
+                  progress={progress}
+                  onRecordKanjiAttempt={handleRecordKanjiAttempt}
+                  onSetDailyTarget={handleSetDailyKanjiTarget}
+                  onRecordAssessment={handleRecordKanjiAssessment}
+                />
+              ) : null}
+
               {activeTab === 'practice' ? (
                 <PracticeView
                   progress={progress}
@@ -529,6 +579,7 @@ export default function App() {
                   onEarnPracticeXp={handleEarnPracticeXp}
                   onRecordSkillAttempt={handleRecordSkillAttempt}
                   onToggleKanaMastery={handleToggleKanaMastery}
+                  onOpenKanjiCenter={() => handleSelectTab('kanji')}
                 />
               ) : null}
 
@@ -544,6 +595,21 @@ export default function App() {
                   progress={progress}
                   onRecordReview={handleRecordReview}
                   onGoToJourney={() => handleSelectTab('journey')}
+                />
+              ) : null}
+
+              {activeTab === 'library' ? (
+                <CommunityLibraryView
+                  authUser={
+                    authUser
+                      ? {
+                          id: authUser.id,
+                          email: authUser.email,
+                          displayName: authUser.profile.displayName,
+                        }
+                      : null
+                  }
+                  onOpenAuthModal={() => handleOpenAuthModal('login')}
                 />
               ) : null}
 

@@ -6,6 +6,7 @@ import type {
 import type {
   JlptExamLevel,
   JlptMockRecord,
+  KanjiProgressRecord,
   SkillMasteryData,
 } from '../types/curriculum';
 import {
@@ -70,7 +71,67 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     }
   }
 
-  return { kanaMasteredIds, skillStats, jlptMockHistory };
+  const kanjiProgress: Record<string, KanjiProgressRecord> = {};
+  if (data.kanjiProgress && typeof data.kanjiProgress === 'object') {
+    for (const [kanjiId, rec] of Object.entries(data.kanjiProgress)) {
+      if (!rec || typeof rec !== 'object') continue;
+      const attempts = clampNumber(rec.attempts, 0, 100_000, 0);
+      const correct = clampNumber(rec.correct, 0, attempts, 0);
+      kanjiProgress[kanjiId] = {
+        kanjiId: typeof rec.kanjiId === 'string' ? rec.kanjiId : kanjiId,
+        masteryLevel: clampNumber(rec.masteryLevel, 0, 5, 0),
+        attempts,
+        correct,
+        weakCount: clampNumber(rec.weakCount, 0, 10_000, 0),
+        traced: Boolean(rec.traced),
+        lastPracticedAt:
+          typeof rec.lastPracticedAt === 'string' ? rec.lastPracticedAt : null,
+        nextReviewAt:
+          typeof rec.nextReviewAt === 'string' ? rec.nextReviewAt : null,
+      };
+    }
+  }
+
+  const dailyKanjiTarget = clampNumber(data.dailyKanjiTarget, 1, 20, 5);
+  const dailyKanjiDate =
+    typeof data.dailyKanjiDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data.dailyKanjiDate)
+      ? data.dailyKanjiDate
+      : '';
+  const dailyKanjiIds = Array.isArray(data.dailyKanjiIds)
+    ? Array.from(
+        new Set(
+          data.dailyKanjiIds.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        )
+      )
+    : [];
+
+  const kanjiAssessmentsPassed: Partial<Record<'N5' | 'N4' | 'N3', number>> = {};
+  if (
+    data.kanjiAssessmentsPassed &&
+    typeof data.kanjiAssessmentsPassed === 'object'
+  ) {
+    const levels: ('N5' | 'N4' | 'N3')[] = ['N5', 'N4', 'N3'];
+    for (const level of levels) {
+      const score = data.kanjiAssessmentsPassed[level];
+      if (typeof score === 'number' && Number.isFinite(score)) {
+        kanjiAssessmentsPassed[level] = clampNumber(score, 0, 100, 0);
+      }
+    }
+  }
+
+  return {
+    kanaMasteredIds,
+    skillStats,
+    jlptMockHistory,
+    kanjiProgress,
+    dailyKanjiTarget,
+    dailyKanjiDate,
+    dailyKanjiIds,
+    kanjiAssessmentsPassed,
+  };
 }
 
 function mergeSkillMastery(
@@ -117,7 +178,69 @@ function mergeSkillMastery(
     }
   }
 
-  return { kanaMasteredIds, skillStats, jlptMockHistory };
+  const kanjiProgress: Record<string, KanjiProgressRecord> = {
+    ...(cloud.kanjiProgress ?? {}),
+  };
+  for (const [kanjiId, lRec] of Object.entries(local.kanjiProgress ?? {})) {
+    const cRec = kanjiProgress[kanjiId];
+    if (!cRec) {
+      kanjiProgress[kanjiId] = { ...lRec };
+    } else {
+      const attempts = Math.max(cRec.attempts, lRec.attempts);
+      const correct = Math.min(attempts, Math.max(cRec.correct, lRec.correct));
+      const latestPracticed = pickLatestIso(
+        cRec.lastPracticedAt,
+        lRec.lastPracticedAt
+      );
+      const latestNextReview = pickLatestIso(
+        cRec.nextReviewAt,
+        lRec.nextReviewAt
+      );
+      kanjiProgress[kanjiId] = {
+        kanjiId,
+        masteryLevel: Math.max(cRec.masteryLevel, lRec.masteryLevel),
+        attempts,
+        correct,
+        weakCount: Math.min(cRec.weakCount, lRec.weakCount),
+        traced: cRec.traced || lRec.traced,
+        lastPracticedAt: latestPracticed,
+        nextReviewAt: latestNextReview,
+      };
+    }
+  }
+
+  const cloudDate = cloud.dailyKanjiDate ?? '';
+  const localDate = local.dailyKanjiDate ?? '';
+  let dailyKanjiDate = cloudDate;
+  let dailyKanjiIds = cloud.dailyKanjiIds ?? [];
+  if (localDate > cloudDate) {
+    dailyKanjiDate = localDate;
+    dailyKanjiIds = local.dailyKanjiIds ?? [];
+  } else if (localDate === cloudDate && localDate !== '') {
+    dailyKanjiIds = Array.from(
+      new Set([...(cloud.dailyKanjiIds ?? []), ...(local.dailyKanjiIds ?? [])])
+    );
+  }
+
+  const kanjiAssessmentsPassed: Partial<Record<'N5' | 'N4' | 'N3', number>> = {};
+  for (const level of levels) {
+    const cScore = cloud.kanjiAssessmentsPassed?.[level];
+    const lScore = local.kanjiAssessmentsPassed?.[level];
+    if (typeof cScore === 'number' || typeof lScore === 'number') {
+      kanjiAssessmentsPassed[level] = Math.max(cScore ?? 0, lScore ?? 0);
+    }
+  }
+
+  return {
+    kanaMasteredIds,
+    skillStats,
+    jlptMockHistory,
+    kanjiProgress,
+    dailyKanjiTarget: cloud.dailyKanjiTarget ?? local.dailyKanjiTarget ?? 5,
+    dailyKanjiDate,
+    dailyKanjiIds,
+    kanjiAssessmentsPassed,
+  };
 }
 
 /**
@@ -245,6 +368,18 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
   if (progress.skillMastery) {
     if (progress.skillMastery.kanaMasteredIds.length > 0) return true;
     if (Object.keys(progress.skillMastery.jlptMockHistory).length > 0) return true;
+    if (
+      progress.skillMastery.kanjiProgress &&
+      Object.keys(progress.skillMastery.kanjiProgress).length > 0
+    ) {
+      return true;
+    }
+    if (
+      progress.skillMastery.kanjiAssessmentsPassed &&
+      Object.keys(progress.skillMastery.kanjiAssessmentsPassed).length > 0
+    ) {
+      return true;
+    }
     if (
       Object.values(progress.skillMastery.skillStats).some(
         (stat) => stat.attempts > 0

@@ -157,7 +157,7 @@ test('All 36 Foundation-to-N3 lessons are playable with valid ordering, exercise
 test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writing, and JLPT banks are valid', () => {
   assert.ok(ALL_VOCABULARY.length >= 70);
   assert.ok(ALL_GRAMMAR.length >= 23);
-  assert.equal(ALL_KANJI.length, 32);
+  assert.equal(ALL_KANJI.length, 90);
   assert.equal(READING_PASSAGES.length, 4);
   assert.equal(LISTENING_DIALOGUES.length, 12);
   assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);

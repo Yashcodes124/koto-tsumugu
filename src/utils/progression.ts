@@ -8,6 +8,7 @@ import type {
 } from '../types/adventure';
 import type {
   JlptMockRecord,
+  KanjiProgressRecord,
   SkillDomain,
   SkillMasteryData,
 } from '../types/curriculum';
@@ -58,6 +59,11 @@ export function createDefaultSkillMastery(): SkillMasteryData {
       writing: { attempts: 0, correct: 0 },
     },
     jlptMockHistory: {},
+    kanjiProgress: {},
+    dailyKanjiTarget: 5,
+    dailyKanjiDate: '',
+    dailyKanjiIds: [],
+    kanjiAssessmentsPassed: {},
   };
 }
 
@@ -74,6 +80,24 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
     },
     jlptMockHistory: {
       ...(progress.skillMastery.jlptMockHistory ?? {}),
+    },
+    kanjiProgress: {
+      ...(progress.skillMastery.kanjiProgress ?? {}),
+    },
+    dailyKanjiTarget:
+      typeof progress.skillMastery.dailyKanjiTarget === 'number' &&
+      Number.isFinite(progress.skillMastery.dailyKanjiTarget)
+        ? Math.max(1, Math.min(20, Math.round(progress.skillMastery.dailyKanjiTarget)))
+        : 5,
+    dailyKanjiDate:
+      typeof progress.skillMastery.dailyKanjiDate === 'string'
+        ? progress.skillMastery.dailyKanjiDate
+        : '',
+    dailyKanjiIds: Array.isArray(progress.skillMastery.dailyKanjiIds)
+      ? progress.skillMastery.dailyKanjiIds
+      : [],
+    kanjiAssessmentsPassed: {
+      ...(progress.skillMastery.kanjiAssessmentsPassed ?? {}),
     },
   };
 }
@@ -471,6 +495,137 @@ export function recordJlptMockResult(
   return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
 }
 
+const KANJI_INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
+
+function computeNextKanjiReviewIso(masteryLevel: number, nowIso: string): string {
+  const days = KANJI_INTERVAL_DAYS[Math.max(0, Math.min(5, masteryLevel))] ?? 1;
+  const baseMs = Date.parse(nowIso);
+  const safeBase = Number.isFinite(baseMs) ? baseMs : Date.now();
+  return new Date(safeBase + days * 86_400_000).toISOString();
+}
+
+export function recordKanjiStudyAttempt(
+  progress: LearnerProgress,
+  kanjiId: string,
+  isCorrect: boolean,
+  options?: {
+    traced?: boolean;
+    xpDelta?: number;
+    nowIso?: string;
+  }
+): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const today = nowIso.slice(0, 10);
+  const safeXp = Math.max(0, Math.round(options?.xpDelta ?? (isCorrect ? 10 : 4)));
+  const mastery = ensureSkillMastery(progress);
+  const existingMap = mastery.kanjiProgress ?? {};
+  const prev: KanjiProgressRecord = existingMap[kanjiId] ?? {
+    kanjiId,
+    masteryLevel: 0,
+    attempts: 0,
+    correct: 0,
+    weakCount: 0,
+    traced: false,
+    lastPracticedAt: null,
+    nextReviewAt: null,
+  };
+
+  const nextMasteryLevel = isCorrect
+    ? Math.min(5, prev.masteryLevel + 1)
+    : Math.max(1, prev.masteryLevel - 1);
+
+  const updatedRecord: KanjiProgressRecord = {
+    kanjiId,
+    masteryLevel: nextMasteryLevel,
+    attempts: prev.attempts + 1,
+    correct: prev.correct + (isCorrect ? 1 : 0),
+    weakCount: isCorrect ? Math.max(0, prev.weakCount - 1) : prev.weakCount + 1,
+    traced: prev.traced || Boolean(options?.traced),
+    lastPracticedAt: nowIso,
+    nextReviewAt: computeNextKanjiReviewIso(nextMasteryLevel, nowIso),
+  };
+
+  const prevDailyIds =
+    mastery.dailyKanjiDate === today && Array.isArray(mastery.dailyKanjiIds)
+      ? mastery.dailyKanjiIds
+      : [];
+  const nextDailyIds = prevDailyIds.includes(kanjiId)
+    ? prevDailyIds
+    : [...prevDailyIds, kanjiId];
+
+  const prevKanjiStat = mastery.skillStats.kanji;
+
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: today,
+    skillMastery: {
+      ...mastery,
+      kanjiProgress: {
+        ...existingMap,
+        [kanjiId]: updatedRecord,
+      },
+      dailyKanjiDate: today,
+      dailyKanjiIds: nextDailyIds,
+      skillStats: {
+        ...mastery.skillStats,
+        kanji: {
+          attempts: prevKanjiStat.attempts + 1,
+          correct: prevKanjiStat.correct + (isCorrect ? 1 : 0),
+        },
+      },
+    },
+  };
+
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+export function setDailyKanjiTarget(
+  progress: LearnerProgress,
+  target: number
+): LearnerProgress {
+  const mastery = ensureSkillMastery(progress);
+  const clamped = Math.max(1, Math.min(20, Math.round(target)));
+  return {
+    ...progress,
+    skillMastery: {
+      ...mastery,
+      dailyKanjiTarget: clamped,
+    },
+  };
+}
+
+export function recordKanjiAssessmentResult(
+  progress: LearnerProgress,
+  level: 'N5' | 'N4' | 'N3',
+  scorePercent: number,
+  xpDelta = 45
+): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const mastery = ensureSkillMastery(progress);
+  const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
+  const prevBest = mastery.kanjiAssessmentsPassed?.[level] ?? 0;
+  const safeXp = Math.max(0, Math.round(xpDelta));
+
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      kanjiAssessmentsPassed: {
+        ...(mastery.kanjiAssessmentsPassed ?? {}),
+        [level]: Math.max(prevBest, clampedScore),
+      },
+    },
+  };
+
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+}
+
 export interface DomainMasterySummary {
   domain: SkillDomain;
   label: string;
@@ -486,7 +641,7 @@ const DOMAIN_META: Record<SkillDomain, { label: string; japaneseLabel: string; t
   kana: { label: 'Kana Script', japaneseLabel: 'かな', targetReps: 24 },
   vocabulary: { label: 'Vocabulary', japaneseLabel: '語彙', targetReps: 20 },
   grammar: { label: 'Grammar', japaneseLabel: '文法', targetReps: 20 },
-  kanji: { label: 'Kanji', japaneseLabel: '漢字', targetReps: 18 },
+  kanji: { label: 'Kanji', japaneseLabel: '漢字', targetReps: 30 },
   reading: { label: 'Reading', japaneseLabel: '読解', targetReps: 10 },
   listening: { label: 'Listening', japaneseLabel: '聴解', targetReps: 12 },
   speaking: { label: 'Speaking', japaneseLabel: '会話', targetReps: 9 },
@@ -495,7 +650,7 @@ const DOMAIN_META: Record<SkillDomain, { label: string; japaneseLabel: string; t
 
 /**
  * Computes honest, performance-driven mastery metrics per domain from real attempts,
- * accuracy, mastered Kana IDs, and completed speaking/practice interactions.
+ * accuracy, mastered Kana IDs, per-Kanji mastery records, and completed interactions.
  */
 export function computeSkillMasterySummary(
   progress: LearnerProgress
@@ -524,6 +679,34 @@ export function computeSkillMasterySummary(
         accuracyPercent,
         masteryPercent: combined,
         detailNote: `${masteredCount} chars mastered · ${attempts} drill reps`,
+      };
+    }
+
+    if (domain === 'kanji') {
+      const kanjiRecords = Object.values(mastery.kanjiProgress ?? {});
+      const studiedKanji = kanjiRecords.filter(
+        (r) => r.attempts > 0 || r.masteryLevel > 0 || r.traced
+      ).length;
+      const masteredKanji = kanjiRecords.filter((r) => r.masteryLevel >= 4).length;
+      const coverageScore = Math.min(100, Math.round((studiedKanji / 90) * 100));
+      const drillVolume = Math.min(1, attempts / meta.targetReps);
+      const drillScore = Math.round(accuracyPercent * drillVolume);
+      const combined = Math.min(
+        100,
+        Math.max(coverageScore, Math.round(coverageScore * 0.6 + drillScore * 0.4))
+      );
+      return {
+        domain,
+        label: meta.label,
+        japaneseLabel: meta.japaneseLabel,
+        attempts,
+        correct,
+        accuracyPercent,
+        masteryPercent: combined,
+        detailNote:
+          studiedKanji > 0 || attempts > 0
+            ? `${studiedKanji}/90 studied · ${masteredKanji} mastered · ${accuracyPercent}% acc`
+            : 'No Kanji practiced yet',
       };
     }
 

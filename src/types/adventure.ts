@@ -3,9 +3,11 @@ import type { SkillMasteryData } from './curriculum';
 export type AppTab =
   | 'home'
   | 'journey'
+  | 'kanji'
   | 'practice'
   | 'speaking'
   | 'review'
+  | 'library'
   | 'profile';
 
 export type CharacterId = 'mochi' | 'hana' | 'ren' | 'sora';

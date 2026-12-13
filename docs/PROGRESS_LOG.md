@@ -4,6 +4,25 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5 — Dedicated Kanji Learning Center + Community Resource Library (`Kanji Center Complete · Community Library Code & SQL Ready, Awaiting Live Supabase SQL Execution`)
+
+**Date:** 2026-12-13  
+**Goal:** Expand KOTO's Kanji offering from 32 entries inside Practice into a dedicated 90-character **Kanji Learning Center (N5 → N3)** with animated KanjiVG stroke playback, full lessons, 10 interactive activities, and per-Kanji spaced progression—and add a moderated **KOTO Community Resource Library** backed by raw PostgreSQL SQL migrations (ZERO ORMs) and private Supabase Storage.
+
+### Key Deliverables Implemented
+- **Part A — Dedicated Kanji Learning Center (`src/data/kanji/`, `src/utils/kanjiEngine.ts`, `src/components/kanji/KanjiStrokeAnimator.tsx`, `src/components/views/KanjiCenterView.tsx`, `docs/KANJI_CURRICULUM.md`):**
+  - Expanded curriculum from 32 to **90 verified Kanji** across **N5 (30)**, **N4 (30)**, and **N3 (30)** organized into **18 unlockable 5-Kanji units** (6 units per level), transparently documenting that JLPT publishes no official level-wise Kanji list.
+  - Every Kanji includes English meanings, On'yomi, Kun'yomi, verified stroke count, radical & component breakdown, common compounds with readings/meanings, contextual example sentence with Furigana/Romaji/English, and Japanese pronunciation audio.
+  - Added animated KanjiVG SVG stroke-order playback (`KanjiStrokeAnimator`) for 34 core N5–N3 characters alongside step-by-step calligraphy guides and HTML5 Canvas tracing (`StrokeTracingPad`).
+  - Implemented all 10 learning activities: Character Recognition, Meaning Recognition, Reading Recognition, On'yomi vs Kun'yomi, Compound Matching, Sentence Completion, Stroke-Order Check, Writing & Tracing Canvas, 60-Second Timed Kanji Sprint, and Graded Level-Wise Assessments (N5/N4/N3).
+  - Persisted per-Kanji mastery (`masteryLevel` 0..5, `weakCount`, `traced`, `nextReviewAt`), adjustable daily Kanji targets, and assessment seals inside `LearnerProgress.skillMastery` JSONB with lossless cloud migration. Removed duplicate Kanji drill tabs from `PracticeView` in favor of a direct shortcut to the dedicated Center.
+- **Part B — KOTO Community Resource Library (`supabase/migrations/004`–`006`, `src/services/communityRepository.ts`, `src/utils/communityValidation.ts`, `src/components/views/CommunityLibraryView.tsx`, `src/components/library/`, `docs/COMMUNITY_LIBRARY.md`, `docs/COMMUNITY_LIBRARY_DATABASE.md`):**
+  - Authored 3 raw PostgreSQL SQL migrations (ZERO ORMs): `community_moderators`, `community_resources`, `resource_bookmarks`, `resource_reports`, server-side moderation guard triggers, bookmark counter triggers, moderator RPCs (`moderate_community_resource`, `resolve_resource_report`), least-privilege RLS policies, and private `community-resources` Storage bucket (`public = false`, 15 MB cap, strict MIME allowlist).
+  - Built discovery UI with cohesive generated artwork (`GENERATED_ASSETS.communityLibrary`), search, 10 categories, JLPT level & format filters, Recently Uploaded / Popular / Editor Approved / Saved / My Uploads / Moderation Queue tabs, authenticated upload modal, detail modal with signed downloads & copyright/policy reporting, and guest-friendly browsing with sign-in prompts.
+  - **Honest Readiness Status:** Local code, unit tests, and SQL migrations are complete, but live Community Library production readiness requires executing migrations `004`–`006` in the Supabase SQL Editor, registering a moderator in `public.community_moderators`, and testing live Storage uploads, pending isolation, moderation approval, and multi-user RLS against your live Supabase project.
+
+---
+
 ## Phase 4 — Complete Curriculum Engineering: Foundation → JLPT N3 (`Completed`)
 
 **Date:** 2026-12-13  

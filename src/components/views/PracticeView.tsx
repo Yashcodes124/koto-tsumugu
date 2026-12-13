@@ -46,6 +46,7 @@ interface PracticeViewProps {
     xpDelta?: number
   ) => void;
   onToggleKanaMastery: (kanaId: string) => void;
+  onOpenKanjiCenter?: () => void;
 }
 
 type TrackFilter = 'All' | JlptTrack;
@@ -75,12 +76,6 @@ const CATEGORIES: {
     description: 'Master structured patterns, formations, common mistakes, and polite usage.',
   },
   {
-    id: 'kanji',
-    label: 'Kanji',
-    japanese: 'かんじ',
-    description: 'Study N5, N4, and N3 Kanji readings, visual clues, stroke counts, and compounds.',
-  },
-  {
     id: 'sentence',
     label: 'Sentences',
     japanese: 'ぶんづくり',
@@ -96,7 +91,7 @@ const CATEGORIES: {
     id: 'writing',
     label: 'Writing',
     japanese: 'さくぶん',
-    description: 'Trace Kanji stroke orders on canvas and write guided messages, paragraphs, and diaries.',
+    description: 'Trace characters on canvas and write guided messages, paragraphs, and diaries.',
   },
 ];
 
@@ -109,9 +104,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   onEarnPracticeXp,
   onRecordSkillAttempt,
   onToggleKanaMastery,
+  onOpenKanjiCenter,
 }) => {
   const [category, setCategory] = useState<PracticeCategory>(
-    initialCategory ?? 'kana'
+    initialCategory && initialCategory !== 'kanji' ? initialCategory : 'kana'
   );
   const [trackFilter, setTrackFilter] = useState<TrackFilter>('All');
   const [showStudyGuide, setShowStudyGuide] = useState(false);
@@ -318,22 +314,35 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             Practice Studio
           </h1>
         </div>
-        {supportsStudyGuide && (
-          <button
-            type="button"
-            onClick={() => setShowStudyGuide((v) => !v)}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-4 py-2 font-display text-xs font-bold transition-colors whitespace-nowrap ${
-              showStudyGuide
-                ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]'
-                : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
-            }`}
-          >
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {showStudyGuide ? 'Back to Interactive Drill' : `Open ${activeMeta.label} Study Bank`}
-            </span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenKanjiCenter && (
+            <button
+              type="button"
+              onClick={onOpenKanjiCenter}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 font-display text-xs font-bold text-[#B45309] transition-colors hover:border-[#D97706] whitespace-nowrap cursor-pointer"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>Dedicated Kanji Center (90 Kanji)</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {supportsStudyGuide && (
+            <button
+              type="button"
+              onClick={() => setShowStudyGuide((v) => !v)}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-4 py-2 font-display text-xs font-bold transition-colors whitespace-nowrap ${
+                showStudyGuide
+                  ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]'
+                  : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
+              }`}
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {showStudyGuide ? 'Back to Interactive Drill' : `Open ${activeMeta.label} Study Bank`}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Category Segmented Tabs */}

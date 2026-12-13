@@ -7,6 +7,8 @@ import {
   Compass,
   Flame,
   Home,
+  Languages,
+  Library,
   Loader2,
   LogIn,
   MessageCircle,
@@ -38,9 +40,11 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'home', label: 'Home', shortLabel: 'Home', icon: Home },
   { id: 'journey', label: 'Learning Journey', shortLabel: 'Journey', icon: Compass },
+  { id: 'kanji', label: 'Kanji Center', shortLabel: 'Kanji', icon: Languages },
   { id: 'practice', label: 'Practice', shortLabel: 'Practice', icon: BookOpen },
   { id: 'speaking', label: 'Speaking', shortLabel: 'Speak', icon: MessageCircle },
   { id: 'review', label: 'Review', shortLabel: 'Review', icon: RotateCcw },
+  { id: 'library', label: 'Community Library', shortLabel: 'Library', icon: Library },
   { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
 ];
 
@@ -135,7 +139,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </span>
             </button>
 
-            <nav aria-label="Main navigation" className="mt-7 space-y-1.5">
+            <nav aria-label="Main navigation" className="mt-5 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -145,7 +149,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="button"
                     onClick={() => onSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
                       isActive
                         ? 'bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]'
                         : 'text-[#475569] hover:bg-[#F6F8FC] hover:text-[#172033]'
@@ -269,10 +273,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile bottom tab navigation (62px tall, >= 44px touch targets) */}
+      {/* Mobile bottom tab navigation (62px tall, horizontally scrollable for 8 tabs, >= 44px touch targets) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-[62px] grid-cols-6 border-t border-[#DCE4F0] bg-white/95 backdrop-blur-sm lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[62px] items-stretch overflow-x-auto border-t border-[#DCE4F0] bg-white/95 backdrop-blur-sm lg:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -283,7 +287,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#2563EB] ${
+              className={`relative flex min-h-[44px] min-w-[64px] flex-1 shrink-0 flex-col items-center justify-center gap-0.5 px-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#2563EB] ${
                 isActive ? 'text-[#2563EB]' : 'text-[#64748B]'
               }`}
             >
