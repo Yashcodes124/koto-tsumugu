@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Award,
   CheckCircle2,
-  ClipboardCheck,
   Cloud,
   CloudOff,
   Flame,
@@ -17,16 +16,19 @@ import {
   Trophy,
 } from 'lucide-react';
 import type { JlptTrack, LearnerProgress } from '../../types/adventure';
+import type { JlptMockRecord } from '../../types/curriculum';
 import type { AuthUserSummary, SyncStatus } from '../../types/auth';
 import { ACHIEVEMENTS, LESSONS } from '../../data/curriculum';
 import {
   computeLearnerRank,
+  computeSkillMasterySummary,
   computeTrackProgress,
 } from '../../utils/progression';
 import { resolveAvatarCharacter } from '../../services/authService';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import { AnimatedProgressBar } from '../ui/AdventureMotion';
 import { AdventureEmblem } from '../ui/IllustrationIcons';
+import { JlptExamCenter } from '../assessment/JlptExamCenter';
 
 interface ProfileViewProps {
   progress: LearnerProgress;
@@ -40,33 +42,8 @@ interface ProfileViewProps {
   ) => Promise<{ ok: boolean; error?: string }>;
   onManualSync: () => Promise<void>;
   onResetProgress: () => void;
+  onCompleteJlptMock: (record: JlptMockRecord, xpDelta: number) => void;
 }
-
-const JLPT_N5_SAMPLE_CHECK = [
-  {
-    id: 'n5-1',
-    prompt: 'Select the correct particle: でんしゃ [ ___ ] えき に いきます。',
-    options: ['で', 'を', 'の', 'か'],
-    answer: 'で',
-  },
-  {
-    id: 'n5-2',
-    prompt: 'What is the reading of 山?',
-    options: ['やま', 'みず', 'ひ', 'ほん'],
-    answer: 'やま',
-  },
-  {
-    id: 'n5-3',
-    prompt: 'Choose the polite way to ask “Is this coffee?”:',
-    options: [
-      'これはコーヒーですか。',
-      'これはコーヒーをです。',
-      'コーヒーはこれですに。',
-      'コーヒーをください。',
-    ],
-    answer: 'これはコーヒーですか。',
-  },
-];
 
 const SYNC_STATUS_COPY: Record<SyncStatus, string> = {
   local: 'Guest mode · Saved locally on this device',
@@ -87,11 +64,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onUpdateDisplayName,
   onManualSync,
   onResetProgress,
+  onCompleteJlptMock,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
-  const [jlptOpen, setJlptOpen] = useState(false);
-  const [jlptAnswers, setJlptAnswers] = useState<Record<string, string>>({});
-  const [jlptSubmitted, setJlptSubmitted] = useState(false);
 
   const [nameInput, setNameInput] = useState(
     authUser?.profile.displayName ?? progress.learnerName
@@ -110,13 +85,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const rank = computeLearnerRank(progress.xp);
   const tracks = computeTrackProgress(progress);
+  const domainMastery = computeSkillMasterySummary(progress);
   const completedCount = Object.keys(progress.completedLessons).length;
   const playableCount = LESSONS.filter((l) => l.isPlayable).length;
   const unlockedSet = new Set(progress.unlockedAchievementIds);
-
-  const jlptScore = JLPT_N5_SAMPLE_CHECK.filter(
-    (q) => jlptAnswers[q.id] === q.answer
-  ).length;
 
   const displayName = authUser?.profile.displayName ?? progress.learnerName;
 
@@ -428,6 +400,60 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
+      {/* 8-Domain Skill Mastery Matrix */}
+      <section className="rounded-3xl border border-[#DCE4F0] bg-white p-6">
+        <div>
+          <p className="text-xs font-semibold text-[#2563EB]">
+            Performance-Driven Skill Tracking
+          </p>
+          <h2 className="mt-0.5 font-display text-lg font-bold text-[#172033]">
+            Japanese Skill Mastery Matrix
+          </h2>
+          <p className="mt-0.5 text-xs text-[#64748B]">
+            Updates automatically from your actual accuracy and completed drills across all eight language domains.
+          </p>
+        </div>
+
+        <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {domainMastery.map((skill) => (
+            <div
+              key={skill.domain}
+              className="rounded-2xl border border-[#EDF2F9] bg-[#F8FAFD] p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-sm font-bold text-[#172033]">
+                  {skill.label}{' '}
+                  <span className="font-sans text-xs font-medium text-[#64748B]">
+                    {skill.japaneseLabel}
+                  </span>
+                </span>
+                <span className="font-mono text-xs font-extrabold tabular-nums text-[#2563EB]">
+                  {skill.masteryPercent}%
+                </span>
+              </div>
+              <div className="mt-2">
+                <AnimatedProgressBar
+                  value={skill.masteryPercent}
+                  max={100}
+                  heightClass="h-2"
+                  colorClass={
+                    skill.masteryPercent >= 75
+                      ? 'bg-[#16A34A]'
+                      : skill.masteryPercent > 0
+                        ? 'bg-[#2563EB]'
+                        : 'bg-[#CBD5E1]'
+                  }
+                  label={`${skill.label} mastery`}
+                />
+              </div>
+              <p className="mt-2 text-[11px] font-medium text-[#64748B]">
+                {skill.detailNote}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Achievements Medal Gallery */}
       <section className="rounded-3xl border border-[#DCE4F0] bg-white p-6">
         <div className="flex items-center justify-between">
@@ -488,97 +514,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* Separate JLPT Readiness Check */}
-      <section className="rounded-3xl border border-[#DCE4F0] bg-white p-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
-              <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#172033]">
-                JLPT N5 Readiness Assessment
-              </h2>
-              <p className="mt-0.5 text-sm text-[#475569]">
-                Optional, exam-style diagnostic kept separate from everyday friendly adventure lessons.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setJlptOpen((v) => !v);
-              setJlptSubmitted(false);
-            }}
-            className="inline-flex min-h-[42px] shrink-0 items-center rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-4 py-2 font-display text-xs font-bold text-[#172033] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
-          >
-            {jlptOpen ? 'Close Assessment' : 'Open N5 Readiness Check'}
-          </button>
-        </div>
-
-        {jlptOpen ? (
-          <div className="mt-6 space-y-5 border-t border-[#EDF2F9] pt-5">
-            {JLPT_N5_SAMPLE_CHECK.map((q, idx) => (
-              <div key={q.id} className="space-y-2.5">
-                <p className="text-sm font-bold text-[#172033]">
-                  {idx + 1}. {q.prompt}
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {q.options.map((opt) => {
-                    const selected = jlptAnswers[q.id] === opt;
-                    const isCorrect = jlptSubmitted && opt === q.answer;
-                    const isWrong = jlptSubmitted && selected && opt !== q.answer;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() =>
-                          setJlptAnswers((prev) => ({ ...prev, [q.id]: opt }))
-                        }
-                        className={`min-h-[44px] rounded-xl border px-4 py-2 text-left text-sm font-medium transition-colors ${
-                          isCorrect
-                            ? 'border-[#16A34A] bg-[#ECFDF3] font-bold text-[#14532D]'
-                            : isWrong
-                              ? 'border-[#E5484D] bg-[#FFF1F2] text-[#991B1B]'
-                              : selected
-                                ? 'border-[#2563EB] bg-[#EFF6FF] font-bold text-[#1D4ED8]'
-                                : 'border-[#DCE4F0] bg-white text-[#172033] hover:border-[#94A3B8]'
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              {jlptSubmitted ? (
-                <p className="font-display text-sm font-bold text-[#172033]">
-                  Diagnostic Score: {jlptScore} / {JLPT_N5_SAMPLE_CHECK.length}{' '}
-                  {jlptScore === JLPT_N5_SAMPLE_CHECK.length
-                    ? '— Ready for N5 Sakura District & beyond!'
-                    : '— Keep exploring Foundation Village & Sakura District quests!'}
-                </p>
-              ) : (
-                <p className="text-xs text-[#64748B]">
-                  Answer all 3 items and grade your readiness.
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setJlptSubmitted(true)}
-                className="btn-tactile-indigo inline-flex min-h-[42px] items-center rounded-xl px-5 py-2 font-display text-xs font-bold whitespace-nowrap"
-              >
-                Grade Readiness Check
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </section>
+      {/* Dedicated JLPT Examination Center (N5 / N4 / N3 Timed Mocks) */}
+      <JlptExamCenter
+        mockHistory={progress.skillMastery?.jlptMockHistory ?? {}}
+        onCompleteMock={onCompleteJlptMock}
+      />
     </div>
   );
 };

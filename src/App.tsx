@@ -6,7 +6,9 @@ import type {
   JlptTrack,
   LearnerProgress,
   LessonDefinition,
+  PracticeCategory,
 } from './types/adventure';
+import type { JlptMockRecord, SkillDomain } from './types/curriculum';
 import type {
   AuthModalMode,
   AuthUserSummary,
@@ -31,10 +33,13 @@ import {
 import {
   createInitialProgress,
   getReviewDeck,
+  recordJlptMockResult,
   recordLessonCompletion,
   recordPracticeReward,
   recordReviewResult,
+  recordSkillAttempt,
   recordSpeakingCompletion,
+  toggleKanaMastery,
 } from './utils/progression';
 import {
   hasMeaningfulProgress,
@@ -63,6 +68,8 @@ export default function App() {
   const [activeLesson, setActiveLesson] = useState<LessonDefinition | null>(
     null
   );
+  const [practiceInitialCategory, setPracticeInitialCategory] =
+    useState<PracticeCategory>('kana');
 
   // Supabase auth & cloud synchronization state
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
@@ -361,6 +368,38 @@ export default function App() {
     void persistProgressUpdate(updated, { itemId, remembered });
   };
 
+  const handleRecordSkillAttempt = (
+    domain: SkillDomain,
+    isCorrect: boolean,
+    xpDelta = 0
+  ) => {
+    const updated = recordSkillAttempt(
+      progress,
+      domain,
+      isCorrect,
+      xpDelta
+    ).progress;
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleToggleKanaMastery = (kanaId: string) => {
+    const updated = toggleKanaMastery(progress, kanaId).progress;
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleCompleteJlptMock = (record: JlptMockRecord, xpDelta: number) => {
+    const updated = recordJlptMockResult(progress, record, xpDelta).progress;
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleOpenKanaStudio = () => {
+    setPracticeInitialCategory('kana');
+    handleSelectTab('practice');
+  };
+
   const handleResetProgress = () => {
     setActiveLesson(null);
     if (
@@ -479,15 +518,25 @@ export default function App() {
                 <JourneyMapView
                   progress={progress}
                   onStartLesson={handleStartLesson}
+                  onOpenKanaStudio={handleOpenKanaStudio}
                 />
               ) : null}
 
               {activeTab === 'practice' ? (
-                <PracticeView onEarnPracticeXp={handleEarnPracticeXp} />
+                <PracticeView
+                  progress={progress}
+                  initialCategory={practiceInitialCategory}
+                  onEarnPracticeXp={handleEarnPracticeXp}
+                  onRecordSkillAttempt={handleRecordSkillAttempt}
+                  onToggleKanaMastery={handleToggleKanaMastery}
+                />
               ) : null}
 
               {activeTab === 'speaking' ? (
-                <SpeakingView onCompleteSpeaking={handleCompleteSpeaking} />
+                <SpeakingView
+                  onCompleteSpeaking={handleCompleteSpeaking}
+                  onRecordSkillAttempt={handleRecordSkillAttempt}
+                />
               ) : null}
 
               {activeTab === 'review' ? (
@@ -508,6 +557,7 @@ export default function App() {
                   onUpdateDisplayName={handleUpdateDisplayName}
                   onManualSync={handleManualSync}
                   onResetProgress={handleResetProgress}
+                  onCompleteJlptMock={handleCompleteJlptMock}
                 />
               ) : null}
             </motion.div>

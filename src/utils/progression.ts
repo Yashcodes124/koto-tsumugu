@@ -6,7 +6,23 @@ import type {
   LessonStatus,
   RegionId,
 } from '../types/adventure';
+import type {
+  JlptMockRecord,
+  SkillDomain,
+  SkillMasteryData,
+} from '../types/curriculum';
 import { ACHIEVEMENTS, ALL_REVIEW_SEEDS, LESSONS, WORLD_REGIONS } from '../data/curriculum';
+
+export const SKILL_DOMAINS: SkillDomain[] = [
+  'kana',
+  'vocabulary',
+  'grammar',
+  'kanji',
+  'reading',
+  'listening',
+  'speaking',
+  'writing',
+];
 
 export interface LearnerRank {
   level: number;
@@ -23,9 +39,44 @@ const RANK_TITLES: { level: number; minXp: number; title: string; japaneseTitle:
   { level: 3, minXp: 150, title: 'Market Conversationalist', japaneseTitle: '市場の話し手' },
   { level: 4, minXp: 280, title: 'Village Storyteller', japaneseTitle: '里の語り部' },
   { level: 5, minXp: 440, title: 'Sakura Scholar', japaneseTitle: 'さくら学者' },
-  { level: 6, minXp: 650, title: 'Kyoto Pathfinder', japaneseTitle: '京都の道しるべ' },
-  { level: 7, minXp: 900, title: 'Summit Traveler', japaneseTitle: '富士の旅人' },
+  { level: 6, minXp: 700, title: 'Kyoto Pathfinder', japaneseTitle: '京都の道しるべ' },
+  { level: 7, minXp: 1100, title: 'Alpine Linguist', japaneseTitle: '山道の達人' },
+  { level: 8, minXp: 1600, title: 'Summit Traveler', japaneseTitle: '富士の旅人' },
 ];
+
+export function createDefaultSkillMastery(): SkillMasteryData {
+  return {
+    kanaMasteredIds: [],
+    skillStats: {
+      kana: { attempts: 0, correct: 0 },
+      vocabulary: { attempts: 0, correct: 0 },
+      grammar: { attempts: 0, correct: 0 },
+      kanji: { attempts: 0, correct: 0 },
+      reading: { attempts: 0, correct: 0 },
+      listening: { attempts: 0, correct: 0 },
+      speaking: { attempts: 0, correct: 0 },
+      writing: { attempts: 0, correct: 0 },
+    },
+    jlptMockHistory: {},
+  };
+}
+
+export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData {
+  const base = createDefaultSkillMastery();
+  if (!progress.skillMastery) return base;
+  return {
+    kanaMasteredIds: Array.isArray(progress.skillMastery.kanaMasteredIds)
+      ? progress.skillMastery.kanaMasteredIds
+      : [],
+    skillStats: {
+      ...base.skillStats,
+      ...(progress.skillMastery.skillStats ?? {}),
+    },
+    jlptMockHistory: {
+      ...(progress.skillMastery.jlptMockHistory ?? {}),
+    },
+  };
+}
 
 export function createInitialProgress(todayIso = getTodayIsoDate()): LearnerProgress {
   // Seed two introductory harbor review cards so Review tab is immediately welcoming & interactive
@@ -53,6 +104,7 @@ export function createInitialProgress(todayIso = getTodayIsoDate()): LearnerProg
     reviewEntries,
     unlockedAchievementIds: [],
     lastActiveDate: todayIso,
+    skillMastery: createDefaultSkillMastery(),
   };
 }
 
@@ -73,7 +125,7 @@ export function computeLearnerRank(xp: number): LearnerRank {
       current = RANK_TITLES[i];
       next = RANK_TITLES[i + 1] ?? {
         level: current.level + 1,
-        minXp: current.minXp + 300,
+        minXp: current.minXp + 400,
         title: current.title,
         japaneseTitle: current.japaneseTitle,
       };
@@ -215,6 +267,17 @@ export function evaluateAchievements(
   };
 }
 
+function inferPrimaryDomainForLesson(lesson: LessonDefinition): SkillDomain {
+  if (lesson.id.includes('hiragana') || lesson.id.includes('katakana')) return 'kana';
+  if (lesson.id.includes('kanji')) return 'kanji';
+  if (lesson.id.includes('reading')) return 'reading';
+  if (lesson.id.includes('fluency') || lesson.id.includes('pronunciation')) return 'listening';
+  if (lesson.id.includes('vocabulary') || lesson.id.includes('greetings') || lesson.id.includes('numbers')) {
+    return 'vocabulary';
+  }
+  return 'grammar';
+}
+
 export function recordLessonCompletion(
   progress: LearnerProgress,
   lesson: LessonDefinition,
@@ -260,6 +323,12 @@ export function recordLessonCompletion(
     },
   };
 
+  const mastery = ensureSkillMastery(progress);
+  const domain = inferPrimaryDomainForLesson(lesson);
+  const safeTotal = Math.max(1, totalCount);
+  const safeCorrect = Math.min(safeTotal, Math.max(0, correctCount));
+  const prevDomain = mastery.skillStats[domain];
+
   const today = nowIso.slice(0, 10);
   const streakDays =
     progress.dailyXp === 0 && progress.lastActiveDate !== today
@@ -274,6 +343,16 @@ export function recordLessonCompletion(
     completedLessons: nextCompleted,
     reviewEntries: updatedReviewEntries,
     lastActiveDate: today,
+    skillMastery: {
+      ...mastery,
+      skillStats: {
+        ...mastery.skillStats,
+        [domain]: {
+          attempts: prevDomain.attempts + safeTotal,
+          correct: prevDomain.correct + safeCorrect,
+        },
+      },
+    },
   };
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(intermediate);
@@ -290,6 +369,182 @@ export function recordLessonCompletion(
     newlyUnlockedLessonIds,
     newlyUnlockedAchievements: newlyUnlocked,
   };
+}
+
+export function recordSkillAttempt(
+  progress: LearnerProgress,
+  domain: SkillDomain,
+  isCorrect: boolean,
+  xpDelta = 0
+): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const mastery = ensureSkillMastery(progress);
+  const prev = mastery.skillStats[domain];
+
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      skillStats: {
+        ...mastery.skillStats,
+        [domain]: {
+          attempts: prev.attempts + 1,
+          correct: prev.correct + (isCorrect ? 1 : 0),
+        },
+      },
+    },
+  };
+
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+export function toggleKanaMastery(
+  progress: LearnerProgress,
+  kanaId: string
+): { progress: LearnerProgress; mastered: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const mastery = ensureSkillMastery(progress);
+  const set = new Set(mastery.kanaMasteredIds);
+  let mastered = false;
+  if (set.has(kanaId)) {
+    set.delete(kanaId);
+    mastered = false;
+  } else {
+    set.add(kanaId);
+    mastered = true;
+  }
+
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + (mastered ? 5 : 0),
+    dailyXp: progress.dailyXp + (mastered ? 5 : 0),
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      kanaMasteredIds: Array.from(set),
+    },
+  };
+
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, mastered, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+export function recordJlptMockResult(
+  progress: LearnerProgress,
+  record: JlptMockRecord,
+  xpDelta = 60
+): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const mastery = ensureSkillMastery(progress);
+  const existing = mastery.jlptMockHistory[record.level];
+  const mergedRecord: JlptMockRecord = existing
+    ? {
+        level: record.level,
+        bestScore: Math.max(existing.bestScore, record.bestScore),
+        totalQuestions: record.totalQuestions,
+        bestPercent: Math.max(existing.bestPercent, record.bestPercent),
+        attempts: existing.attempts + 1,
+        passed: existing.passed || record.passed,
+        lastTakenAt: record.lastTakenAt,
+        sectionScores: record.sectionScores,
+      }
+    : { ...record, attempts: Math.max(1, record.attempts) };
+
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      jlptMockHistory: {
+        ...mastery.jlptMockHistory,
+        [record.level]: mergedRecord,
+      },
+    },
+  };
+
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+export interface DomainMasterySummary {
+  domain: SkillDomain;
+  label: string;
+  japaneseLabel: string;
+  attempts: number;
+  correct: number;
+  accuracyPercent: number;
+  masteryPercent: number;
+  detailNote: string;
+}
+
+const DOMAIN_META: Record<SkillDomain, { label: string; japaneseLabel: string; targetReps: number }> = {
+  kana: { label: 'Kana Script', japaneseLabel: 'かな', targetReps: 24 },
+  vocabulary: { label: 'Vocabulary', japaneseLabel: '語彙', targetReps: 20 },
+  grammar: { label: 'Grammar', japaneseLabel: '文法', targetReps: 20 },
+  kanji: { label: 'Kanji', japaneseLabel: '漢字', targetReps: 18 },
+  reading: { label: 'Reading', japaneseLabel: '読解', targetReps: 10 },
+  listening: { label: 'Listening', japaneseLabel: '聴解', targetReps: 12 },
+  speaking: { label: 'Speaking', japaneseLabel: '会話', targetReps: 9 },
+  writing: { label: 'Writing', japaneseLabel: '作文', targetReps: 10 },
+};
+
+/**
+ * Computes honest, performance-driven mastery metrics per domain from real attempts,
+ * accuracy, mastered Kana IDs, and completed speaking/practice interactions.
+ */
+export function computeSkillMasterySummary(
+  progress: LearnerProgress
+): DomainMasterySummary[] {
+  const mastery = ensureSkillMastery(progress);
+
+  return SKILL_DOMAINS.map((domain) => {
+    const meta = DOMAIN_META[domain];
+    const stat = mastery.skillStats[domain];
+    const attempts = stat.attempts;
+    const correct = Math.min(stat.correct, stat.attempts);
+    const accuracyPercent = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+
+    if (domain === 'kana') {
+      const masteredCount = mastery.kanaMasteredIds.length;
+      const chartScore = Math.min(100, Math.round((masteredCount / 92) * 100));
+      const drillVolume = Math.min(1, attempts / meta.targetReps);
+      const drillScore = Math.round(accuracyPercent * drillVolume);
+      const combined = Math.min(100, Math.max(chartScore, Math.round(chartScore * 0.65 + drillScore * 0.35)));
+      return {
+        domain,
+        label: meta.label,
+        japaneseLabel: meta.japaneseLabel,
+        attempts,
+        correct,
+        accuracyPercent,
+        masteryPercent: combined,
+        detailNote: `${masteredCount} chars mastered · ${attempts} drill reps`,
+      };
+    }
+
+    const volumeFactor = Math.min(1, attempts / meta.targetReps);
+    const masteryPercent =
+      attempts > 0 ? Math.min(100, Math.round(accuracyPercent * volumeFactor)) : 0;
+
+    return {
+      domain,
+      label: meta.label,
+      japaneseLabel: meta.japaneseLabel,
+      attempts,
+      correct,
+      accuracyPercent,
+      masteryPercent,
+      detailNote:
+        attempts > 0
+          ? `${accuracyPercent}% accuracy across ${attempts} checks`
+          : 'No practice logged yet',
+    };
+  });
 }
 
 export function recordPracticeReward(
@@ -315,12 +570,25 @@ export function recordSpeakingCompletion(
   xpDelta: number
 ): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
   const safeXp = Math.max(0, Math.round(xpDelta));
+  const mastery = ensureSkillMastery(progress);
+  const prevSpeak = mastery.skillStats.speaking;
+
   const next: LearnerProgress = {
     ...progress,
     xp: progress.xp + safeXp,
     dailyXp: progress.dailyXp + safeXp,
     speakingSessionsCompleted: progress.speakingSessionsCompleted + 1,
     lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      skillStats: {
+        ...mastery.skillStats,
+        speaking: {
+          attempts: prevSpeak.attempts + 1,
+          correct: prevSpeak.correct + 1,
+        },
+      },
+    },
   };
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
   return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };

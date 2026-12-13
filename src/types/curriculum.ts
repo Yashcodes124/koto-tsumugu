@@ -1,0 +1,229 @@
+import type { JlptTrack } from './adventure';
+
+export type KanaScript = 'hiragana' | 'katakana';
+
+export type KanaCategory =
+  | 'basic'
+  | 'dakuten'
+  | 'handakuten'
+  | 'yoon'
+  | 'foreign';
+
+export interface KanaChar {
+  id: string;
+  char: string;
+  romaji: string;
+  script: KanaScript;
+  category: KanaCategory;
+  row: string;
+  column: 'a' | 'i' | 'u' | 'e' | 'o' | 'n' | 'ya' | 'yu' | 'yo' | 'ext';
+  strokeCount: number;
+  strokeSteps: string[];
+  mnemonic: string;
+  exampleWord: {
+    japanese: string;
+    romaji: string;
+    english: string;
+  };
+  audioText: string;
+}
+
+export interface KanaRulePattern {
+  id: string;
+  script: KanaScript;
+  title: string;
+  japaneseTitle: string;
+  summary: string;
+  examples: {
+    japanese: string;
+    romaji: string;
+    english: string;
+    note: string;
+  }[];
+}
+
+export interface KanaConfusingPair {
+  id: string;
+  script: KanaScript;
+  chars: string[];
+  romaji: string[];
+  differenceTip: string;
+  examplePair: string;
+}
+
+export interface VocabEntry {
+  id: string;
+  track: JlptTrack;
+  topic: string;
+  japanese: string;
+  reading: string;
+  romaji: string;
+  english: string;
+  exampleSentence: string;
+  exampleRomaji: string;
+  exampleEnglish: string;
+  audioText: string;
+}
+
+export interface GrammarPracticeItem {
+  id: string;
+  prompt: string;
+  japaneseCue: string;
+  options: { id: string; label: string; sublabel?: string }[];
+  correctOptionId: string;
+  explanation: string;
+}
+
+export interface GrammarEntry {
+  id: string;
+  track: JlptTrack;
+  pattern: string;
+  meaning: string;
+  formation: string;
+  explanation: string;
+  examples: {
+    japanese: string;
+    romaji: string;
+    english: string;
+  }[];
+  commonMistakes: string[];
+  practiceQuestions: GrammarPracticeItem[];
+}
+
+export interface KanjiEntry {
+  id: string;
+  character: string;
+  track: 'N5' | 'N4' | 'N3';
+  strokes: number;
+  onyomi: string[];
+  kunyomi: string[];
+  meaning: string;
+  radicalHint: string;
+  strokeSteps: string[];
+  compounds: {
+    word: string;
+    reading: string;
+    romaji: string;
+    meaning: string;
+  }[];
+  audioText: string;
+}
+
+export interface ReadingPassage {
+  id: string;
+  track: JlptTrack;
+  title: string;
+  japaneseTitle: string;
+  genre: string;
+  paragraphs: string[];
+  romajiSummary: string;
+  glossary: { term: string; reading: string; meaning: string }[];
+  questions: {
+    id: string;
+    prompt: string;
+    options: { id: string; label: string }[];
+    correctOptionId: string;
+    explanation: string;
+  }[];
+}
+
+export interface ListeningDialogue {
+  id: string;
+  track: JlptTrack;
+  title: string;
+  setting: string;
+  speakers: string[];
+  lines: {
+    speaker: string;
+    japanese: string;
+    romaji: string;
+    english: string;
+  }[];
+  audioText: string;
+  question: string;
+  options: { id: string; label: string }[];
+  correctOptionId: string;
+  explanation: string;
+}
+
+export type WritingPromptKind = 'message' | 'paragraph' | 'diary';
+
+export interface WritingPrompt {
+  id: string;
+  track: JlptTrack;
+  kind: WritingPromptKind;
+  title: string;
+  japaneseTitle: string;
+  scenario: string;
+  targetPatterns: string[];
+  requiredKeywords: string[];
+  checklist: string[];
+  modelJapanese: string;
+  modelRomaji: string;
+  modelEnglish: string;
+}
+
+export type JlptExamLevel = 'N5' | 'N4' | 'N3';
+
+export type JlptExamSectionKind =
+  | 'vocabulary'
+  | 'kanji_reading'
+  | 'grammar'
+  | 'sentence_ordering'
+  | 'reading'
+  | 'listening';
+
+export interface JlptExamQuestion {
+  id: string;
+  section: JlptExamSectionKind;
+  prompt: string;
+  passage?: string;
+  japaneseCue?: string;
+  audioText?: string;
+  options: { id: string; label: string }[];
+  correctOptionId: string;
+  explanation: string;
+}
+
+export interface JlptMockExam {
+  id: string;
+  level: JlptExamLevel;
+  title: string;
+  japaneseTitle: string;
+  description: string;
+  timeLimitMinutes: number;
+  passingPercent: number;
+  questions: JlptExamQuestion[];
+}
+
+export type SkillDomain =
+  | 'kana'
+  | 'vocabulary'
+  | 'grammar'
+  | 'kanji'
+  | 'reading'
+  | 'listening'
+  | 'speaking'
+  | 'writing';
+
+export interface SkillAttemptRecord {
+  attempts: number;
+  correct: number;
+}
+
+export interface JlptMockRecord {
+  level: JlptExamLevel;
+  bestScore: number;
+  totalQuestions: number;
+  bestPercent: number;
+  attempts: number;
+  passed: boolean;
+  lastTakenAt: string;
+  sectionScores: Record<string, { correct: number; total: number }>;
+}
+
+export interface SkillMasteryData {
+  kanaMasteredIds: string[];
+  skillStats: Record<SkillDomain, SkillAttemptRecord>;
+  jlptMockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>>;
+}

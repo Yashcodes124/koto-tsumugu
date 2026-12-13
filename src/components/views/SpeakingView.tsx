@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -9,12 +9,14 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
+import type { JlptTrack } from '../../types/adventure';
+import type { SkillDomain } from '../../types/curriculum';
 import { CHARACTERS } from '../../data/characters';
 import {
-  LISTENING_PROMPTS,
   PITCH_ACCENT_WORDS,
   SPEAKING_SCENARIOS,
 } from '../../data/speakingData';
+import { LISTENING_DIALOGUES } from '../../data/listening';
 import { buildPitchContour } from '../../utils/studyLogic';
 import { playFeedbackTone, speakJapanese } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
@@ -22,17 +24,27 @@ import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
 
 interface SpeakingViewProps {
   onCompleteSpeaking: (xp: number) => void;
+  onRecordSkillAttempt: (
+    domain: SkillDomain,
+    isCorrect: boolean,
+    xpDelta?: number
+  ) => void;
 }
 
 type SpeakingMode = 'conversations' | 'pronunciation' | 'listening';
+type LevelFilter = 'All' | JlptTrack;
+
+const LEVEL_FILTERS: LevelFilter[] = ['All', 'Foundation', 'N5', 'N4', 'N3'];
 
 export const SpeakingView: React.FC<SpeakingViewProps> = ({
   onCompleteSpeaking,
+  onRecordSkillAttempt,
 }) => {
   const [mode, setMode] = useState<SpeakingMode>('conversations');
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('All');
 
   // Conversations state
-  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [scenarioId, setScenarioId] = useState<string>(SPEAKING_SCENARIOS[0].id);
   const [turnIdx, setTurnIdx] = useState(0);
   const [choiceFeedback, setChoiceFeedback] = useState<{
     isNatural: boolean;
@@ -50,21 +62,53 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   const [listenSelected, setListenSelected] = useState<string | null>(null);
   const [listenRevealed, setListenRevealed] = useState(false);
 
-  const scenario = SPEAKING_SCENARIOS[scenarioIdx] ?? SPEAKING_SCENARIOS[0];
+  const filteredScenarios = useMemo(() => {
+    if (levelFilter === 'All') return SPEAKING_SCENARIOS;
+    return SPEAKING_SCENARIOS.filter((s) => s.level === levelFilter);
+  }, [levelFilter]);
+
+  const scenario =
+    filteredScenarios.find((s) => s.id === scenarioId) ??
+    filteredScenarios[0] ??
+    SPEAKING_SCENARIOS[0];
   const turn = scenario.turns[turnIdx];
   const partner = CHARACTERS[scenario.partner];
 
+  const filteredListening = useMemo(() => {
+    if (levelFilter === 'All') return LISTENING_DIALOGUES;
+    return LISTENING_DIALOGUES.filter((d) => d.track === levelFilter);
+  }, [levelFilter]);
+
+  const safeListenIdx = listenIdx % Math.max(1, filteredListening.length);
+  const listenDialogue =
+    filteredListening[safeListenIdx] ?? LISTENING_DIALOGUES[0];
+
   const pitchWord = PITCH_ACCENT_WORDS[pitchIdx] ?? PITCH_ACCENT_WORDS[0];
-  const pitchContour = buildPitchContour(pitchWord.morae, pitchWord.dropIndex, 64, 22, 62, 34);
+  const pitchContour = buildPitchContour(
+    pitchWord.morae,
+    pitchWord.dropIndex,
+    64,
+    22,
+    62,
+    34
+  );
   const pitchSvgWidth = 68 + pitchWord.morae.length * 64;
 
-  const listenPrompt = LISTENING_PROMPTS[listenIdx] ?? LISTENING_PROMPTS[0];
-
-  const handleSelectScenario = (nextIdx: number) => {
-    setScenarioIdx(nextIdx);
+  const handleSelectScenario = (nextId: string) => {
+    setScenarioId(nextId);
     setTurnIdx(0);
     setChoiceFeedback(null);
     setScenarioDone(false);
+  };
+
+  const handleSelectFilter = (nextLevel: LevelFilter) => {
+    setLevelFilter(nextLevel);
+    setTurnIdx(0);
+    setChoiceFeedback(null);
+    setScenarioDone(false);
+    setListenIdx(0);
+    setListenSelected(null);
+    setListenRevealed(false);
   };
 
   const handleChooseReply = (choiceId: string) => {
@@ -72,6 +116,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
     const picked = turn.choices.find((c) => c.id === choiceId);
     if (!picked) return;
     speakJapanese(picked.japanese);
+    onRecordSkillAttempt('speaking', picked.isNatural, 0);
     if (picked.isNatural) {
       playFeedbackTone('correct');
     } else {
@@ -106,11 +151,14 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
     <div className="space-y-6">
       <div>
         <p className="text-xs font-semibold text-[#16A34A]">
-          Voice, Rhythm &amp; Listening
+          Practical Everyday Communication · Distinct from JLPT Exams
         </p>
         <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#172033] sm:text-3xl">
-          Speaking Studio
+          Speaking &amp; Listening Studio
         </h1>
+        <p className="mt-1 text-sm text-[#475569]">
+          Practice real-life dialogues across 9 daily, university, travel, and workplace scenarios plus 12 graded audio dialogues.
+        </p>
       </div>
 
       {/* Mode Switcher */}
@@ -121,9 +169,21 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
       >
         {(
           [
-            { id: 'conversations', label: 'Conversations', icon: MessageCircle },
-            { id: 'pronunciation', label: 'Pronunciation & Pitch', icon: Volume2 },
-            { id: 'listening', label: 'Listening Check', icon: Headphones },
+            {
+              id: 'conversations',
+              label: `Conversations (${SPEAKING_SCENARIOS.length})`,
+              icon: MessageCircle,
+            },
+            {
+              id: 'pronunciation',
+              label: 'Pronunciation & Pitch',
+              icon: Volume2,
+            },
+            {
+              id: 'listening',
+              label: `Listening Lab (${LISTENING_DIALOGUES.length})`,
+              icon: Headphones,
+            },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -148,6 +208,30 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
         })}
       </div>
 
+      {/* Track Filter for Conversations & Listening */}
+      {mode !== 'pronunciation' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs font-bold text-[#64748B]">Level:</span>
+          {LEVEL_FILTERS.map((lvl) => {
+            const active = levelFilter === lvl;
+            return (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => handleSelectFilter(lvl)}
+                className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                  active
+                    ? 'bg-[#172033] text-white'
+                    : 'border border-[#DCE4F0] bg-white text-[#475569] hover:border-[#16A34A] hover:text-[#15803D]'
+                }`}
+              >
+                {lvl}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <AnimatePresence mode="wait">
         {mode === 'conversations' ? (
           <motion.section
@@ -159,26 +243,30 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             className="space-y-5"
           >
             {/* Scenario Picker */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {SPEAKING_SCENARIOS.map((sc, idx) => {
-                const active = idx === scenarioIdx;
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredScenarios.map((sc) => {
+                const active = sc.id === scenario.id;
                 return (
                   <button
                     key={sc.id}
                     type="button"
-                    onClick={() => handleSelectScenario(idx)}
-                    className={`flex items-center gap-3.5 rounded-2xl border-2 p-4 text-left transition-colors ${
+                    onClick={() => handleSelectScenario(sc.id)}
+                    className={`flex items-center gap-3.5 rounded-2xl border-2 p-3.5 text-left transition-colors ${
                       active
                         ? 'border-[#16A34A] bg-[#ECFDF3]'
                         : 'border-[#DCE4F0] bg-white hover:border-[#94A3B8]'
                     }`}
                   >
-                    <CompanionAvatar characterId={sc.partner} mood="happy" size="sm" />
+                    <CompanionAvatar
+                      characterId={sc.partner}
+                      mood="happy"
+                      size="sm"
+                    />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[#64748B]">
                         {sc.level} · {sc.japaneseTitle}
                       </p>
-                      <p className="truncate font-display text-base font-bold text-[#172033]">
+                      <p className="truncate font-display text-sm font-bold text-[#172033]">
                         {sc.title}
                       </p>
                     </div>
@@ -207,7 +295,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleSelectScenario(scenarioIdx)}
+                    onClick={() => handleSelectScenario(scenario.id)}
                     className="btn-tactile-matcha mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-6 py-2.5 font-display text-sm font-bold whitespace-nowrap"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -217,7 +305,10 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
               ) : turn ? (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between text-xs text-[#64748B]">
-                    <span>{scenario.setting}</span>
+                    <span>
+                      <strong className="text-[#172033]">{scenario.level}</strong> ·{' '}
+                      {scenario.setting}
+                    </span>
                     <span className="font-mono font-semibold tabular-nums shrink-0">
                       Turn {turnIdx + 1}/{scenario.turns.length}
                     </span>
@@ -246,12 +337,16 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       <p className="mt-0.5 font-mono text-xs text-[#2563EB]">
                         {turn.romaji}
                       </p>
-                      <p className="mt-1 text-sm text-[#475569]">{turn.english}</p>
+                      <p className="mt-1 text-sm text-[#475569]">
+                        {turn.english}
+                      </p>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <button
                         type="button"
-                        onClick={() => speakJapanese(turn.audioText, { slow: false })}
+                        onClick={() =>
+                          speakJapanese(turn.audioText, { slow: false })
+                        }
                         className="btn-tactile-indigo inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap"
                       >
                         <Volume2 className="h-4 w-4" aria-hidden="true" />
@@ -259,7 +354,9 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => speakJapanese(turn.audioText, { slow: true })}
+                        onClick={() =>
+                          speakJapanese(turn.audioText, { slow: true })
+                        }
                         className="inline-flex min-h-[42px] items-center rounded-xl border border-[#DCE4F0] bg-white px-3 py-2 text-xs font-bold text-[#475569] hover:border-[#2563EB]"
                       >
                         Slow
@@ -312,11 +409,19 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     >
                       <div className="flex items-start gap-3">
                         {choiceFeedback.isNatural ? (
-                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" aria-hidden="true" />
+                          <CheckCircle2
+                            className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" aria-hidden="true" />
+                          <XCircle
+                            className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]"
+                            aria-hidden="true"
+                          />
                         )}
-                        <p className="text-sm font-medium">{choiceFeedback.feedback}</p>
+                        <p className="text-sm font-medium">
+                          {choiceFeedback.feedback}
+                        </p>
                       </div>
 
                       {choiceFeedback.isNatural ? (
@@ -353,7 +458,8 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-[#2563EB]">
-                  Tokyo Pitch-Accent Melody · {pitchContour.patternName} ({pitchContour.patternJapanese})
+                  Tokyo Pitch-Accent Melody · {pitchContour.patternName} (
+                  {pitchContour.patternJapanese})
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-extrabold text-[#172033]">
                   Feel the Natural Japanese Pitch Contour
@@ -391,8 +497,10 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     {pitchWord.japanese}
                   </p>
                   <p className="mt-1 text-sm text-[#475569]">
-                    <span className="font-mono text-[#2563EB]">{pitchWord.romaji}</span> ·{' '}
-                    {pitchWord.english}
+                    <span className="font-mono text-[#2563EB]">
+                      {pitchWord.romaji}
+                    </span>{' '}
+                    · {pitchWord.english}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -495,7 +603,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
 
         {mode === 'listening' ? (
           <motion.section
-            key="listening"
+            key={`listening-${listenDialogue.id}`}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -505,10 +613,11 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-[#E5484D]">
-                  Audio Comprehension · Clip {listenIdx + 1} of {LISTENING_PROMPTS.length}
+                  {listenDialogue.track} Listening Lab · {listenDialogue.title} ({listenDialogue.setting}) · Clip{' '}
+                  {safeListenIdx + 1} of {filteredListening.length}
                 </p>
                 <h2 className="mt-1 font-display text-xl font-extrabold text-[#172033] sm:text-2xl">
-                  {listenPrompt.question}
+                  {listenDialogue.question}
                 </h2>
               </div>
               <CompanionAvatar characterId="mochi" mood="listening" size="md" />
@@ -517,15 +626,19 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5">
               <button
                 type="button"
-                onClick={() => speakJapanese(listenPrompt.audioText, { slow: false })}
+                onClick={() =>
+                  speakJapanese(listenDialogue.audioText, { slow: false })
+                }
                 className="btn-tactile-torii inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold whitespace-nowrap"
               >
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
-                <span>Play Spoken Clip</span>
+                <span>Play Dialogue Clip</span>
               </button>
               <button
                 type="button"
-                onClick={() => speakJapanese(listenPrompt.audioText, { slow: true })}
+                onClick={() =>
+                  speakJapanese(listenDialogue.audioText, { slow: true })
+                }
                 className="inline-flex min-h-[46px] items-center rounded-xl border border-[#DCE4F0] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
               >
                 Slow Playback
@@ -535,41 +648,58 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                 onClick={() => setListenRevealed((v) => !v)}
                 className="ml-auto text-xs font-bold text-[#2563EB] hover:underline"
               >
-                {listenRevealed ? 'Hide transcript' : 'Show Japanese transcript'}
+                {listenRevealed
+                  ? 'Hide dialogue script'
+                  : 'Show Japanese transcript'}
               </button>
 
               {listenRevealed ? (
-                <div className="w-full border-t border-[#E2E8F0] pt-3">
-                  <p className="font-sans text-lg font-bold text-[#172033]">
-                    {listenPrompt.displayScript}
-                  </p>
-                  <p className="font-mono text-xs text-[#64748B]">
-                    {listenPrompt.romaji}
-                  </p>
+                <div className="w-full space-y-2.5 border-t border-[#E2E8F0] pt-3">
+                  {listenDialogue.lines.map((line, i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-[#E2E8F0] bg-white p-3"
+                    >
+                      <p className="text-[11px] font-bold text-[#2563EB]">
+                        {line.speaker}
+                      </p>
+                      <p className="mt-0.5 font-sans text-base font-bold text-[#172033]">
+                        {line.japanese}
+                      </p>
+                      <p className="font-mono text-xs text-[#64748B]">
+                        {line.romaji}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        {line.english}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               ) : null}
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {listenPrompt.options.map((opt) => {
+              {listenDialogue.options.map((opt) => {
                 const picked = listenSelected === opt.id;
-                const isRight = opt.id === listenPrompt.correctOptionId;
+                const isRight = opt.id === listenDialogue.correctOptionId;
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={Boolean(listenSelected)}
                     onClick={() => {
                       setListenSelected(opt.id);
                       setListenRevealed(true);
                       if (isRight) {
                         playFeedbackTone('correct');
-                        onCompleteSpeaking(15);
+                        onRecordSkillAttempt('listening', true, 15);
                       } else {
                         playFeedbackTone('encourage');
+                        onRecordSkillAttempt('listening', false, 5);
                       }
                     }}
                     className={`min-h-[58px] rounded-2xl px-5 py-3.5 text-left font-display text-sm font-bold ${
-                      picked && isRight
+                      listenSelected && isRight
                         ? 'border-2 border-[#16A34A] border-b-4 bg-[#ECFDF3] text-[#14532D]'
                         : picked && !isRight
                           ? 'border-2 border-[#D97706] border-b-4 bg-[#FFFBEB] text-[#92400E]'
@@ -585,14 +715,14 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             {listenSelected ? (
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4">
                 <p className="text-sm font-medium text-[#172033]">
-                  {listenSelected === listenPrompt.correctOptionId
-                    ? `Nice ear! +15 XP · ${listenPrompt.explanation}`
-                    : `Good try! ${listenPrompt.explanation}`}
+                  {listenSelected === listenDialogue.correctOptionId
+                    ? `Nice ear! +15 XP · ${listenDialogue.explanation}`
+                    : `Good try! +5 XP · ${listenDialogue.explanation}`}
                 </p>
                 <button
                   type="button"
                   onClick={() => {
-                    setListenIdx((i) => (i + 1) % LISTENING_PROMPTS.length);
+                    setListenIdx((i) => (i + 1) % filteredListening.length);
                     setListenSelected(null);
                     setListenRevealed(false);
                   }}

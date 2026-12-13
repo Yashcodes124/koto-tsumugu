@@ -3,11 +3,122 @@ import type {
   LearnerProgress,
   ReviewProgressEntry,
 } from '../types/adventure';
+import type {
+  JlptExamLevel,
+  JlptMockRecord,
+  SkillMasteryData,
+} from '../types/curriculum';
 import {
+  createDefaultSkillMastery,
   createInitialProgress,
   evaluateAchievements,
   getTodayIsoDate,
+  SKILL_DOMAINS,
 } from './progression';
+
+function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
+  const base = createDefaultSkillMastery();
+  if (!raw || typeof raw !== 'object') return base;
+  const data = raw as Partial<SkillMasteryData>;
+
+  const kanaMasteredIds = Array.isArray(data.kanaMasteredIds)
+    ? Array.from(
+        new Set(
+          data.kanaMasteredIds.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        )
+      )
+    : [];
+
+  const skillStats = { ...base.skillStats };
+  if (data.skillStats && typeof data.skillStats === 'object') {
+    for (const domain of SKILL_DOMAINS) {
+      const rec = data.skillStats[domain];
+      if (!rec || typeof rec !== 'object') continue;
+      const attempts = clampNumber(rec.attempts, 0, 1_000_000, 0);
+      const correct = clampNumber(rec.correct, 0, attempts, 0);
+      skillStats[domain] = { attempts, correct };
+    }
+  }
+
+  const jlptMockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>> = {};
+  if (data.jlptMockHistory && typeof data.jlptMockHistory === 'object') {
+    const levels: JlptExamLevel[] = ['N5', 'N4', 'N3'];
+    for (const level of levels) {
+      const rec = data.jlptMockHistory[level];
+      if (!rec || typeof rec !== 'object') continue;
+      const totalQuestions = clampNumber(rec.totalQuestions, 1, 200, 6);
+      const bestScore = clampNumber(rec.bestScore, 0, totalQuestions, 0);
+      const bestPercent = clampNumber(rec.bestPercent, 0, 100, 0);
+      jlptMockHistory[level] = {
+        level,
+        bestScore,
+        totalQuestions,
+        bestPercent,
+        attempts: clampNumber(rec.attempts, 1, 10_000, 1),
+        passed: Boolean(rec.passed),
+        lastTakenAt:
+          typeof rec.lastTakenAt === 'string'
+            ? rec.lastTakenAt
+            : new Date().toISOString(),
+        sectionScores:
+          rec.sectionScores && typeof rec.sectionScores === 'object'
+            ? rec.sectionScores
+            : {},
+      };
+    }
+  }
+
+  return { kanaMasteredIds, skillStats, jlptMockHistory };
+}
+
+function mergeSkillMastery(
+  cloudRaw: SkillMasteryData | undefined,
+  localRaw: SkillMasteryData | undefined
+): SkillMasteryData {
+  const cloud = sanitizeSkillMastery(cloudRaw);
+  const local = sanitizeSkillMastery(localRaw);
+
+  const kanaMasteredIds = Array.from(
+    new Set([...cloud.kanaMasteredIds, ...local.kanaMasteredIds])
+  );
+
+  const skillStats = createDefaultSkillMastery().skillStats;
+  for (const domain of SKILL_DOMAINS) {
+    const c = cloud.skillStats[domain];
+    const l = local.skillStats[domain];
+    const attempts = Math.max(c.attempts, l.attempts);
+    const correct = Math.min(attempts, Math.max(c.correct, l.correct));
+    skillStats[domain] = { attempts, correct };
+  }
+
+  const jlptMockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>> = {};
+  const levels: JlptExamLevel[] = ['N5', 'N4', 'N3'];
+  for (const level of levels) {
+    const c = cloud.jlptMockHistory[level];
+    const l = local.jlptMockHistory[level];
+    if (c && l) {
+      const latest = c.lastTakenAt >= l.lastTakenAt ? c : l;
+      jlptMockHistory[level] = {
+        level,
+        bestScore: Math.max(c.bestScore, l.bestScore),
+        totalQuestions: Math.max(c.totalQuestions, l.totalQuestions),
+        bestPercent: Math.max(c.bestPercent, l.bestPercent),
+        attempts: Math.max(c.attempts, l.attempts),
+        passed: c.passed || l.passed,
+        lastTakenAt: latest.lastTakenAt,
+        sectionScores: latest.sectionScores,
+      };
+    } else if (c) {
+      jlptMockHistory[level] = { ...c };
+    } else if (l) {
+      jlptMockHistory[level] = { ...l };
+    }
+  }
+
+  return { kanaMasteredIds, skillStats, jlptMockHistory };
+}
 
 /**
  * Validates and normalizes an untrusted JSONB or localStorage progress object
@@ -105,6 +216,7 @@ export function sanitizeProgressPayload(
       /^\d{4}-\d{2}-\d{2}$/.test(data.lastActiveDate)
         ? data.lastActiveDate
         : getTodayIsoDate(),
+    skillMastery: sanitizeSkillMastery(data.skillMastery),
   };
 }
 
@@ -120,7 +232,7 @@ function clampNumber(
 
 /**
  * Returns true if the learner has completed at least one lesson, earned XP,
- * practiced, spoken, or reviewed any card beyond the fresh starter state.
+ * practiced, spoken, mastered kana, taken a JLPT mock, or reviewed any card beyond starter state.
  */
 export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean {
   if (!progress) return false;
@@ -130,6 +242,18 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
   if (progress.speakingSessionsCompleted > 0) return true;
   if (progress.unlockedAchievementIds.length > 0) return true;
 
+  if (progress.skillMastery) {
+    if (progress.skillMastery.kanaMasteredIds.length > 0) return true;
+    if (Object.keys(progress.skillMastery.jlptMockHistory).length > 0) return true;
+    if (
+      Object.values(progress.skillMastery.skillStats).some(
+        (stat) => stat.attempts > 0
+      )
+    ) {
+      return true;
+    }
+  }
+
   return Object.values(progress.reviewEntries).some(
     (entry) => entry.lastReviewedAt !== null || entry.correctStreak > 0
   );
@@ -138,15 +262,6 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
 /**
  * Deterministically merges cloud and guest local progress without duplicating
  * XP or duplicating lesson completions.
- *
- * Rules:
- * - Completed lessons are deduplicated by `lessonId`; overlapping lessons keep
- *   the highest accuracy and never double-count XP or completion tallies.
- * - Total XP takes `max(cloud.xp, local.xp)` plus ONLY XP from lessons that
- *   exist exclusively in the lower-XP record, preventing XP inflation on merge.
- * - Review cards merge per `itemId`, preserving the highest strength/streak
- *   and most recent review timestamp.
- * - Achievements are deduplicated and re-evaluated against the merged state.
  */
 export function mergeLearnerProgress(
   cloudRaw: LearnerProgress,
@@ -244,7 +359,7 @@ export function mergeLearnerProgress(
     (cloud.learnerName !== 'Traveler' ? cloud.learnerName : local.learnerName) ||
     'Traveler';
 
-  // 6. Deduplicated achievements + re-check newly satisfied badges
+  // 6. Deduplicated achievements + merged skill mastery
   const baseMerged: LearnerProgress = {
     learnerName: chosenName.slice(0, 60),
     xp: mergedXp,
@@ -268,9 +383,9 @@ export function mergeLearnerProgress(
       ])
     ),
     lastActiveDate: latestDate,
+    skillMastery: mergeSkillMastery(cloud.skillMastery, local.skillMastery),
   };
 
-  // Re-evaluate achievements without double-adding bonus XP if already unlocked
   return evaluateAchievements(baseMerged).updatedProgress;
 }
 

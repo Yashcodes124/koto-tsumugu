@@ -62,7 +62,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       ? CHARACTERS.mochi.greetingLine
       : dailyReached
         ? `Yatta! You hit today’s ${progress.dailyGoalXp} XP goal! Want to explore ${activeRegion.name} together next?`
-        : `Welcome back! You have completed ${completedCount} of ${playableTotal} Foundation-to-N5 lessons. Ready for ${activeLesson.title}?`;
+        : `Welcome back! You have completed ${completedCount} of ${playableTotal} Foundation-to-N3 lessons. Ready for ${activeLesson.title}?`;
 
   return (
     <div className="space-y-8">
@@ -215,7 +215,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="mt-2 font-display text-2xl font-extrabold tabular-nums text-[#172033]">
             {completedCount}{' '}
             <span className="text-sm font-semibold text-[#64748B]">
-              / {playableTotal} core
+              / {playableTotal} quests
             </span>
           </p>
           <p className="mt-2 text-xs text-[#64748B]">
@@ -356,10 +356,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </span>
                   <div>
                     <span className="block font-display text-sm font-bold text-[#172033]">
-                      Sentence &amp; Kanji Dojo
+                      Kana, Kanji &amp; Writing Studio
                     </span>
                     <span className="block text-xs text-[#64748B]">
-                      Practice vocab, grammar, kanji, and tile sentences
+                      Full Hiragana/Katakana charts, stroke tracing, reading &amp; drills
                     </span>
                   </div>
                 </div>

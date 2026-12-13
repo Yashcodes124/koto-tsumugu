@@ -1,232 +1,196 @@
 import type { PracticeQuestion } from '../types/adventure';
+import { ALL_VOCABULARY } from './vocabulary';
+import { ALL_GRAMMAR } from './grammar';
+import { ALL_KANJI } from './kanji';
+
+/**
+ * Generates level-tagged practice drills from the modular Vocabulary, Grammar, Kanji,
+ * and Sentence Construction curriculum banks across Foundation, N5, N4, and N3.
+ */
+
+const VOCAB_PRACTICE_QUESTIONS: PracticeQuestion[] = ALL_VOCABULARY.slice(0, 20).map((entry, idx) => {
+  const sameTrack = ALL_VOCABULARY.filter(
+    (other) => other.id !== entry.id && other.track === entry.track,
+  );
+  const pool = sameTrack.length >= 3 ? sameTrack : ALL_VOCABULARY.filter((o) => o.id !== entry.id);
+  const distractors = [
+    pool[(idx * 3 + 1) % pool.length],
+    pool[(idx * 3 + 2) % pool.length],
+    pool[(idx * 3 + 3) % pool.length],
+  ];
+
+  // Rotate correct answer position cleanly across a/b/c/d
+  const pos = idx % 4;
+  const rawChoices = [...distractors];
+  rawChoices.splice(pos, 0, entry);
+  const optionIds = ['a', 'b', 'c', 'd'];
+
+  return {
+    id: `prac-voc-${entry.id}`,
+    category: 'vocabulary',
+    track: entry.track,
+    prompt: `What is the meaning of 「${entry.japanese}」?`,
+    japaneseCue: entry.japanese,
+    romajiHint: `${entry.reading} · ${entry.romaji}`,
+    audioText: entry.audioText,
+    kind: 'choice',
+    options: rawChoices.map((choice, cIdx) => ({
+      id: optionIds[cIdx],
+      label: choice.english,
+      sublabel: choice.topic,
+    })),
+    correctOptionId: optionIds[pos],
+    explanation: `${entry.japanese} (${entry.reading} / ${entry.romaji}) means "${entry.english}". Example: ${entry.exampleSentence} (${entry.exampleEnglish})`,
+    xpReward: entry.track === 'N3' ? 25 : entry.track === 'N4' ? 20 : 15,
+  };
+});
+
+const GRAMMAR_PRACTICE_QUESTIONS: PracticeQuestion[] = ALL_GRAMMAR.flatMap((entry) =>
+  entry.practiceQuestions.map((q) => ({
+    id: `prac-${q.id}`,
+    category: 'grammar' as const,
+    track: entry.track,
+    prompt: q.prompt,
+    japaneseCue: q.japaneseCue,
+    romajiHint: `${entry.pattern} — ${entry.meaning}`,
+    kind: 'choice' as const,
+    options: q.options,
+    correctOptionId: q.correctOptionId,
+    explanation: `${q.explanation} Formation: ${entry.formation}`,
+    xpReward: entry.track === 'N3' ? 25 : entry.track === 'N4' ? 20 : 15,
+  })),
+);
+
+const KANJI_PRACTICE_QUESTIONS: PracticeQuestion[] = ALL_KANJI.map((entry, idx) => {
+  const pool = ALL_KANJI.filter((o) => o.id !== entry.id);
+  const distractors = [
+    pool[(idx * 5 + 1) % pool.length],
+    pool[(idx * 5 + 2) % pool.length],
+    pool[(idx * 5 + 3) % pool.length],
+  ];
+  const pos = (idx + 1) % 4;
+  const rawChoices = [...distractors];
+  rawChoices.splice(pos, 0, entry);
+  const optionIds = ['a', 'b', 'c', 'd'];
+
+  return {
+    id: `prac-${entry.id}`,
+    category: 'kanji',
+    track: entry.track,
+    prompt: `Identify the meaning and primary readings of this ${entry.track} Kanji:`,
+    japaneseCue: entry.character,
+    kanjiMeta: {
+      character: entry.character,
+      onyomi: entry.onyomi.join('・') || '—',
+      kunyomi: entry.kunyomi.join('・') || '—',
+      meaning: entry.meaning,
+      radicalHint: `${entry.strokes} strokes · ${entry.radicalHint}`,
+    },
+    audioText: entry.audioText,
+    kind: 'choice',
+    options: rawChoices.map((choice, cIdx) => ({
+      id: optionIds[cIdx],
+      label: choice.meaning,
+      sublabel: choice.compounds[0]
+        ? `${choice.compounds[0].word} (${choice.compounds[0].reading})`
+        : choice.onyomi[0],
+    })),
+    correctOptionId: optionIds[pos],
+    explanation: `${entry.character} (${entry.strokes} strokes) means "${entry.meaning}". Key compound: ${entry.compounds[0]?.word} (${entry.compounds[0]?.reading} — ${entry.compounds[0]?.meaning}).`,
+    xpReward: entry.track === 'N3' ? 25 : 20,
+  };
+});
+
+const SENTENCE_PRACTICE_QUESTIONS: PracticeQuestion[] = [
+  {
+    id: 'prac-sent-f1',
+    category: 'sentence',
+    track: 'Foundation',
+    prompt: 'Build the polite sentence: "I drink warm green tea."',
+    romajiHint: 'Topic は → Object を → Verb',
+    kind: 'sentence',
+    wordTiles: ['わたしは', 'あたたかい', 'おちゃを', 'のみます', 'えきで'],
+    correctSequence: ['わたしは', 'あたたかい', 'おちゃを', 'のみます'],
+    explanation: 'わたしは あたたかい おちゃを のみます follows standard SOV order cleanly.',
+    xpReward: 20,
+  },
+  {
+    id: 'prac-sent-n5-1',
+    category: 'sentence',
+    track: 'N5',
+    prompt: 'Build the sentence: "I study Japanese at the library."',
+    romajiHint: 'Place で → Object を → Verb',
+    kind: 'sentence',
+    wordTiles: ['図書館で', '日本語を', '勉強します', '電車は'],
+    correctSequence: ['図書館で', '日本語を', '勉強します'],
+    explanation: 'Use で to mark the library as the location where studying takes place.',
+    xpReward: 20,
+  },
+  {
+    id: 'prac-sent-n5-2',
+    category: 'sentence',
+    track: 'N5',
+    prompt: 'Build the sentence: "Tomorrow I will go to Kyoto by train."',
+    romajiHint: 'Time → Means で → Destination へ → Verb',
+    kind: 'sentence',
+    wordTiles: ['あした', '電車で', '京都へ', '行きます', '食べます'],
+    correctSequence: ['あした', '電車で', '京都へ', '行きます'],
+    explanation: 'Time (あした) + means (電車で) + direction (京都へ) + verb (行きます).',
+    xpReward: 20,
+  },
+  {
+    id: 'prac-sent-n4-1',
+    category: 'sentence',
+    track: 'N4',
+    prompt: 'Build the polite permission question: "May I take photos here?"',
+    romajiHint: 'Place で → Object を → て-form + もいいですか',
+    kind: 'sentence',
+    wordTiles: ['ここで', '写真を', '撮っても', 'いいですか', 'いけません'],
+    correctSequence: ['ここで', '写真を', '撮っても', 'いいですか'],
+    explanation: 'ここで 写真を 撮っても いいですか asks politely for permission.',
+    xpReward: 25,
+  },
+  {
+    id: 'prac-sent-n4-2',
+    category: 'sentence',
+    track: 'N4',
+    prompt: 'Build the conditional sentence: "When you arrive at the station, please contact me."',
+    romajiHint: 'Station に → 着いたら → 連絡してください',
+    kind: 'sentence',
+    wordTiles: ['駅に', '着いたら', '連絡して', 'ください', '着くと'],
+    correctSequence: ['駅に', '着いたら', '連絡して', 'ください'],
+    explanation: 'Use 着いたら (not 着くと) before a request like 連絡してください.',
+    xpReward: 25,
+  },
+  {
+    id: 'prac-sent-n3-1',
+    category: 'sentence',
+    track: 'N3',
+    prompt: 'Build the N3 reasoning sentence: "Thanks to daily effort, I became able to speak."',
+    romajiHint: '毎日の努力の → おかげで → 話せる → ようになった',
+    kind: 'sentence',
+    wordTiles: ['毎日の努力の', 'おかげで', '話せる', 'ようになった', 'せいで'],
+    correctSequence: ['毎日の努力の', 'おかげで', '話せる', 'ようになった'],
+    explanation: 'おかげで credits a positive cause, paired with 話せるようになった (came to be able to speak).',
+    xpReward: 30,
+  },
+  {
+    id: 'prac-sent-n3-2',
+    category: 'sentence',
+    track: 'N3',
+    prompt: 'Build the N3 contrast sentence: "In spite of the rain, many people participated."',
+    romajiHint: '雨 → にもかかわらず → 多くの人が → 参加した',
+    kind: 'sentence',
+    wordTiles: ['雨', 'にもかかわらず', '多くの人が', '参加した', 'おかげで'],
+    correctSequence: ['雨', 'にもかかわらず', '多くの人が', '参加した'],
+    explanation: 'Noun + にもかかわらず expresses "in spite of ~" without adding だ.',
+    xpReward: 30,
+  },
+];
 
 export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
-  // VOCABULARY
-  {
-    id: 'prac-vocab-1',
-    category: 'vocabulary',
-    track: 'Foundation',
-    prompt: 'Which Japanese word means “friend”?',
-    audioText: 'ともだち',
-    kind: 'choice',
-    options: [
-      { id: 'tomodachi', label: 'ともだち', sublabel: 'tomodachi' },
-      { id: 'sensei', label: 'せんせい', sublabel: 'sensei' },
-      { id: 'kazoku', label: 'かぞく', sublabel: 'kazoku' },
-      { id: 'gakusei', label: 'がくせい', sublabel: 'gakusei' },
-    ],
-    correctOptionId: 'tomodachi',
-    explanation: 'ともだち (tomodachi) means friend — a wonderful word for your journey across Japan!',
-    xpReward: 15,
-  },
-  {
-    id: 'prac-vocab-2',
-    category: 'vocabulary',
-    track: 'Foundation',
-    prompt: 'Match the word you hear at a Japanese café: おちゃ',
-    japaneseCue: 'おちゃ',
-    audioText: 'おちゃ',
-    kind: 'choice',
-    options: [
-      { id: 'tea', label: 'Green tea' },
-      { id: 'coffee', label: 'Coffee' },
-      { id: 'water', label: 'Cold water' },
-      { id: 'milk', label: 'Milk' },
-    ],
-    correctOptionId: 'tea',
-    explanation: 'おちゃ (ocha) is tea — usually fragrant Japanese green tea.',
-    xpReward: 15,
-  },
-  {
-    id: 'prac-vocab-3',
-    category: 'vocabulary',
-    track: 'N5',
-    prompt: 'What does えき (駅) mean when traveling in Japan?',
-    japaneseCue: 'えき',
-    audioText: 'えき',
-    kind: 'choice',
-    options: [
-      { id: 'station', label: 'Train station' },
-      { id: 'airport', label: 'Airport' },
-      { id: 'park', label: 'Park' },
-      { id: 'library', label: 'Library' },
-    ],
-    correctOptionId: 'station',
-    explanation: 'えき (eki) means train station — you will hear it on every commute!',
-    xpReward: 15,
-  },
-
-  // GRAMMAR
-  {
-    id: 'prac-gram-1',
-    category: 'grammar',
-    track: 'Foundation',
-    prompt: 'Pick the right particle to say “I read a book at the library.”',
-    japaneseCue: 'としょかん [ ___ ] ほん を よみます。',
-    romajiHint: 'toshokan [ ? ] hon o yomimasu',
-    audioText: 'としょかんでほんをよみます',
-    kind: 'choice',
-    options: [
-      { id: 'de', label: 'で', sublabel: 'location of action' },
-      { id: 'ni', label: 'に', sublabel: 'destination' },
-      { id: 'wo', label: 'を', sublabel: 'direct object' },
-      { id: 'no', label: 'の', sublabel: 'possessive' },
-    ],
-    correctOptionId: 'de',
-    explanation: 'Use で to mark the place where an active verb (reading, eating, studying) happens!',
-    xpReward: 20,
-  },
-  {
-    id: 'prac-gram-2',
-    category: 'grammar',
-    track: 'N5',
-    prompt: 'Which polite negative ending correctly says “That is not a train”?',
-    japaneseCue: 'あれ は でんしゃ [ ___ ]。',
-    romajiHint: 'are wa densha [ ? ]',
-    audioText: 'あれはでんしゃじゃありません',
-    kind: 'choice',
-    options: [
-      { id: 'ja-arimasen', label: 'じゃありません', sublabel: 'is not (polite)' },
-      { id: 'desu', label: 'です', sublabel: 'is (polite)' },
-      { id: 'masu', label: 'ます', sublabel: 'verb ending' },
-      { id: 'desu-ka', label: 'ですか', sublabel: 'is it?' },
-    ],
-    correctOptionId: 'ja-arimasen',
-    explanation: 'Swap です to じゃありません to say “is not” politely.',
-    xpReward: 20,
-  },
-  {
-    id: 'prac-gram-3',
-    category: 'grammar',
-    track: 'N5',
-    prompt: 'Choose the particle that connects “Japanese language book”.',
-    japaneseCue: 'にほんご [ ___ ] ほん',
-    romajiHint: 'nihongo [ ? ] hon',
-    audioText: 'にほんごのほん',
-    kind: 'choice',
-    options: [
-      { id: 'no', label: 'の', sublabel: 'links two nouns' },
-      { id: 'wo', label: 'を', sublabel: 'direct object' },
-      { id: 'wa', label: 'は', sublabel: 'topic' },
-      { id: 'de', label: 'で', sublabel: 'means' },
-    ],
-    correctOptionId: 'no',
-    explanation: 'の links two nouns so the first describes the second: にほんご の ほん = Japanese book.',
-    xpReward: 20,
-  },
-
-  // KANJI
-  {
-    id: 'prac-kanji-1',
-    category: 'kanji',
-    track: 'N5',
-    prompt: 'Identify this foundational N5 Kanji character:',
-    kanjiMeta: {
-      character: '山',
-      onyomi: 'サン (san)',
-      kunyomi: 'やま (yama)',
-      meaning: 'mountain',
-      radicalHint: 'Three peaks rising toward the sky — just like Mount Fuji on our map!',
-    },
-    audioText: 'やま',
-    kind: 'choice',
-    options: [
-      { id: 'mountain', label: 'Mountain (やま)' },
-      { id: 'river', label: 'River (かわ)' },
-      { id: 'tree', label: 'Tree (き)' },
-      { id: 'sun', label: 'Sun / Day (ひ)' },
-    ],
-    correctOptionId: 'mountain',
-    explanation: '山 (やま · yama) pictures three mountain peaks. In Mount Fuji it reads 富士山 (Fujisan)!',
-    xpReward: 20,
-  },
-  {
-    id: 'prac-kanji-2',
-    category: 'kanji',
-    track: 'N5',
-    prompt: 'What does this flowing N5 Kanji represent?',
-    kanjiMeta: {
-      character: '水',
-      onyomi: 'スイ (sui)',
-      kunyomi: 'みず (mizu)',
-      meaning: 'water',
-      radicalHint: 'A central stream with droplets splashing off both sides.',
-    },
-    audioText: 'みず',
-    kind: 'choice',
-    options: [
-      { id: 'water', label: 'Water (みず)' },
-      { id: 'fire', label: 'Fire (ひ)' },
-      { id: 'moon', label: 'Moon (つき)' },
-      { id: 'flower', label: 'Flower (はな)' },
-    ],
-    correctOptionId: 'water',
-    explanation: '水 (みず · mizu) means water — also used in 水曜日 (Suiyoubi · Wednesday)!',
-    xpReward: 20,
-  },
-  {
-    id: 'prac-kanji-3',
-    category: 'kanji',
-    track: 'N5',
-    prompt: 'Recognize this bright Kanji used in the word for Japan (日本):',
-    kanjiMeta: {
-      character: '日',
-      onyomi: 'ニチ (nichi)',
-      kunyomi: 'ひ (hi)',
-      meaning: 'sun / day',
-      radicalHint: 'Originally a glowing circle of the sun with a spark inside.',
-    },
-    audioText: 'ひ。にほん。',
-    kind: 'choice',
-    options: [
-      { id: 'sun', label: 'Sun / Day (ひ)' },
-      { id: 'person', label: 'Person (ひと)' },
-      { id: 'mouth', label: 'Mouth (くち)' },
-      { id: 'gold', label: 'Gold / Money (かね)' },
-    ],
-    correctOptionId: 'sun',
-    explanation: '日 (ひ · nichi) means sun or day. Combined with 本 (origin), 日本 (Nihon) means Japan!',
-    xpReward: 20,
-  },
-
-  // SENTENCE CONSTRUCTION
-  {
-    id: 'prac-sent-1',
-    category: 'sentence',
-    track: 'Foundation',
-    prompt: 'Assemble the Japanese sentence: “I drink green tea.”',
-    romajiHint: 'watashi wa ocha o nomimasu',
-    audioText: 'わたしはおちゃをのみます',
-    kind: 'sentence',
-    wordTiles: ['おちゃ', 'のみます', 'わたし', 'は', 'を'],
-    correctSequence: ['わたし', 'は', 'おちゃ', 'を', 'のみます'],
-    explanation: 'Subject (わたしは) + Object (おちゃを) + Verb (のみます).',
-    xpReward: 25,
-  },
-  {
-    id: 'prac-sent-2',
-    category: 'sentence',
-    track: 'N5',
-    prompt: 'Assemble the Japanese sentence: “This cat is cute.”',
-    romajiHint: 'kono neko wa kawaii desu',
-    audioText: 'このねこはかわいいです',
-    kind: 'sentence',
-    wordTiles: ['かわいい', 'ねこ', 'です', 'この', 'は'],
-    correctSequence: ['この', 'ねこ', 'は', 'かわいい', 'です'],
-    explanation: 'この modifies the noun right after it: この ねこ は かわいい です!',
-    xpReward: 25,
-  },
-  {
-    id: 'prac-sent-3',
-    category: 'sentence',
-    track: 'N5',
-    prompt: 'Assemble the Japanese sentence: “I study Japanese every day.”',
-    romajiHint: 'mainichi nihongo o benkyoushimasu',
-    audioText: 'まいにちにほんごをべんきょうします',
-    kind: 'sentence',
-    wordTiles: ['にほんご', 'べんきょうします', 'まいにち', 'を'],
-    correctSequence: ['まいにち', 'にほんご', 'を', 'べんきょうします'],
-    explanation: 'Time expressions like まいにち (every day) go right near the start!',
-    xpReward: 25,
-  },
+  ...VOCAB_PRACTICE_QUESTIONS,
+  ...GRAMMAR_PRACTICE_QUESTIONS,
+  ...KANJI_PRACTICE_QUESTIONS,
+  ...SENTENCE_PRACTICE_QUESTIONS,
 ];

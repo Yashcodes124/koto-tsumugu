@@ -28,6 +28,7 @@ import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
 interface JourneyMapViewProps {
   progress: LearnerProgress;
   onStartLesson: (lesson: LessonDefinition) => void;
+  onOpenKanaStudio?: () => void;
 }
 
 const STATUS_META: Record<
@@ -59,18 +60,37 @@ const STATUS_META: Record<
 export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
   progress,
   onStartLesson,
+  onOpenKanaStudio,
 }) => {
   const activeLesson = getNextActiveLesson(progress);
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId>(
     activeLesson.regionId
   );
+  const [selectedUnit, setSelectedUnit] = useState<string>('All');
 
   const lessonStatuses = computeLessonStatuses(progress);
   const selectedRegion =
     WORLD_REGIONS.find((r) => r.id === selectedRegionId) ?? WORLD_REGIONS[0];
-  const regionLessons = LESSONS.filter(
+  const allRegionLessons = LESSONS.filter(
     (l) => l.regionId === selectedRegion.id
   ).sort((a, b) => a.order - b.order);
+
+  const unitLabels = Array.from(
+    new Set(
+      allRegionLessons
+        .map((l) => l.unitLabel)
+        .filter((label): label is string => Boolean(label))
+    )
+  );
+  const regionLessons =
+    selectedUnit === 'All' || !unitLabels.includes(selectedUnit)
+      ? allRegionLessons
+      : allRegionLessons.filter((l) => l.unitLabel === selectedUnit);
+
+  const handleChooseRegion = (regionId: RegionId) => {
+    setSelectedRegionId(regionId);
+    setSelectedUnit('All');
+  };
 
   const guide = CHARACTERS[selectedRegion.guideCharacter];
 
@@ -153,7 +173,7 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
               <motion.button
                 key={region.id}
                 type="button"
-                onClick={() => setSelectedRegionId(region.id)}
+                onClick={() => handleChooseRegion(region.id)}
                 aria-label={`Select ${region.name} (${region.track}, ${STATUS_META[regionSummary.status].label})`}
                 aria-pressed={isSelected}
                 initial={{ opacity: 0, scale: 0.85 }}
@@ -210,7 +230,7 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
               <button
                 key={region.id}
                 type="button"
-                onClick={() => setSelectedRegionId(region.id)}
+                onClick={() => handleChooseRegion(region.id)}
                 className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                   isSelected
                     ? 'bg-[#172033] text-white shadow-sm'
@@ -266,6 +286,18 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
               <p className="mt-2 text-sm leading-relaxed text-[#475569]">
                 {selectedRegion.description}
               </p>
+              {onOpenKanaStudio &&
+              (selectedRegion.id === 'hiragana-harbor' ||
+                selectedRegion.id === 'katakana-market') ? (
+                <button
+                  type="button"
+                  onClick={onOpenKanaStudio}
+                  className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2 font-display text-xs font-bold text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>Open Complete Kana Studio (46 Charts &amp; Tracing)</span>
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -279,13 +311,45 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
 
         {/* Right 7 cols: Region lessons list */}
         <div className="space-y-4 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold text-[#172033]">
-              Quests in {selectedRegion.name}
-            </h3>
-            <span className="text-xs font-medium text-[#64748B]">
-              {regionLessons.length} lessons in this area
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#172033]">
+                Quests in {selectedRegion.name}
+              </h3>
+              <span className="text-xs font-medium text-[#64748B]">
+                {allRegionLessons.length} playable lessons in this destination
+              </span>
+            </div>
+
+            {unitLabels.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUnit('All')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                    selectedUnit === 'All' || !unitLabels.includes(selectedUnit)
+                      ? 'bg-[#172033] text-white'
+                      : 'bg-white text-[#475569] ring-1 ring-[#DCE4F0]'
+                  }`}
+                >
+                  All ({allRegionLessons.length})
+                </button>
+                {unitLabels.map((unit) => (
+                  <button
+                    key={unit}
+                    type="button"
+                    onClick={() => setSelectedUnit(unit)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                      selectedUnit === unit
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-white text-[#475569] ring-1 ring-[#DCE4F0]'
+                    }`}
+                  >
+                    {unit}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-3.5">
@@ -370,11 +434,9 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
 
                         {isLocked ? (
                           <p className="mt-2 text-xs font-medium text-[#64748B]">
-                            {!lesson.isPlayable
-                              ? `Unlocks in the upcoming ${lesson.track} expansion after finishing N5 Sakura District.`
-                              : prerequisiteNames
-                                ? `Complete ${prerequisiteNames} to unlock this quest.`
-                                : 'Complete earlier quests to unlock.'}
+                            {prerequisiteNames
+                              ? `Complete ${prerequisiteNames} to unlock this ${lesson.track} quest.`
+                              : 'Complete earlier quests to unlock.'}
                           </p>
                         ) : null}
                       </div>

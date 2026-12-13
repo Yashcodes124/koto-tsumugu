@@ -4,6 +4,25 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 4 — Complete Curriculum Engineering: Foundation → JLPT N3 (`Completed`)
+
+**Date:** 2026-12-13  
+**Goal:** Transform KOTO from an 8-lesson prototype into a comprehensive, structured Japanese learning system covering **Foundation, JLPT N5, JLPT N4, and JLPT N3** across all core writing, vocabulary, grammar, Kanji, reading, listening, practical communication, writing, and timed JLPT exam domains—while strictly preserving KOTO's visual identity, adventure characters, 6-destination navigation, and Supabase PostgreSQL persistence (`learner_progress.progress_data` JSONB backward-compatible with zero SQL schema changes).
+
+### Key Deliverables Implemented
+- **Curriculum Audit & Transparency Matrix (`docs/CURRICULUM.md`, `src/types/curriculum.ts`):**
+  - Audited pre-existing coverage gaps and documented scope transparency, JLPT N5–N3 reference alignment, and modular educational architecture.
+- **Complete Kana Learning Studio (`src/data/kana/`, `src/components/practice/KanaStudio.tsx`, `StrokeTracingPad.tsx`):**
+  - Full 46 basic Hiragana + 46 basic Katakana gojūon charts with verified stroke counts/orders, 25 dakuten/handakuten each, 33 yōon combinations each, small `っ`/`ッ` & long vowel/`ー` rules, 16 Katakana foreign-word combinations, 20 loanwords, 12 confusing-character comparisons, 4 drill modes (including 60-second Timed Recall), per-character mastery tracking, and an HTML5 Canvas stroke-order tracing pad.
+- **36 Playable Structured Adventure Lessons (`src/data/curriculum/{foundation,n5,n4,n3}/`, `src/data/curriculum.ts`):**
+  - Replaced all N4/N3 placeholders with 36 fully playable, unit-grouped lessons: **12 Foundation** (Hiragana Harbor, Katakana Market, Foundation Village), **8 JLPT N5** (Sakura District), **8 JLPT N4** (Autumn Kyoto), and **8 JLPT N3** (Mountain Journey), plus unit filter chips and Kana Studio shortcuts on the Journey Map.
+- **Modular Skill Banks & Practice/Speaking/Writing Studios (`src/data/{vocabulary,grammar,kanji,reading,listening,speaking,writing}/`, `PracticeView.tsx`, `SpeakingView.tsx`):**
+  - Added 70 curated vocabulary items, 23 structured grammar patterns (with formation, examples, and common mistakes), 32 N5–N3 Kanji with stroke-order tracing, 4 graded reading passages with glossaries and comprehension checks, 12 multi-speaker listening dialogues, 9 practical communication roleplays (distinct from JLPT), and 6 guided writing prompts (messages, paragraphs, diary entries).
+- **8-Domain Performance-Driven Skill Mastery & Dedicated JLPT Exam Center (`src/utils/progression.ts`, `progressMigration.ts`, `JlptExamCenter.tsx`, `ProfileView.tsx`):**
+  - Added real-time performance-driven mastery tracking across Kana, Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, and Writing (`skillMastery` seamlessly sanitized & merged in `progressMigration.ts`), alongside a timed **JLPT Examination Center** (N5, N4, N3) covering all 6 exam sections with diagnostic score breakdowns.
+
+---
+
 ## Phase 3 — Supabase Integration Using Raw PostgreSQL SQL (`Code & SQL Ready · Awaiting Supabase SQL Editor Execution`)
 
 **Date:** 2026-12-12  
@@ -72,5 +91,5 @@ Established the earlier editorial prototype (*Murasaki After Rain*), reusable `b
 | Phase | Planned Scope | Status |
 | :--- | :--- | :--- |
 | **Phase 3 — Supabase Auth & Cloud Sync** | Implement `SupabaseProgressRepository`, user accounts, RLS SQL migrations, and safe guest-to-account migration. | **Completed** |
-| **Phase 4 — N4 Kyoto & N3 Mountain Content** | Expand playable lesson quests across N4 Kyoto and N3 Mountain Journey plus Kanji stroke-order tracing. | Planned |
-| **Phase 5 — Expanded Audio & Speech Recognition** | Add high-fidelity recorded Japanese voice clips, optional Google OAuth, and microphone pronunciation shadowing. | Planned |
+| **Phase 4 — Complete Curriculum Engineering (Foundation → N3)** | Build complete Kana Studio, 36 playable Foundation–N3 lessons, Vocab/Grammar/Kanji/Reading/Listening/Writing studios, 8-domain mastery tracking, and timed JLPT N5/N4/N3 Mock Exams. | **Completed** |
+| **Phase 5 — Expanded Audio & Speech Recognition** | Add studio-recorded Japanese voice packs, optional Google OAuth, and microphone pronunciation shadowing. | Planned |

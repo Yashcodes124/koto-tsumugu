@@ -1,3 +1,5 @@
+import type { SkillMasteryData } from './curriculum';
+
 export type AppTab =
   | 'home'
   | 'journey'
@@ -130,8 +132,10 @@ export interface LessonDefinition {
   icon: LessonIconId;
   xpReward: number;
   estimatedMinutes: number;
-  /** Whether this lesson is fully playable in this Foundation-to-N5 milestone */
+  /** Whether this lesson is fully playable */
   isPlayable: boolean;
+  /** Optional unit grouping label to keep region lists focused and scannable */
+  unitLabel?: string;
   /** Lesson IDs required before unlocking (empty means open at start) */
   prerequisiteIds: string[];
   introTitle: string;
@@ -170,6 +174,8 @@ export interface LearnerProgress {
   reviewEntries: Record<string, ReviewProgressEntry>;
   unlockedAchievementIds: string[];
   lastActiveDate: string;
+  /** Backward-compatible domain mastery & JLPT mock metrics stored inside JSONB progress_data */
+  skillMastery?: SkillMasteryData;
 }
 
 export interface AchievementDefinition {
@@ -182,7 +188,14 @@ export interface AchievementDefinition {
   check: (progress: LearnerProgress) => boolean;
 }
 
-export type PracticeCategory = 'vocabulary' | 'grammar' | 'kanji' | 'sentence';
+export type PracticeCategory =
+  | 'kana'
+  | 'vocabulary'
+  | 'grammar'
+  | 'kanji'
+  | 'reading'
+  | 'writing'
+  | 'sentence';
 
 export interface PracticeQuestion {
   id: string;
