@@ -10,7 +10,9 @@ import type {
 } from './types/adventure';
 import type { JlptMockRecord, SkillDomain } from './types/curriculum';
 import type {
+  AuthCallbackNotice,
   AuthModalMode,
+  AuthNoticeAction,
   AuthUserSummary,
   MigrationChoice,
   PendingMigrationState,
@@ -26,6 +28,7 @@ import {
 import {
   fetchOrEnsureUserProfile,
   getCurrentSession,
+  processAuthCallback,
   signOutAccount,
   subscribeToAuthChanges,
   updateUserProfile,
@@ -82,6 +85,7 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [authNotice, setAuthNotice] = useState<AuthCallbackNotice | null>(null);
 
   // Guest-to-account migration flow state
   const [pendingMigration, setPendingMigration] =
@@ -92,6 +96,7 @@ export default function App() {
   // Guards against writing empty/guest state over cloud progress before hydration finishes
   const hydratedUserIdRef = useRef<string | null>(null);
   const cloudRepoRef = useRef<SupabaseProgressRepository | null>(null);
+  const callbackHandledRef = useRef(false);
 
   const handleRepositoryError = useCallback((err: unknown) => {
     if (err instanceof RepositoryError) {
@@ -179,19 +184,70 @@ export default function App() {
     [handleRepositoryError]
   );
 
-  // Restore Supabase session on initial page load & subscribe to auth state changes
+  // Process incoming auth callback URLs, restore Supabase session, & subscribe to auth state changes
   useEffect(() => {
     let active = true;
 
-    void getCurrentSession().then((session) => {
+    const initializeAuth = async () => {
+      if (typeof window !== 'undefined' && !callbackHandledRef.current) {
+        callbackHandledRef.current = true;
+        const callbackOutcome = await processAuthCallback(window.location);
+        if (!active) return;
+
+        if (callbackOutcome.cleanUrl) {
+          window.history.replaceState(
+            {},
+            document.title,
+            callbackOutcome.cleanUrl
+          );
+        }
+
+        if (callbackOutcome.notice) {
+          setAuthNotice(callbackOutcome.notice);
+        }
+
+        if (callbackOutcome.openModalMode) {
+          setAuthModalMode(callbackOutcome.openModalMode);
+          setAuthModalOpen(true);
+        }
+
+        if (callbackOutcome.session) {
+          void hydrateAuthenticatedSession(callbackOutcome.session);
+          return;
+        }
+      }
+
+      const session = await getCurrentSession();
       if (!active) return;
       if (session) {
         void hydrateAuthenticatedSession(session);
       }
-    });
+    };
+
+    void initializeAuth();
 
     const unsubscribe = subscribeToAuthChanges((event, session) => {
       if (!active) return;
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthModalMode('update_password');
+        setAuthModalOpen(true);
+        setAuthNotice((prev) =>
+          prev ?? {
+            tone: 'info',
+            title: 'Choose a new password',
+            message:
+              'Your recovery link was verified. Set a new password to secure your KOTO account.',
+            action: 'open_update_password',
+            actionLabel: 'Set New Password',
+          }
+        );
+        if (session && hydratedUserIdRef.current !== session.user.id) {
+          void hydrateAuthenticatedSession(session);
+        }
+        return;
+      }
+
       if (event === 'SIGNED_OUT' || !session) {
         hydratedUserIdRef.current = null;
         cloudRepoRef.current = null;
@@ -320,6 +376,18 @@ export default function App() {
   const handleOpenAuthModal = (mode: AuthModalMode = 'login') => {
     setAuthModalMode(mode);
     setAuthModalOpen(true);
+  };
+
+  const handleAuthNoticeAction = (action: AuthNoticeAction) => {
+    if (action === 'open_login') {
+      handleOpenAuthModal('login');
+    } else if (action === 'open_register') {
+      handleOpenAuthModal('register');
+    } else if (action === 'open_reset') {
+      handleOpenAuthModal('reset');
+    } else if (action === 'open_update_password') {
+      handleOpenAuthModal('update_password');
+    }
   };
 
   const handleSelectTab = (tab: AppTab) => {
@@ -517,6 +585,9 @@ export default function App() {
         authUser={authUser}
         syncStatus={syncStatus}
         syncError={syncError}
+        authNotice={authNotice}
+        onDismissAuthNotice={() => setAuthNotice(null)}
+        onAuthNoticeAction={handleAuthNoticeAction}
         onOpenAuthModal={() => handleOpenAuthModal('login')}
       >
         <AnimatePresence mode="wait">
@@ -635,6 +706,15 @@ export default function App() {
         open={authModalOpen}
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={() => setAuthNotice(null)}
+        onPasswordUpdated={() =>
+          setAuthNotice({
+            tone: 'success',
+            title: 'Password updated',
+            message:
+              'Your KOTO password has been changed. Your Japanese journey remains safely synced.',
+          })
+        }
       />
 
       <MigrationModal

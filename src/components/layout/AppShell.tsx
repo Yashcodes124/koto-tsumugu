@@ -1,12 +1,15 @@
 import React from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   BookOpen,
+  CheckCircle2,
   Cloud,
   CloudOff,
   Compass,
   Flame,
   Home,
+  Info,
   Languages,
   Library,
   Loader2,
@@ -15,9 +18,15 @@ import {
   RotateCcw,
   Sparkles,
   User,
+  X,
 } from 'lucide-react';
 import type { AppTab, LearnerProgress } from '../../types/adventure';
-import type { AuthUserSummary, SyncStatus } from '../../types/auth';
+import type {
+  AuthCallbackNotice,
+  AuthNoticeAction,
+  AuthUserSummary,
+  SyncStatus,
+} from '../../types/auth';
 import { computeLearnerRank } from '../../utils/progression';
 
 interface AppShellProps {
@@ -28,6 +37,9 @@ interface AppShellProps {
   authUser: AuthUserSummary | null;
   syncStatus: SyncStatus;
   syncError: string | null;
+  authNotice?: AuthCallbackNotice | null;
+  onDismissAuthNotice?: () => void;
+  onAuthNoticeAction?: (action: AuthNoticeAction) => void;
   onOpenAuthModal: () => void;
   children: React.ReactNode;
 }
@@ -66,6 +78,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   authUser,
   syncStatus,
   syncError,
+  authNotice,
+  onDismissAuthNotice,
+  onAuthNoticeAction,
   onOpenAuthModal,
   children,
 }) => {
@@ -244,6 +259,74 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Main stage */}
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:py-8">
           <div className="mx-auto max-w-[1060px]">
+            {authNotice ? (
+              <div
+                role={authNotice.tone === 'error' ? 'alert' : 'status'}
+                className={`mb-5 flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-xs ${
+                  authNotice.tone === 'success'
+                    ? 'border-[#BBF7D0] bg-[#ECFDF3] text-[#14532D]'
+                    : authNotice.tone === 'error'
+                      ? 'border-[#FECACA] bg-[#FFF1F2] text-[#991B1B]'
+                      : 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]'
+                }`}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  {authNotice.tone === 'success' ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]"
+                      aria-hidden="true"
+                    />
+                  ) : authNotice.tone === 'error' ? (
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Info
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-bold leading-snug">
+                      {authNotice.title}
+                    </p>
+                    <p className="mt-0.5 leading-relaxed opacity-95">
+                      {authNotice.message}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {authNotice.action && onAuthNoticeAction ? (
+                    <button
+                      type="button"
+                      onClick={() => onAuthNoticeAction(authNotice.action!)}
+                      className={`rounded-lg px-3 py-1.5 font-display text-xs font-bold text-white whitespace-nowrap transition-opacity hover:opacity-90 ${
+                        authNotice.tone === 'success'
+                          ? 'bg-[#16A34A]'
+                          : authNotice.tone === 'error'
+                            ? 'bg-[#E5484D]'
+                            : 'bg-[#2563EB]'
+                      }`}
+                    >
+                      {authNotice.actionLabel ?? 'Continue'}
+                    </button>
+                  ) : null}
+                  {onDismissAuthNotice ? (
+                    <button
+                      type="button"
+                      onClick={onDismissAuthNotice}
+                      aria-label="Dismiss notification"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             {syncStatus === 'session_expired' || syncError ? (
               <div
                 role="alert"

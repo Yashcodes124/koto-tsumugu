@@ -28,7 +28,21 @@ export interface AuthUserSummary {
   profile: UserProfileRecord;
 }
 
-export type AuthModalMode = 'login' | 'register' | 'reset';
+export type AuthModalMode = 'login' | 'register' | 'reset' | 'update_password';
+
+export type AuthNoticeAction =
+  | 'open_login'
+  | 'open_register'
+  | 'open_reset'
+  | 'open_update_password';
+
+export interface AuthCallbackNotice {
+  tone: 'success' | 'error' | 'info';
+  title: string;
+  message: string;
+  action?: AuthNoticeAction;
+  actionLabel?: string;
+}
 
 export interface PendingMigrationState {
   userId: string;
