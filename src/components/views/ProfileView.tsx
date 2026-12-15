@@ -67,6 +67,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onCompleteJlptMock,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const [nameInput, setNameInput] = useState(
     authUser?.profile.displayName ?? progress.learnerName
@@ -81,6 +82,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   useEffect(() => {
     setNameInput(authUser?.profile.displayName ?? progress.learnerName);
     setLevelInput(authUser?.profile.preferredLevel ?? 'Foundation');
+    setConfirmLogout(false);
   }, [authUser, progress.learnerName]);
 
   const rank = computeLearnerRank(progress.xp);
@@ -103,8 +105,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSignOutClick = async () => {
     setSigningOut(true);
-    await onSignOut();
-    setSigningOut(false);
+    try {
+      await onSignOut();
+      setConfirmLogout(false);
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -209,29 +215,58 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {authUser ? (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => void onManualSync()}
-                disabled={syncStatus === 'syncing' || syncStatus === 'loading'}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-4 py-2 font-display text-xs font-bold text-[#172033] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${
-                    syncStatus === 'syncing' ? 'animate-spin' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Sync Now</span>
-              </button>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={() => void handleSignOutClick()}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FFF1F2] px-4 py-2 font-display text-xs font-bold text-[#C23035] hover:bg-[#FFE4E6] whitespace-nowrap"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{signingOut ? 'Signing Out...' : 'Log Out'}</span>
-              </button>
+              {confirmLogout ? (
+                <div
+                  role="alertdialog"
+                  aria-label="Confirm log out"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FFF1F2] p-2"
+                >
+                  <span className="px-2 text-xs font-semibold text-[#991B1B]">
+                    Log out of {authUser.email}? Synced progress stays safe.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={() => void handleSignOutClick()}
+                    className="rounded-lg bg-[#E5484D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#C23035] disabled:opacity-60"
+                  >
+                    {signingOut ? 'Signing Out...' : 'Confirm Log Out'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={() => setConfirmLogout(false)}
+                    className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#475569] hover:text-[#172033]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void onManualSync()}
+                    disabled={syncStatus === 'syncing' || syncStatus === 'loading'}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-4 py-2 font-display text-xs font-bold text-[#172033] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${
+                        syncStatus === 'syncing' ? 'animate-spin' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Sync Now</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLogout(true)}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FFF1F2] px-4 py-2 font-display text-xs font-bold text-[#C23035] hover:bg-[#FFE4E6] whitespace-nowrap"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Log Out</span>
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">

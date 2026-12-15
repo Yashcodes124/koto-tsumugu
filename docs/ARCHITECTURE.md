@@ -84,15 +84,19 @@ export interface ProgressRepository {
 
 ---
 
-## 7. Authentication & Raw PostgreSQL Schema (`src/lib/supabaseClient.ts`, `src/services/authService.ts`, `supabase/migrations/`)
+## 7. Authentication, Callbacks & Raw PostgreSQL Schema (`src/lib/supabaseClient.ts`, `src/services/authService.ts`, `src/utils/authRedirect.ts`, `supabase/migrations/`)
 
-- **Zero-ORM Decision:** All tables, constraints, indexes, triggers, PostgreSQL functions/RPCs, and RLS policies are authored directly in versioned raw PostgreSQL SQL under `supabase/migrations/` (detailed in `docs/DATABASE.md`).
-- **Browser Client:** Initialized in `src/lib/supabaseClient.ts` strictly from public environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`). Database connection strings, passwords, service-role keys, and secret API keys are never referenced in frontend code.
-- **Auth Flows:** Supports email/password registration (with display name & `avatar_url` metadata), login, logout, password recovery emails, session restoration across page reloads, and `onAuthStateChange` listeners. Guest access remains open by default; Google OAuth is deferred to a later phase.
+- **Zero-ORM Decision:** All tables, constraints, indexes, triggers, PostgreSQL functions/RPCs, and RLS policies live in versioned raw PostgreSQL SQL under `supabase/migrations/` (detailed in `docs/DATABASE.md`). Existing database schemas are preserved and never replaced by client-invented tables.
+- **Centralized Browser Client (`src/lib/supabaseClient.ts`):** Initialized strictly from public environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`) with `flowType: 'pkce'`, `persistSession: true`, `autoRefreshToken: true`, and `detectSessionInUrl: true`. Database connection strings, passwords, service-role keys, SMTP credentials, and secret API keys are never referenced in frontend code.
+- **Auth & Callback Flows (`src/services/authService.ts`, `src/utils/authRedirect.ts`, `src/components/auth/AuthModal.tsx`):**
+  - Supports email/password registration (with display name & `avatar_url` metadata), login, inline-confirmed logout (`ProfileView`), forgot-password emails, and in-app password reset completion (`PASSWORD_RECOVERY` / `update_password` mode).
+  - Resolves confirmation and recovery redirects from optional `VITE_APP_URL` / `VITE_SITE_URL` or live `window.location.origin` (`/?auth_flow=signup` and `/?auth_flow=recovery`), guarding against stale `localhost` redirects in hosted HTTPS builds and rejecting unsafe URL schemes.
+  - Processes PKCE `?code=...`, `?token_hash=...&type=...`, implicit hash tokens, and expired/invalid link errors (`otp_expired`), immediately scrubbing sensitive query/hash parameters from the address bar via `window.history.replaceState`.
+  - Prevents duplicate signup/reset submissions via in-flight locks, detects Supabase's silent existing-account response (`user.identities.length === 0`), and provides a 30-second cooldown confirmation resend flow.
 - **Modular Raw SQL Migrations (`supabase/migrations/`):**
-  1. `001_initial_schema.sql` — Creates `public.profiles` (`id`, `display_name`, `avatar_url`, `preferred_level`, `created_at`, `updated_at`), `public.learner_progress` (`user_id`, `progress_data`, `updated_at`), `public.review_cards` (`id`, `user_id`, `item_id`, `review_data`, `updated_at`), and `public.review_logs` (`id`, `user_id`, `item_id`, integer `rating` 1..4, `reviewed_at`) with constraints and indexes.
-  2. `002_functions_and_triggers.sql` — Creates `set_updated_at()` triggers, `handle_new_user()` (`SECURITY DEFINER SET search_path = public`) on `auth.users`, and `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`).
-  3. `003_rls_policies.sql` — Revokes anonymous access, grants scoped `authenticated` permissions, enables Row Level Security on all four tables, and enforces `auth.uid()` ownership policies. Curriculum content stays publicly readable from local `src/data/` modules.
+  1. `001_initial_schema.sql` — `public.profiles` (`id`, `display_name`, `avatar_url`, `preferred_level`, `created_at`, `updated_at`), `public.learner_progress` (`user_id`, `progress_data`, `updated_at`), `public.review_cards` (`id`, `user_id`, `item_id`, `review_data`, `updated_at`), and `public.review_logs` (`id`, `user_id`, `item_id`, integer `rating` 1..4, `reviewed_at`) with constraints and indexes.
+  2. `002_functions_and_triggers.sql` — `set_updated_at()` triggers, `handle_new_user()` (`SECURITY DEFINER SET search_path = public`) on `auth.users`, and `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`).
+  3. `003_rls_policies.sql` — Revokes anonymous access, grants scoped `authenticated` permissions, enables Row Level Security on all four tables, and enforces `auth.uid()` ownership policies. Public curriculum content stays readable from local `src/data/` modules without exposing private learner records.
 
 ---
 
@@ -103,6 +107,6 @@ When a guest signs up or logs in with local progress:
 2. Queries `SupabaseProgressRepository.loadCloudSnapshot()` to determine whether cloud progress already exists.
 3. **If cloud progress exists:** Presents `MigrationModal` comparing local vs. cloud progress and offering **Merge Progress (Recommended)** or **Use Cloud Progress Only**.
 4. **If no cloud progress exists:** Offers **Save Guest Progress to Cloud** or **Start Fresh in Cloud**.
-5. **Anti-Duplication (`mergeLearnerProgress`):** Deduplicates completed lessons, counts, and unlocked achievements, keeping the highest best accuracy/strength per item and awarding XP only for non-overlapping completions.
-6. **Crash-Safe Commit Order:** Local guest progress is cleared (`clearGuestLocalProgress()`) only *after* the cloud save succeeds; if saving fails, local data stays intact and the user can retry.
+5. **Anti-Duplication (`mergeLearnerProgress`):** Deduplicates completed lessons, counts, review cards, and unlocked achievements, keeping the highest best accuracy/strength per item and awarding XP only for non-overlapping completions.
+6. **Crash-Safe Commit Order:** Local guest progress is cleared (`clearGuestLocalProgress()`) only *after* the cloud save succeeds; if saving fails (e.g. network offline), local data stays intact and the user can retry.
 

@@ -4,6 +4,20 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 3 Verification & Auth Reliability Update (`Live Supabase Schema, RPCs & Auth Connected`)
+
+**Date:** 2026-12-15  
+**Goal:** Verify KOTO's live connection to the existing Supabase project (`profiles`, `learner_progress`, `review_cards`, `review_logs`, atomic RPCs, and Auth) without recreating tables or adding ORMs, while completing auth reliability, configurable redirects, branded email templates, inline logout confirmation, and documentation updates.
+
+### Key Deliverables & Live Audit Results
+- **Live Supabase Schema & RPC Verification:** Confirmed via live browser runtime checks against the connected Supabase project that all four Phase 3 tables (`public.profiles`, `public.learner_progress`, `public.review_cards`, `public.review_logs`) and both atomic RPC signatures (`record_review_attempt(p_item_id, p_rating, p_review_data)`, `reset_learner_progress(p_fresh_progress)`) exist in the live schema and reject unauthenticated `anon` access with PostgreSQL `42501` (`permission denied`), confirming least-privilege grants and RLS lockdown are active. Live Supabase Auth endpoint connectivity was also confirmed.
+- **Community Library Migrations (`004`–`006`) Status:** Live check confirmed `community_resources`, `community_moderators`, `resource_bookmarks`, and `resource_reports` are not yet provisioned (`PGRST205`); Community Library continues to operate cleanly in editorial fallback mode until migrations `004`–`006` are run in the Supabase SQL Editor.
+- **Auth Reliability & Logout Confirmation:** Added PKCE/`token_hash`/recovery callback parsing and URL scrubbing (`src/utils/authRedirect.ts`), in-app **Choose a New Password** modal (`PASSWORD_RECOVERY`), duplicate signup & in-flight locks, confirmation resend cooldown, expired-link callback banner (`AppShell.tsx`), and inline **Confirm Log Out** confirmation (`ProfileView.tsx`).
+- **Branded Email Templates & Docs:** Added `supabase/templates/confirm_signup.html` and `supabase/templates/reset_password.html`, authored `docs/AUTH_AND_EMAIL_BRANDING.md`, and updated `README.md`, `docs/ARCHITECTURE.md`, and `docs/SUPABASE_SETUP.md`.
+- **Verification Summary:** All 43 unit tests, TypeScript checks (`tsc --noEmit`), production build (`vite build`), and headless Chromium checks (live Supabase Auth/table/RPC probe, guest review XP + reload persistence, Profile, Auth modal, and expired-link callback banner) pass. Authenticated end-to-end email confirmation and multi-device sign-in still require signing in with a real learner account once Supabase Dashboard URL Configuration includes your live app URL.
+
+---
+
 ## Phase 5 — Dedicated Kanji Learning Center + Community Resource Library (`Kanji Center Complete · Community Library Code & SQL Ready, Awaiting Live Supabase SQL Execution`)
 
 **Date:** 2026-12-13  

@@ -66,7 +66,9 @@ export function getSupabaseConfigStatus(): {
 } {
   const missingVars: string[] = [];
   if (!SUPABASE_URL) missingVars.push('VITE_SUPABASE_URL');
-  if (!SUPABASE_PUBLIC_KEY) missingVars.push('VITE_SUPABASE_PUBLISHABLE_KEY');
+  if (!SUPABASE_PUBLIC_KEY) {
+    missingVars.push('VITE_SUPABASE_ANON_KEY (or VITE_SUPABASE_PUBLISHABLE_KEY)');
+  }
   return {
     configured: isSupabaseConfigured,
     missingVars,

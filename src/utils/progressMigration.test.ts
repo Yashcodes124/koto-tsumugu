@@ -342,3 +342,77 @@ test('SupabaseProgressRepository surfaces SESSION_EXPIRED on expired sessions wi
       err instanceof RepositoryError && err.code === 'SESSION_EXPIRED'
   );
 });
+
+test('SupabaseProgressRepository restores lessons, XP, streaks, achievements, and reviews across devices and handles network errors', async () => {
+  const { client } = createMockSupabaseClient({
+    sessionUserId: 'traveler-sync',
+  });
+
+  // Device A completes a lesson and reviews an item
+  const deviceARepo = new SupabaseProgressRepository('traveler-sync', 'Sora', client);
+  const starter = createInitialProgress('2026-12-14');
+  const afterLesson = recordLessonCompletion(
+    starter,
+    LESSONS[0],
+    3,
+    3,
+    '2026-12-14T08:00:00.000Z'
+  ).progress;
+  const afterReview = recordReviewResult(
+    afterLesson,
+    'rev-umi',
+    true,
+    '2026-12-14T08:05:00.000Z'
+  );
+  await deviceARepo.save(afterReview);
+  await deviceARepo.recordReviewLog(
+    'rev-umi',
+    'good',
+    afterReview.reviewEntries['rev-umi']
+  );
+
+  // Device B signs into the same account and loads identical state
+  const deviceBRepo = new SupabaseProgressRepository('traveler-sync', 'Sora', client);
+  const restored = await deviceBRepo.load();
+  assert.equal(restored.xp, afterReview.xp);
+  assert.equal(restored.streakDays, afterReview.streakDays);
+  assert.deepEqual(
+    restored.unlockedAchievementIds,
+    afterReview.unlockedAchievementIds
+  );
+  assert.ok(restored.completedLessons[LESSONS[0].id]);
+  assert.equal(
+    restored.reviewEntries['rev-umi'].strength,
+    afterReview.reviewEntries['rev-umi'].strength
+  );
+
+  // Network unavailable surfaces RepositoryError('NETWORK_ERROR') cleanly
+  const offlineClient = {
+    auth: {
+      async getSession() {
+        return {
+          data: { session: { user: { id: 'traveler-sync' } } },
+          error: null,
+        };
+      },
+    },
+    from() {
+      return {
+        async upsert() {
+          return { error: { message: 'Failed to fetch: network offline' } };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  const offlineRepo = new SupabaseProgressRepository(
+    'traveler-sync',
+    'Sora',
+    offlineClient
+  );
+  await assert.rejects(
+    () => offlineRepo.save(afterReview),
+    (err: unknown) =>
+      err instanceof RepositoryError && err.code === 'NETWORK_ERROR'
+  );
+});

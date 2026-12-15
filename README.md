@@ -2,30 +2,22 @@
 
 **KOTO** (言葉) is an interactive Japanese adventure language-learning application inspired by the playful clarity of Duolingo, the structured Japanese pedagogy of LingoDeer, and classic Japanese RPG world exploration.
 
-Learners travel across an illustrated Japanese world alongside **Mochi** (モチ) and a recurring cast of original local guides—progressing from **Hiragana Harbor** and **Katakana Market** through **Foundation Village** and **N5 Sakura District**, with visible milestones ahead in **N4 Kyoto** and **N3 Mountain Journey**.
+Learners travel across an illustrated Japanese world alongside **Mochi** (モチ) and a recurring cast of original local guides—progressing from **Hiragana Harbor** and **Katakana Market** through **Foundation Village**, **N5 Sakura District**, **N4 Kyoto**, and **N3 Mountain Journey**—with seamless guest learning and optional **Supabase Authentication & Cloud Progress Synchronization**.
 
 ---
 
-## Product Highlights (Milestone 2: Product Transformation)
+## Product Highlights
 
-- **Original Illustrated World & Cast:** Custom Gemini-generated anime-inspired world map, companion portraits (default & celebratory), and three scenic Japanese environments paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
-- **6-Destination Navigation:** Responsive desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Practice**, **Speaking**, **Review**, and **Profile**.
-- **Interactive Japanese Adventure Map:** Six clickable illustrated landmarks showing `Completed`, `Active`, `Available`, and `Locked` quests with animated transitions and environment showcases.
-- **Complete Foundation-to-N5 Curriculum (8 Playable Lessons):**
-  1. Hiragana Recognition (`あ・い・う・え・お`)
-  2. Basic Greetings (`あいさつ`)
-  3. Katakana Recognition (`カタカナの看板`)
-  4. Self-Introduction (`じこしょうかい`)
-  5. Basic Vocabulary (`まいにちのことば`)
-  6. Introductory Grammar (`〜は〜です・か`)
-  7. Particle Exercises (`は・を・に・で・の`)
-  8. Sentence Construction (`ぶんをつくろう`)
-- **Dedicated Learning Studios:**
-  - **Practice:** Separate interactive activities for *Vocabulary*, *Grammar*, *Kanji* (with readings & visual clues), and *Sentence Construction* (interactive word tiles).
-  - **Speaking:** Multi-turn RPG *Conversations*, visual *Pronunciation & Tokyo Pitch-Accent* contour guide, and audio-first *Listening Check* powered by browser `ja-JP` Speech Synthesis.
-  - **Review:** Spaced-repetition *Review Sanctuary* with audio, revealable meaning/examples, memory strength tracking, and XP rewards.
-  - **Profile:** Traveler rank, streak & XP stats, **Foundation → N5 → N4 → N3** progress bars, Achievement Medals, and a cleanly separated **JLPT N5 Readiness Assessment**.
-- **Supabase-Ready Data Layer:** Progress state is decoupled behind `ProgressRepository` (`src/services/progressRepository.ts`), currently backed by `localStorage` so Supabase can be swapped in without modifying UI components.
+- **Original Illustrated World & Cast:** Custom Gemini-generated anime-inspired world map, companion portraits (default & celebratory), and illustrated Japanese environments paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
+- **Responsive Adventure Navigation:** Desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Kanji Center**, **Practice**, **Speaking**, **Review**, **Community Library**, and **Profile**.
+- **Supabase Authentication & Cloud Persistence (Zero ORMs):**
+  - Email/password registration, login, password reset + in-app password update (`PASSWORD_RECOVERY`), PKCE & `token_hash` callback handling, session restoration across page reloads, and inline logout confirmation.
+  - **Guest Learning First:** Learners can explore and complete lessons immediately without registering (`LocalStorageProgressRepository` / `GuestProgressRepository` using key `koto_adventure_progress_v1`).
+  - **Safe Guest-to-Account Migration:** Detects local guest progress on sign-in, compares it against existing cloud progress, and presents `MigrationModal` so learners choose to migrate, merge (deduplicating completed lessons, XP, and reviews), or keep cloud data—never silently overwriting cloud records.
+  - **Raw PostgreSQL SQL Architecture:** Uses `@supabase/supabase-js` with parameterized PostgREST queries, atomic `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`), and strict `auth.uid()` Row Level Security policies.
+  - **Configurable Redirects & Branded Emails:** Resolves confirmation/recovery redirects from `VITE_APP_URL` or live browser origin (never hardcoding `localhost` in production) and includes KOTO-branded HTML templates under `supabase/templates/`.
+- **Interactive Japanese Adventure Curriculum (Foundation → JLPT N3):**
+  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, 90-character Dedicated Kanji Learning Center (with KanjiVG stroke animation & tracing), Practice Dojo, Speaking Studio (RPG conversations, Tokyo pitch-accent visualizer, Listening), Spaced-Repetition Review Sanctuary, Community Resource Library, and Timed JLPT Examination Center.
 
 ---
 
@@ -40,8 +32,25 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
 | Icons | `lucide-react` + custom SVG adventure emblems (`IllustrationIcons.tsx`) |
 | Audio | Web Speech API (`ja-JP` normal & slow speed) + Web Audio API feedback chimes |
 | Fonts | Google Fonts — *Outfit*, *Zen Maru Gothic*, *IBM Plex Mono* |
+| Auth & Cloud Database | `@supabase/supabase-js` + Supabase Auth + Raw PostgreSQL SQL & RLS (Zero ORMs) |
+| Persistence Abstraction | `ProgressRepository` (`LocalStorageProgressRepository` for guests, `SupabaseProgressRepository` for signed-in users) |
 | Unit Testing | Node built-in `node:test` + `node:assert/strict` executed via `tsx` |
-| Persistence (Current) | `LocalStorageProgressRepository` (`koto_adventure_progress_v1`) behind `ProgressRepository` |
+
+---
+
+## Environment Configuration
+
+Configure your public Supabase browser credentials in `.env` (see `.env.example`):
+
+```env
+VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY"
+# Or use VITE_SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
+# Optional: set explicitly for production auth redirects; leave blank to use live browser origin
+VITE_APP_URL=""
+```
+
+> **Security Rule:** Never expose Supabase `service_role` keys, PostgreSQL connection strings, database passwords, or SMTP credentials in `VITE_*` variables or frontend code.
 
 ---
 
@@ -49,52 +58,46 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
 
 ```text
 .
+├── .env.example                                # Public browser env template (zero secrets)
 ├── index.html                                  # Entry HTML, metadata & Google Fonts
-├── metadata.json                               # Applet metadata
 ├── package.json                                # Scripts & dependencies
 ├── vite.config.ts                              # Vite + Tailwind v4 + asset copy plugin
+├── supabase/
+│   ├── migrations/
+│   │   ├── 001_initial_schema.sql              # profiles, learner_progress, review_cards, review_logs
+│   │   ├── 002_functions_and_triggers.sql      # updated_at, handle_new_user, record_review_attempt, reset_learner_progress
+│   │   ├── 003_rls_policies.sql                # Role hygiene & auth.uid() RLS policies
+│   │   ├── 004_community_library_schema.sql    # Community Library schema
+│   │   ├── 005_community_library_functions.sql # Community Library triggers & moderator RPCs
+│   │   └── 006_community_library_rls_and_storage.sql
+│   └── templates/
+│       ├── confirm_signup.html                 # KOTO-branded Supabase confirmation email
+│       └── reset_password.html                 # KOTO-branded Supabase password recovery email
 ├── docs/
-│   ├── DESIGN_SYSTEM.md                        # Daylight Adventure tokens, typography, art assets & motion
-│   ├── ARCHITECTURE.md                         # App shell, views, curriculum engine, audio & repository layer
-│   └── PROGRESS_LOG.md                         # Milestone-by-milestone transformation & verification log
+│   ├── DESIGN_SYSTEM.md                        # Daylight Adventure tokens, typography, art & motion
+│   ├── ARCHITECTURE.md                         # App shell, curriculum, auth, cloud sync & migration
+│   ├── DATABASE.md                             # Raw PostgreSQL tables, constraints, triggers, RPCs & RLS
+│   ├── SUPABASE_SETUP.md                       # Step-by-step Supabase project configuration guide
+│   ├── AUTH_AND_EMAIL_BRANDING.md              # Redirect handling, callback UX, email templates & SMTP
+│   └── PROGRESS_LOG.md                         # Milestone-by-milestone build & verification log
 └── src/
-    ├── main.tsx                                # React root mount
-    ├── App.tsx                                 # MotionConfig shell, 6-tab routing, lesson runner & repository sync
-    ├── index.css                               # Daylight Adventure palette, tactile RPG bevels & petal animations
-    ├── types/
-    │   └── adventure.ts                        # Domain types for world map, lessons, exercises, reviews & progress
-    ├── data/
-    │   ├── assets.ts                           # Centralized manifest for generated Gemini artwork paths
-    │   ├── characters.ts                       # Recurring original cast (Mochi, Hana, Ren, Sora) & reaction lines
-    │   ├── curriculum.ts                       # 6 regions, 8 playable Foundation-N5 lessons, N4/N3 milestones & badges
-    │   ├── practiceData.ts                     # Vocabulary, Grammar, Kanji & Sentence Construction drills
-    │   └── speakingData.ts                     # Guided RPG conversations, pitch-accent words & listening prompts
+    ├── lib/
+    │   └── supabaseClient.ts                   # Centralized PKCE Supabase browser client
     ├── services/
-    │   └── progressRepository.ts               # Abstract ProgressRepository interface + localStorage implementation
+    │   ├── authService.ts                      # Auth flows, duplicate guards, callbacks & profile CRUD
+    │   ├── progressRepository.ts               # ProgressRepository, LocalStorageProgressRepository & SupabaseProgressRepository
+    │   └── communityRepository.ts              # Community Resource Library repository
     ├── utils/
-    │   ├── progression.ts                      # Pure unlock rules, XP/rank curve, review deck & achievement checks
-    │   ├── progression.test.ts                 # Deterministic unit tests for progression.ts
-    │   ├── audio.ts                            # Japanese Web Speech playback & Web Audio chime synthesizer
-    │   ├── studyLogic.ts                       # Reusable Tokyo pitch-accent contour math & WCAG helpers
-    │   └── studyLogic.test.ts                  # Unit tests for studyLogic.ts
-    ├── assets/images/                          # Generated anime-inspired world map, Mochi & environment artwork
+    │   ├── progression.ts                      # Pure unlock rules, XP/rank curve, review deck & achievements
+    │   ├── progressMigration.ts                # Sanitization & anti-duplication cloud/guest merge engine
+    │   ├── authRedirect.ts                     # Safe redirect resolver, callback parser & URL scrubber
+    │   └── *.test.ts                           # Deterministic node:test unit tests
     └── components/
-        ├── layout/
-        │   └── AppShell.tsx                    # Responsive desktop rail + mobile top/bottom tab navigation
-        ├── character/
-        │   └── CompanionAvatar.tsx             # Expressive Mochi portraits, cast SVG avatars & speech cards
-        ├── ui/
-        │   ├── AdventureMotion.tsx             # AnimatedProgressBar, FloatingPetals & CelebrationBurst
-        │   └── IllustrationIcons.tsx           # Custom Japanese adventure SVG emblems
-        ├── lesson/
-        │   └── LessonRunnerView.tsx            # Explanation -> Examples -> Practice/Assessment -> Celebration
-        └── views/
-            ├── HomeView.tsx                    # Companion welcome, daily goal, streak, XP, continue CTA & side quests
-            ├── JourneyMapView.tsx              # Interactive illustrated Japan world map & region quest list
-            ├── PracticeView.tsx                # Vocabulary, Grammar, Kanji & Sentence Construction studio
-            ├── SpeakingView.tsx                # Conversations, Pronunciation pitch guide & Listening check
-            ├── ReviewView.tsx                  # Spaced-repetition recall sanctuary & concept strength list
-            └── ProfileView.tsx                 # Rank, stats, Foundation-to-N3 bars, badges & JLPT N5 check
+        ├── auth/
+        │   ├── AuthModal.tsx                   # Login, Register, Forgot Password & Update Password modal
+        │   └── MigrationModal.tsx              # Guest-to-account migration & merge chooser
+        ├── layout/AppShell.tsx                 # Responsive rail/nav, sync indicators & auth callback banner
+        └── views/                              # Home, JourneyMap, KanjiCenter, Practice, Speaking, Review, Library, Profile
 ```
 
 ---
@@ -111,8 +114,15 @@ npm run dev
 # Type-check with TypeScript
 npm run lint
 
-# Run unit tests
-npx --yes tsx --test src/utils/progression.test.ts src/utils/studyLogic.test.ts
+# Run full unit test suite
+npx --yes tsx --test \
+  src/utils/progression.test.ts \
+  src/utils/progressMigration.test.ts \
+  src/utils/studyLogic.test.ts \
+  src/utils/authRedirect.test.ts \
+  src/data/curriculum.test.ts \
+  src/data/kanji.test.ts \
+  src/services/communityLibrary.test.ts
 
 # Production build
 npm run build
@@ -122,6 +132,9 @@ npm run build
 
 ## Documentation Index
 
-- **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure color system, typography, tactile RPG buttons, generated artwork catalog, character direction, and motion guidelines.
-- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, curriculum & progression model, lesson runner flow, audio system, and Supabase-ready repository abstraction.
-- **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Complete milestone history, implemented scope, and verification log.
+- **[`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md)** — Connecting your Supabase project, environment variables, and Auth URL configuration.
+- **[`docs/AUTH_AND_EMAIL_BRANDING.md`](./docs/AUTH_AND_EMAIL_BRANDING.md)** — Configurable redirects, PKCE/recovery callbacks, KOTO HTML email templates, and Custom SMTP setup.
+- **[`docs/DATABASE.md`](./docs/DATABASE.md)** — Full PostgreSQL schema, triggers, atomic RPCs, and `auth.uid()` RLS security reference.
+- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, progression engine, authentication lifecycle, and hybrid persistence layer.
+- **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure color system, typography, tactile RPG buttons, and motion guidelines.
+- **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Complete milestone history and honest verification log.
