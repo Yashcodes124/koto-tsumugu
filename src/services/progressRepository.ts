@@ -1,9 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { LearnerProgress, ReviewProgressEntry } from '../types/adventure';
+import type {
+  LearnerProgress,
+  ReviewHistoryEntry,
+  ReviewProgressEntry,
+} from '../types/adventure';
 import type { ReviewLogRating, ReviewLogRatingInt } from '../types/auth';
 import { supabase as defaultSupabaseClient } from '../lib/supabaseClient';
 import { createInitialProgress } from '../utils/progression';
-import { sanitizeProgressPayload } from '../utils/progressMigration';
+import {
+  sanitizeProgressPayload,
+  sanitizeReviewEntryPayload,
+} from '../utils/progressMigration';
 
 export const GUEST_STORAGE_KEY = 'koto_adventure_progress_v1';
 
@@ -26,8 +33,13 @@ export class RepositoryError extends Error {
  * Maps UI review ratings to PostgreSQL review_logs integer scale:
  * 1 = Again, 2 = Hard, 3 = Good, 4 = Easy.
  */
-export function reviewRatingToInt(rating: ReviewLogRating): ReviewLogRatingInt {
-  return rating === 'good' ? 3 : 1;
+export function reviewRatingToInt(
+  rating: ReviewLogRating | ReviewLogRatingInt
+): ReviewLogRatingInt {
+  if (rating === 1 || rating === 'again') return 1;
+  if (rating === 2 || rating === 'hard') return 2;
+  if (rating === 4 || rating === 'easy') return 4;
+  return 3;
 }
 
 /**
@@ -181,7 +193,7 @@ export class SupabaseProgressRepository implements ProgressRepository {
   async loadCloudSnapshot(): Promise<LearnerProgress | null> {
     const client = await this.requireAuthorizedClient();
 
-    const [progressRes, cardsRes] = await Promise.all([
+    const [progressRes, cardsRes, logsRes] = await Promise.all([
       client
         .from('learner_progress')
         .select('progress_data')
@@ -191,6 +203,10 @@ export class SupabaseProgressRepository implements ProgressRepository {
         .from('review_cards')
         .select('item_id, review_data')
         .eq('user_id', this.userId),
+      client
+        .from('review_logs')
+        .select('id, item_id, rating, reviewed_at')
+        .eq('user_id', this.userId),
     ]);
 
     if (progressRes.error) {
@@ -198,6 +214,9 @@ export class SupabaseProgressRepository implements ProgressRepository {
     }
     if (cardsRes.error) {
       throw classifySupabaseError(cardsRes.error);
+    }
+    if (logsRes.error) {
+      throw classifySupabaseError(logsRes.error);
     }
 
     if (!progressRes.data?.progress_data) {
@@ -209,33 +228,64 @@ export class SupabaseProgressRepository implements ProgressRepository {
       this.displayName
     );
 
-    // Overlay authoritative review_cards rows if present
+    // Overlay authoritative review_cards rows (preserving full FSRS state)
     if (Array.isArray(cardsRes.data) && cardsRes.data.length > 0) {
       const mergedCards: Record<string, ReviewProgressEntry> = {
         ...sanitized.reviewEntries,
       };
       for (const row of cardsRes.data) {
         if (row.item_id && row.review_data && typeof row.review_data === 'object') {
-          const card = row.review_data as Partial<ReviewProgressEntry>;
-          mergedCards[row.item_id] = {
-            itemId: row.item_id,
-            strength:
-              typeof card.strength === 'number'
-                ? Math.max(0, Math.min(5, Math.round(card.strength)))
-                : 1,
-            needsReview: Boolean(card.needsReview),
-            lastReviewedAt:
-              typeof card.lastReviewedAt === 'string'
-                ? card.lastReviewedAt
-                : null,
-            correctStreak:
-              typeof card.correctStreak === 'number'
-                ? Math.max(0, Math.round(card.correctStreak))
-                : 0,
-          };
+          const parsedCard = sanitizeReviewEntryPayload(
+            row.item_id,
+            row.review_data
+          );
+          if (parsedCard) {
+            mergedCards[row.item_id] = parsedCard;
+          }
         }
       }
       sanitized.reviewEntries = mergedCards;
+    }
+
+    // Merge real PostgreSQL review_logs with progress_data.reviewHistory
+    if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
+      const seen = new Set<string>();
+      const combinedLogs: ReviewHistoryEntry[] = [];
+      for (const existing of sanitized.reviewHistory ?? []) {
+        const key = `${existing.itemId}|${existing.reviewedAt}|${existing.rating}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          combinedLogs.push(existing);
+        }
+      }
+      for (const row of logsRes.data as {
+        id?: string;
+        item_id?: string;
+        rating?: number;
+        reviewed_at?: string;
+      }[]) {
+        if (!row.item_id || !row.reviewed_at) continue;
+        const ms = Date.parse(row.reviewed_at);
+        if (!Number.isFinite(ms)) continue;
+        const iso = new Date(ms).toISOString();
+        const r =
+          row.rating === 1 || row.rating === 2 || row.rating === 3 || row.rating === 4
+            ? row.rating
+            : 3;
+        const key = `${row.item_id}|${iso}|${r}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          combinedLogs.push({
+            id: row.id,
+            itemId: row.item_id,
+            rating: r,
+            reviewedAt: iso,
+          });
+        }
+      }
+      sanitized.reviewHistory = combinedLogs
+        .sort((a, b) => (a.reviewedAt < b.reviewedAt ? 1 : a.reviewedAt > b.reviewedAt ? -1 : 0))
+        .slice(0, 500);
     }
 
     return sanitized;
@@ -286,12 +336,13 @@ export class SupabaseProgressRepository implements ProgressRepository {
   }
 
   /**
-   * Atomically updates the review card and records an integer rating log
-   * (1=Again, 3=Good) via PostgreSQL RPC `record_review_attempt`.
+   * Atomically updates the review card (with FSRS state) and records an integer
+   * rating log (1=Again, 2=Hard, 3=Good, 4=Easy) via PostgreSQL RPC
+   * `record_review_attempt`.
    */
   async recordReviewLog(
     itemId: string,
-    rating: ReviewLogRating,
+    rating: ReviewLogRating | ReviewLogRatingInt,
     updatedEntry: ReviewProgressEntry
   ): Promise<void> {
     const client = await this.requireAuthorizedClient();

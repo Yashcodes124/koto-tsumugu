@@ -9,8 +9,15 @@ export type SyncStatus =
   | 'error'
   | 'session_expired';
 
-export type ReviewLogRating = 'again' | 'good';
+export type ReviewLogRating = 'again' | 'hard' | 'good' | 'easy';
 export type ReviewLogRatingInt = 1 | 2 | 3 | 4;
+
+export interface ReviewLogRecord {
+  id?: string;
+  itemId: string;
+  rating: ReviewLogRatingInt;
+  reviewedAt: string;
+}
 
 export interface UserProfileRecord {
   id: string;

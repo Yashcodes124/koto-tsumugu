@@ -126,7 +126,11 @@ test('sanitizeProgressPayload and sanitizeAvatarUrl reject malformed payloads an
   assert.equal(sanitizeAvatarUrl('javascript:alert(1)'), 'mochi');
   assert.equal(sanitizeAvatarUrl('data:text/html,<script>'), 'mochi');
   assert.equal(reviewRatingToInt('again'), 1);
+  assert.equal(reviewRatingToInt('hard'), 2);
   assert.equal(reviewRatingToInt('good'), 3);
+  assert.equal(reviewRatingToInt('easy'), 4);
+  assert.equal(reviewRatingToInt(2), 2);
+  assert.equal(reviewRatingToInt(4), 4);
 });
 
 test('GuestProgressRepository implements ProgressRepository safely under Node without window', async () => {
@@ -152,7 +156,13 @@ function createMockSupabaseClient(options: {
   const cardStore: Record<string, { item_id: string; review_data: unknown }[]> = {
     ...(options.cardRows ?? {}),
   };
-  const reviewLogs: { user_id: string; item_id: string; rating: number }[] = [];
+  const reviewLogs: {
+    id: string;
+    user_id: string;
+    item_id: string;
+    rating: number;
+    reviewed_at: string;
+  }[] = [];
 
   const mock = {
     auth: {
@@ -187,8 +197,14 @@ function createMockSupabaseClient(options: {
         const existing = (cardStore[uid] ?? []).filter((c) => c.item_id !== itemId);
         existing.push({ item_id: itemId, review_data: reviewData });
         cardStore[uid] = existing;
-        reviewLogs.push({ user_id: uid, item_id: itemId, rating });
-        return { data: 'log-uuid-1', error: null };
+        reviewLogs.push({
+          id: `log-${reviewLogs.length + 1}`,
+          user_id: uid,
+          item_id: itemId,
+          rating,
+          reviewed_at: new Date().toISOString(),
+        });
+        return { data: `log-${reviewLogs.length}`, error: null };
       }
       if (fnName === 'reset_learner_progress') {
         cardStore[uid] = [];
@@ -219,6 +235,12 @@ function createMockSupabaseClient(options: {
               if (table === 'review_cards') {
                 return Promise.resolve({
                   data: cardStore[val] ?? [],
+                  error: null,
+                });
+              }
+              if (table === 'review_logs') {
+                return Promise.resolve({
+                  data: reviewLogs.filter((l) => l.user_id === val),
                   error: null,
                 });
               }
@@ -289,17 +311,22 @@ test('SupabaseProgressRepository persists via raw PostgreSQL tables & RPCs and e
   await repoA.save(completed);
   assert.ok(progressStore['user-a']);
 
-  // Atomic RPC record_review_attempt stores integer rating (3 = Good, 1 = Again)
+  // Atomic RPC record_review_attempt stores integer ratings (1=Again, 2=Hard, 3=Good, 4=Easy)
   await repoA.recordReviewLog('rev-umi', 'good', completed.reviewEntries['rev-umi']);
   await repoA.recordReviewLog('rev-umi', 'again', completed.reviewEntries['rev-umi']);
-  assert.equal(reviewLogs.length, 2);
+  await repoA.recordReviewLog('rev-umi', 'hard', completed.reviewEntries['rev-umi']);
+  await repoA.recordReviewLog('rev-umi', 'easy', completed.reviewEntries['rev-umi']);
+  assert.equal(reviewLogs.length, 4);
   assert.equal(reviewLogs[0].rating, 3);
   assert.equal(reviewLogs[1].rating, 1);
+  assert.equal(reviewLogs[2].rating, 2);
+  assert.equal(reviewLogs[3].rating, 4);
 
   const reloaded = await repoA.loadCloudSnapshot();
   assert.ok(reloaded);
   assert.equal(reloaded.xp, completed.xp);
   assert.ok(reloaded.completedLessons['hiragana-recognition']);
+  assert.ok((reloaded.reviewHistory?.length ?? 0) >= 4);
 
   // Atomic RPC reset_learner_progress clears review cards and resets progress
   const afterReset = await repoA.reset();

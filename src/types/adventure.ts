@@ -148,12 +148,53 @@ export interface LessonDefinition {
   reviewSeeds: LessonReviewSeed[];
 }
 
+export type ReviewContentType =
+  | 'vocabulary'
+  | 'grammar'
+  | 'kanji'
+  | 'kana'
+  | 'lesson';
+
+export type ReviewRatingInt = 1 | 2 | 3 | 4;
+
+export type FsrsCardStateCode = 0 | 1 | 2 | 3;
+
+export interface SerializedFsrsCard {
+  due: string;
+  stability: number;
+  difficulty: number;
+  scheduled_days: number;
+  learning_steps: number;
+  reps: number;
+  lapses: number;
+  state: FsrsCardStateCode;
+  last_review: string | null;
+}
+
+export interface ReviewHistoryEntry {
+  id?: string;
+  itemId: string;
+  rating: ReviewRatingInt;
+  reviewedAt: string;
+  stateBefore?: FsrsCardStateCode;
+  scheduledDays?: number;
+}
+
+export interface FsrsUserSettings {
+  desiredRetention: number;
+  dailyNewCardLimit?: number;
+}
+
 export interface ReviewProgressEntry {
   itemId: string;
-  strength: number; // 0 to 5
+  strength: number; // 0 to 5 (derived from FSRS state & stability)
   needsReview: boolean;
   lastReviewedAt: string | null;
   correctStreak: number;
+  fsrs?: SerializedFsrsCard;
+  contentType?: ReviewContentType;
+  jlptLevel?: JlptTrack;
+  enrolledAt?: string;
 }
 
 export interface CompletedLessonRecord {
@@ -178,6 +219,10 @@ export interface LearnerProgress {
   lastActiveDate: string;
   /** Backward-compatible domain mastery & JLPT mock metrics stored inside JSONB progress_data */
   skillMastery?: SkillMasteryData;
+  /** FSRS retention & queue preferences stored inside JSONB progress_data */
+  fsrsSettings?: FsrsUserSettings;
+  /** Real recorded review attempts used for honest retention & daily stats */
+  reviewHistory?: ReviewHistoryEntry[];
 }
 
 export interface AchievementDefinition {

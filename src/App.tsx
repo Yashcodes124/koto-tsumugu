@@ -3,10 +3,13 @@ import type { Session } from '@supabase/supabase-js';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
   AppTab,
+  FsrsUserSettings,
   JlptTrack,
   LearnerProgress,
   LessonDefinition,
   PracticeCategory,
+  ReviewContentType,
+  ReviewRatingInt,
 } from './types/adventure';
 import type { JlptMockRecord, SkillDomain } from './types/curriculum';
 import type {
@@ -35,6 +38,7 @@ import {
 } from './services/authService';
 import {
   createInitialProgress,
+  enrollDomainItems,
   getReviewDeck,
   recordJlptMockResult,
   recordKanjiAssessmentResult,
@@ -46,6 +50,7 @@ import {
   recordSpeakingCompletion,
   setDailyKanjiTarget,
   toggleKanaMastery,
+  updateFsrsSettings,
 } from './utils/progression';
 import {
   hasMeaningfulProgress,
@@ -285,7 +290,7 @@ export default function App() {
   const persistProgressUpdate = useCallback(
     async (
       nextProgress: LearnerProgress,
-      reviewLog?: { itemId: string; remembered: boolean }
+      reviewLog?: { itemId: string; rating: ReviewRatingInt }
     ) => {
       if (
         authUser &&
@@ -299,7 +304,7 @@ export default function App() {
           if (reviewLog && nextProgress.reviewEntries[reviewLog.itemId]) {
             await cloudRepoRef.current.recordReviewLog(
               reviewLog.itemId,
-              reviewLog.remembered ? 'good' : 'again',
+              reviewLog.rating,
               nextProgress.reviewEntries[reviewLog.itemId]
             );
           }
@@ -370,7 +375,7 @@ export default function App() {
   };
 
   const dueReviewCount = getReviewDeck(progress).filter(
-    (item) => item.entry.needsReview
+    (item) => item.isDueForSession
   ).length;
 
   const handleOpenAuthModal = (mode: AuthModalMode = 'login') => {
@@ -435,10 +440,34 @@ export default function App() {
     void persistProgressUpdate(updated);
   };
 
-  const handleRecordReview = (itemId: string, remembered: boolean) => {
-    const updated = recordReviewResult(progress, itemId, remembered);
+  const handleRecordReview = (itemId: string, rating: ReviewRatingInt) => {
+    const updated = recordReviewResult(progress, itemId, rating);
     setProgress(updated);
-    void persistProgressUpdate(updated, { itemId, remembered });
+    void persistProgressUpdate(updated, { itemId, rating });
+  };
+
+  const handleUpdateFsrsSettings = (settings: Partial<FsrsUserSettings>) => {
+    const updated = updateFsrsSettings(progress, settings);
+    setProgress(updated);
+    void persistProgressUpdate(updated);
+  };
+
+  const handleEnrollReviewDomain = (
+    contentType: ReviewContentType | 'all',
+    track: JlptTrack | 'All',
+    count = 5
+  ): number => {
+    const { progress: updated, addedCount } = enrollDomainItems(
+      progress,
+      contentType,
+      track,
+      count
+    );
+    if (addedCount > 0) {
+      setProgress(updated);
+      void persistProgressUpdate(updated);
+    }
+    return addedCount;
   };
 
   const handleRecordSkillAttempt = (
@@ -665,6 +694,8 @@ export default function App() {
                 <ReviewView
                   progress={progress}
                   onRecordReview={handleRecordReview}
+                  onUpdateFsrsSettings={handleUpdateFsrsSettings}
+                  onEnrollDomain={handleEnrollReviewDomain}
                   onGoToJourney={() => handleSelectTab('journey')}
                 />
               ) : null}

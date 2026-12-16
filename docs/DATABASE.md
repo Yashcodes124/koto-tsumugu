@@ -38,31 +38,31 @@ Stores the learner's authoritative adventure progress snapshot (XP, streak, comp
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `user_id` | `uuid` | `PRIMARY KEY`, `REFERENCES auth.users(id) ON DELETE CASCADE` | One row per user |
-| `progress_data` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb`, `jsonb_typeof = 'object'` | Validated on read/write by `sanitizeProgressPayload` |
+| `progress_data` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb`, `jsonb_typeof = 'object'` | Validated on read/write by `sanitizeProgressPayload` (includes `fsrsSettings` & `reviewHistory` cache) |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT timezone('utc', now())` | Maintained by `trg_learner_progress_updated_at` |
 
 ### `public.review_cards`
-Stores per-item spaced-repetition memory state for each learner.
+Stores per-item `ts-fsrs` spaced-repetition memory state for each learner.
 
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Surrogate card ID |
 | `user_id` | `uuid` | `NOT NULL`, `REFERENCES auth.users(id) ON DELETE CASCADE` | Owner ID |
-| `item_id` | `text` | `NOT NULL`, trimmed length `1..120` | Matches KOTO review item ID |
-| `review_data` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb`, `jsonb_typeof = 'object'` | Strength, streak, due flag, timestamp |
+| `item_id` | `text` | `NOT NULL`, trimmed length `1..120` | Matches KOTO catalog ID (`rev-*`, `vocab:*`, `grammar:*`, `kanji:*`, `kana:*`) |
+| `review_data` | `jsonb` | `NOT NULL DEFAULT '{}'::jsonb`, `jsonb_typeof = 'object'` | Serialized `ts-fsrs` state (`due`, `stability`, `difficulty`, `reps`, `lapses`, `state`, `last_review`) + `contentType` & `jlptLevel` |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT timezone('utc', now())` | Maintained by `trg_review_cards_updated_at` |
 
 - **Unique Constraint:** `uq_review_cards_user_item UNIQUE (user_id, item_id)`
 - **Indexes:** `idx_review_cards_user_id (user_id)`, `idx_review_cards_user_updated (user_id, updated_at DESC)`
 
 ### `public.review_logs`
-Append-only log of individual review attempts for future analytics and FSRS scheduling.
+Append-only log of individual FSRS review attempts powering retention and daily review analytics.
 
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Log entry ID |
 | `user_id` | `uuid` | `NOT NULL`, `REFERENCES auth.users(id) ON DELETE CASCADE` | Owner ID |
-| `item_id` | `text` | `NOT NULL`, trimmed length `1..120` | Reviewed curriculum item |
+| `item_id` | `text` | `NOT NULL`, trimmed length `1..120` | Reviewed catalog item |
 | `rating` | `integer` | `NOT NULL CHECK (rating BETWEEN 1 AND 4)` | `1 = Again`, `2 = Hard`, `3 = Good`, `4 = Easy` |
 | `reviewed_at` | `timestamptz` | `NOT NULL DEFAULT timezone('utc', now())` | UTC timestamp of review |
 

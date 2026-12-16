@@ -1,11 +1,16 @@
 import type {
   AchievementDefinition,
+  FsrsUserSettings,
   JlptTrack,
   LearnerProgress,
   LessonDefinition,
   LessonStatus,
   RegionId,
+  ReviewContentType,
+  ReviewProgressEntry,
+  ReviewRatingInt,
 } from '../types/adventure';
+import type { ReviewLogRating } from '../types/auth';
 import type {
   JlptMockRecord,
   KanjiProgressRecord,
@@ -13,6 +18,22 @@ import type {
   SkillMasteryData,
 } from '../types/curriculum';
 import { ACHIEVEMENTS, ALL_REVIEW_SEEDS, LESSONS, WORLD_REGIONS } from '../data/curriculum';
+import {
+  classifyFsrsCardSchedule,
+  createEnrolledReviewEntry,
+  DEFAULT_DESIRED_RETENTION,
+  migrateLegacyReviewEntry,
+  normalizeReviewRating,
+  sanitizeFsrsSettings,
+  scheduleFsrsReview,
+  type FsrsScheduleBucket,
+} from './fsrsEngine';
+import {
+  getCatalogItem,
+  getCatalogItemsByDomain,
+  isCatalogItemAlreadyEnrolled,
+  type ReviewCatalogItem,
+} from './reviewCatalog';
 
 export const SKILL_DOMAINS: SkillDomain[] = [
   'kana',
@@ -103,17 +124,16 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
 }
 
 export function createInitialProgress(todayIso = getTodayIsoDate()): LearnerProgress {
-  // Seed two introductory harbor review cards so Review tab is immediately welcoming & interactive
+  // Seed two introductory harbor review cards with fresh ts-fsrs State.New cards
   const starterReviewIds = ['rev-umi', 'rev-konnichiwa'];
+  const now = new Date();
   const reviewEntries: LearnerProgress['reviewEntries'] = {};
   for (const id of starterReviewIds) {
-    reviewEntries[id] = {
-      itemId: id,
-      strength: 1,
-      needsReview: true,
-      lastReviewedAt: null,
-      correctStreak: 0,
-    };
+    const catalogItem = getCatalogItem(id);
+    reviewEntries[id] = createEnrolledReviewEntry(id, now, {
+      contentType: catalogItem?.contentType ?? 'vocabulary',
+      jlptLevel: catalogItem?.jlptLevel ?? 'Foundation',
+    });
   }
 
   return {
@@ -129,6 +149,8 @@ export function createInitialProgress(todayIso = getTodayIsoDate()): LearnerProg
     unlockedAchievementIds: [],
     lastActiveDate: todayIso,
     skillMastery: createDefaultSkillMastery(),
+    fsrsSettings: sanitizeFsrsSettings({ desiredRetention: DEFAULT_DESIRED_RETENTION }),
+    reviewHistory: [],
   };
 }
 
@@ -324,16 +346,22 @@ export function recordLessonCompletion(
   const accuracyBonus = accuracy === 100 ? 10 : 0;
   const xpEarned = baseXp + accuracyBonus;
 
+  const nowDate = new Date(Date.parse(nowIso) || Date.now());
   const updatedReviewEntries = { ...progress.reviewEntries };
   for (const seed of lesson.reviewSeeds) {
     const prev = updatedReviewEntries[seed.id];
-    updatedReviewEntries[seed.id] = {
-      itemId: seed.id,
-      strength: prev ? Math.min(5, prev.strength + 1) : 2,
-      needsReview: accuracy < 100,
-      lastReviewedAt: nowIso,
-      correctStreak: prev ? prev.correctStreak + 1 : 1,
-    };
+    const catalogItem = getCatalogItem(seed.id);
+    if (!prev) {
+      updatedReviewEntries[seed.id] = createEnrolledReviewEntry(seed.id, nowDate, {
+        contentType: catalogItem?.contentType ?? 'vocabulary',
+        jlptLevel: catalogItem?.jlptLevel ?? lesson.track,
+      });
+    } else if (!prev.fsrs) {
+      updatedReviewEntries[seed.id] = migrateLegacyReviewEntry(prev, nowDate, {
+        contentType: catalogItem?.contentType ?? 'vocabulary',
+        jlptLevel: catalogItem?.jlptLevel ?? lesson.track,
+      });
+    }
   }
 
   const nextCompleted = {
@@ -441,10 +469,26 @@ export function toggleKanaMastery(
     mastered = true;
   }
 
+  let updatedReviewEntries = progress.reviewEntries;
+  if (mastered) {
+    const catalogId = `kana:${kanaId}`;
+    const catalogItem = getCatalogItem(catalogId);
+    if (catalogItem && !isCatalogItemAlreadyEnrolled(catalogItem, updatedReviewEntries)) {
+      updatedReviewEntries = {
+        ...updatedReviewEntries,
+        [catalogId]: createEnrolledReviewEntry(catalogId, new Date(), {
+          contentType: 'kana',
+          jlptLevel: catalogItem.jlptLevel,
+        }),
+      };
+    }
+  }
+
   const next: LearnerProgress = {
     ...progress,
     xp: progress.xp + (mastered ? 5 : 0),
     dailyXp: progress.dailyXp + (mastered ? 5 : 0),
+    reviewEntries: updatedReviewEntries,
     lastActiveDate: getTodayIsoDate(),
     skillMastery: {
       ...mastery,
@@ -554,11 +598,28 @@ export function recordKanjiStudyAttempt(
     : [...prevDailyIds, kanjiId];
 
   const prevKanjiStat = mastery.skillStats.kanji;
+  let updatedReviewEntries = progress.reviewEntries;
+  const kanjiCatalogId = `kanji:${kanjiId}`;
+  const kanjiCatalogItem = getCatalogItem(kanjiCatalogId);
+  if (kanjiCatalogItem && !isCatalogItemAlreadyEnrolled(kanjiCatalogItem, updatedReviewEntries)) {
+    updatedReviewEntries = {
+      ...updatedReviewEntries,
+      [kanjiCatalogId]: createEnrolledReviewEntry(
+        kanjiCatalogId,
+        new Date(Date.parse(nowIso) || Date.now()),
+        {
+          contentType: 'kanji',
+          jlptLevel: kanjiCatalogItem.jlptLevel,
+        }
+      ),
+    };
+  }
 
   const next: LearnerProgress = {
     ...progress,
     xp: progress.xp + safeXp,
     dailyXp: progress.dailyXp + safeXp,
+    reviewEntries: updatedReviewEntries,
     lastActiveDate: today,
     skillMastery: {
       ...mastery,
@@ -777,25 +838,116 @@ export function recordSpeakingCompletion(
   return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
 }
 
+const REVIEW_XP_BY_RATING: Record<ReviewRatingInt, number> = {
+  1: 4,
+  2: 8,
+  3: 10,
+  4: 12,
+};
+
+export function enrollCatalogItems(
+  progress: LearnerProgress,
+  itemIds: string[],
+  nowIso = new Date().toISOString()
+): { progress: LearnerProgress; addedCount: number } {
+  const nowDate = new Date(Date.parse(nowIso) || Date.now());
+  const nextEntries: Record<string, ReviewProgressEntry> = {
+    ...progress.reviewEntries,
+  };
+  let addedCount = 0;
+
+  for (const itemId of itemIds) {
+    const catalogItem = getCatalogItem(itemId);
+    if (!catalogItem) continue;
+    if (isCatalogItemAlreadyEnrolled(catalogItem, nextEntries)) continue;
+    nextEntries[catalogItem.id] = createEnrolledReviewEntry(catalogItem.id, nowDate, {
+      contentType: catalogItem.contentType,
+      jlptLevel: catalogItem.jlptLevel,
+    });
+    addedCount += 1;
+  }
+
+  if (addedCount === 0) {
+    return { progress, addedCount: 0 };
+  }
+
+  return {
+    progress: {
+      ...progress,
+      reviewEntries: nextEntries,
+    },
+    addedCount,
+  };
+}
+
+export function enrollDomainItems(
+  progress: LearnerProgress,
+  contentType: ReviewContentType | 'all',
+  track: JlptTrack | 'All' = 'All',
+  count = 5,
+  nowIso = new Date().toISOString()
+): { progress: LearnerProgress; addedCount: number } {
+  const candidates = getCatalogItemsByDomain(contentType, track);
+  const toAdd: string[] = [];
+  const tempEntries = { ...progress.reviewEntries };
+
+  for (const candidate of candidates) {
+    if (toAdd.length >= Math.max(1, count)) break;
+    if (isCatalogItemAlreadyEnrolled(candidate, tempEntries)) continue;
+    toAdd.push(candidate.id);
+    // Mark tentatively inside tempEntries to guarantee uniqueness in the same batch
+    tempEntries[candidate.id] = createEnrolledReviewEntry(candidate.id);
+  }
+
+  return enrollCatalogItems(progress, toAdd, nowIso);
+}
+
+export function updateFsrsSettings(
+  progress: LearnerProgress,
+  settings: Partial<FsrsUserSettings>
+): LearnerProgress {
+  return {
+    ...progress,
+    fsrsSettings: sanitizeFsrsSettings({
+      ...progress.fsrsSettings,
+      ...settings,
+    }),
+  };
+}
+
 export function recordReviewResult(
   progress: LearnerProgress,
   itemId: string,
-  remembered: boolean,
-  nowIso = new Date().toISOString()
+  ratingInput: ReviewRatingInt | ReviewLogRating | boolean,
+  nowIso = new Date().toISOString(),
+  timeZoneOffsetMinutes?: number
 ): LearnerProgress {
-  const prev = progress.reviewEntries[itemId] ?? {
-    itemId,
-    strength: 1,
-    needsReview: true,
-    lastReviewedAt: null,
-    correctStreak: 0,
-  };
+  const rating = normalizeReviewRating(ratingInput);
+  const nowMs = Date.parse(nowIso);
+  const nowDate = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
+  const catalogItem = getCatalogItem(itemId);
 
-  const nextStrength = remembered
-    ? Math.min(5, prev.strength + 1)
-    : Math.max(1, prev.strength - 1);
+  const existing =
+    progress.reviewEntries[itemId] ??
+    createEnrolledReviewEntry(itemId, nowDate, {
+      contentType: catalogItem?.contentType ?? 'vocabulary',
+      jlptLevel: catalogItem?.jlptLevel ?? 'Foundation',
+    });
 
-  const xpDelta = remembered ? 10 : 5;
+  const settings = sanitizeFsrsSettings(progress.fsrsSettings);
+  const { updatedEntry, historyEntry } = scheduleFsrsReview(
+    existing,
+    rating,
+    settings,
+    nowDate,
+    timeZoneOffsetMinutes
+  );
+
+  const xpDelta = REVIEW_XP_BY_RATING[rating] ?? 10;
+  const prevHistory = Array.isArray(progress.reviewHistory)
+    ? progress.reviewHistory
+    : [];
+  const nextHistory = [historyEntry, ...prevHistory].slice(0, 500);
 
   const updated: LearnerProgress = {
     ...progress,
@@ -803,34 +955,104 @@ export function recordReviewResult(
     dailyXp: progress.dailyXp + xpDelta,
     reviewEntries: {
       ...progress.reviewEntries,
-      [itemId]: {
-        itemId,
-        strength: nextStrength,
-        needsReview: !remembered || nextStrength < 3,
-        lastReviewedAt: nowIso,
-        correctStreak: remembered ? prev.correctStreak + 1 : 0,
-      },
+      [itemId]: updatedEntry,
     },
+    reviewHistory: nextHistory,
     lastActiveDate: nowIso.slice(0, 10),
   };
 
   return evaluateAchievements(updated).updatedProgress;
 }
 
-export function getReviewDeck(progress: LearnerProgress) {
-  return ALL_REVIEW_SEEDS.filter((seed) => {
-    const hasEntry = Boolean(progress.reviewEntries[seed.id]);
-    const lessonCompleted = Boolean(progress.completedLessons[seed.lessonId]);
-    return hasEntry || lessonCompleted;
-  }).map((seed) => {
-    const entry = progress.reviewEntries[seed.id] ?? {
-      itemId: seed.id,
-      strength: 1,
-      needsReview: true,
-      lastReviewedAt: null,
-      correctStreak: 0,
-    };
-    return { seed, entry };
+export interface ReviewDeckItem {
+  seed: {
+    id: string;
+    japanese: string;
+    romaji: string;
+    english: string;
+    category: string;
+    exampleSentence: string;
+    exampleEnglish: string;
+    lessonId: string;
+  };
+  catalog: ReviewCatalogItem;
+  entry: ReviewProgressEntry;
+  scheduleBucket: FsrsScheduleBucket;
+  isDueForSession: boolean;
+  isDueToday: boolean;
+}
+
+const BUCKET_PRIORITY: Record<FsrsScheduleBucket, number> = {
+  overdue: 0,
+  due_now: 1,
+  new: 2,
+  due_later_today: 3,
+  scheduled: 4,
+};
+
+export function getReviewDeck(
+  progress: LearnerProgress,
+  now = new Date(),
+  timeZoneOffsetMinutes?: number
+): ReviewDeckItem[] {
+  const unlockedIds = new Set<string>(Object.keys(progress.reviewEntries));
+
+  for (const seed of ALL_REVIEW_SEEDS) {
+    if (progress.completedLessons[seed.lessonId]) {
+      unlockedIds.add(seed.id);
+    }
+  }
+
+  const deck: ReviewDeckItem[] = [];
+  for (const itemId of unlockedIds) {
+    const catalog = getCatalogItem(itemId);
+    if (!catalog) continue;
+    const rawEntry =
+      progress.reviewEntries[itemId] ??
+      createEnrolledReviewEntry(itemId, now, {
+        contentType: catalog.contentType,
+        jlptLevel: catalog.jlptLevel,
+      });
+
+    const entry = migrateLegacyReviewEntry(rawEntry, now, {
+      contentType: catalog.contentType,
+      jlptLevel: catalog.jlptLevel,
+    });
+    const scheduleBucket = classifyFsrsCardSchedule(
+      entry,
+      now,
+      timeZoneOffsetMinutes
+    );
+
+    deck.push({
+      seed: {
+        id: catalog.id,
+        japanese: catalog.japanese,
+        romaji: catalog.romaji,
+        english: catalog.english,
+        category: catalog.categoryLabel,
+        exampleSentence: catalog.exampleSentence,
+        exampleEnglish: catalog.exampleEnglish,
+        lessonId: catalog.lessonId ?? '',
+      },
+      catalog,
+      entry,
+      scheduleBucket,
+      isDueForSession:
+        scheduleBucket === 'overdue' ||
+        scheduleBucket === 'due_now' ||
+        scheduleBucket === 'new',
+      isDueToday: scheduleBucket !== 'scheduled',
+    });
+  }
+
+  return deck.sort((a, b) => {
+    const pDiff =
+      BUCKET_PRIORITY[a.scheduleBucket] - BUCKET_PRIORITY[b.scheduleBucket];
+    if (pDiff !== 0) return pDiff;
+    const dueA = Date.parse(a.entry.fsrs?.due ?? '') || 0;
+    const dueB = Date.parse(b.entry.fsrs?.due ?? '') || 0;
+    return dueA - dueB;
   });
 }
 

@@ -11,12 +11,12 @@ KOTO implements six primary destinations (`AppTab`):
 2. **Learning Journey (`journey`)** — Illustrated interactive Japanese world map with six clickable region markers, quick region bar, environment showcase, local guide dialog, and region quest cards.
 3. **Practice (`practice`)** — Standalone interactive dojo with four segmented tabs: *Vocabulary*, *Grammar*, *Kanji*, and *Sentence Construction*.
 4. **Speaking (`speaking`)** — Three-mode studio for *Conversations* (multi-turn RPG roleplay), *Pronunciation & Pitch* (Tokyo pitch-accent SVG visualizer), and *Listening Check*.
-5. **Review (`review`)** — Spaced-repetition *Review Sanctuary* showing due vs. all learned concepts, interactive recall flashcards, and concept strength meters.
-6. **Profile (`profile`)** — Traveler rank, study statistics, Foundation → N3 mastery breakdown, Achievement Medal gallery, and a cleanly separated **JLPT N5 Readiness Assessment**.
+5. **Review (`review`)** — Intelligent `ts-fsrs` spaced-repetition *Review Sanctuary* supporting Vocabulary, Grammar, Kanji, Kana, and Lesson seeds, with 4-grade recall (`Again`, `Hard`, `Good`, `Easy`) showing live FSRS intervals, configurable desired retention (`85%`–`95%`), domain enrollment, 7-day workload forecasting, and real review-log analytics.
+6. **Profile (`profile`)** — Traveler rank, study statistics, Foundation → N3 mastery breakdown, Achievement Medal gallery, and a cleanly separated **JLPT N5/N4/N3 Readiness Assessment**.
 
 ### Viewport Adaptation
-- **Desktop (`>= 1024px`):** Fixed `248px` left adventure rail with brand mark, six single-line nav links (with live due-review count), and bottom level/streak/XP summary card.
-- **Mobile (`< 1024px`):** Slim `52px` top header (brand + streak/XP) and `62px` bottom 6-tab bar (`>= 44px` tap targets; combined sticky height `114px` stays under 15% of standard mobile viewport height).
+- **Desktop (`>= 1024px`):** Fixed `248px` left adventure rail with brand mark, navigation links (with live due-review count), and bottom level/streak/XP summary card.
+- **Mobile (`< 1024px`):** Slim `52px` top header (brand + streak/XP) and compact bottom navigation (`>= 44px` tap targets).
 
 ---
 
@@ -26,18 +26,18 @@ Curriculum content is strictly separated from UI components in `src/data/`:
 
 | Region | Japanese | Track | Map Anchor | Lessons |
 | :--- | :--- | :--- | :--- | :--- |
-| **Hiragana Harbor** | ひらがな港 | Foundation | `(16%, 75%)` | 1. Hiragana Recognition · 2. Basic Greetings |
-| **Katakana Market** | カタカナ市場 | Foundation | `(40%, 63%)` | 3. Katakana Recognition · 4. Self-Introduction |
-| **Foundation Village** | はじまりの里 | Foundation | `(61%, 57%)` | 5. Basic Vocabulary · 6. Introductory Grammar |
-| **N5 Sakura District** | N5 さくら町 | N5 | `(49%, 34%)` | 7. Particle Exercises · 8. Sentence Construction |
-| **N4 Kyoto** | N4 京都 | N4 | `(67%, 29%)` | 9. Polite Te-Form Requests · 10. Expressing Wishes (Roadmap) |
-| **N3 Mountain Journey** | N3 富士の道 | N3 | `(85%, 26%)` | 11. Sharing Opinions · 12. Natural Storytelling (Roadmap) |
+| **Hiragana Harbor** | ひらがな港 | Foundation | `(16%, 75%)` | 12 Foundation Lessons (Units across Harbor, Market, Village) |
+| **Katakana Market** | カタカナ市場 | Foundation | `(40%, 63%)` | Katakana, Self-Introduction, Polite Etiquette & Conversations |
+| **Foundation Village** | はじまりの里 | Foundation | `(61%, 57%)` | Core Vocabulary, Sentence Structure, Particles, Verbs & Adjectives |
+| **N5 Sakura District** | N5 さくら町 | N5 | `(49%, 34%)` | 8 Playable JLPT N5 Lessons |
+| **N4 Kyoto** | N4 京都 | N4 | `(67%, 29%)` | 8 Playable JLPT N4 Lessons |
+| **N3 Mountain Journey** | N3 富士の道 | N3 | `(85%, 26%)` | 8 Playable JLPT N3 Lessons |
 
 ---
 
 ## 3. Interactive Lesson Flow (`src/components/lesson/LessonRunnerView.tsx`)
 
-Every playable Foundation-to-N5 lesson runs through four focused, bite-sized stages:
+Every playable Foundation-to-N3 lesson runs through four focused, bite-sized stages:
 1. **Intro (`intro`):** Guide character delivers a concise plain-English explanation plus a friendly cultural/memory tip.
 2. **Examples (`examples`):** Interactive cards presenting Japanese script, romaji, English meaning, usage note, and **Normal / Slow Japanese audio playback**.
 3. **Interactive Practice & Assessment (`exercise`):** Supports four exercise kinds (`multiple_choice`, `audio_match`, `particle_fill`, `sentence_build`) split between practice prompts and a final Quick Assessment Check. Every submission gives immediate character reaction (`celebrating` on correct, `encouraging` on incorrect with explanation and retry).
@@ -45,14 +45,14 @@ Every playable Foundation-to-N5 lesson runs through four focused, bite-sized sta
 
 ---
 
-## 4. Pure Progression Logic (`src/utils/progression.ts`)
+## 4. Pure Progression & FSRS Engine (`src/utils/progression.ts`, `src/utils/fsrsEngine.ts`, `src/utils/reviewCatalog.ts`)
 
-All learning rules are pure, deterministic functions covered by `node:test` unit tests (`src/utils/progression.test.ts`):
-- **`computeLessonStatuses` & `computeRegionStatus`:** Derives `completed`, `active` (first playable incomplete quest), `available`, and `locked` states from completed prerequisites without hardcoding progress in JSX.
-- **`recordLessonCompletion`:** Calculates lesson XP + perfect-accuracy bonus, adds lesson `reviewSeeds` to the learner's Review Sanctuary deck, increments streak/daily XP, unlocks newly eligible lessons, and evaluates achievements.
-- **`computeLearnerRank`:** Maps total XP across 7 adventure ranks (*Harbor Arrival* → *Summit Traveler*).
-- **`checkSentenceSequence`:** Validates exact Japanese SOV word-tile ordering.
-- **`recordReviewResult` & `getReviewDeck`:** Updates per-item strength (`1..5`), `needsReview` flags, and review XP.
+All learning and scheduling rules are pure, deterministic functions independent from React and covered by `node:test` unit tests:
+- **`fsrsEngine.ts` (`ts-fsrs`):** Wraps the official `ts-fsrs` scheduler (`fsrs`, `generatorParameters`, `createEmptyCard`, `State`, `Rating`) for card creation, difficulty/stability tracking, `Learning`/`Review`/`Relearning` transitions, 4-rating interval previews (`Again=1`, `Hard=2`, `Good=3`, `Easy=4`), configurable `desiredRetention` (`0.75`–`0.97`), timezone-safe local day boundaries (`getLocalDayBounds`, `classifyFsrsCardSchedule`), non-destructive legacy card migration (`migrateLegacyReviewEntry`), and honest review statistics (`computeFsrsStatistics`).
+- **`reviewCatalog.ts`:** Unifies Lesson `reviewSeeds`, Vocabulary, Grammar, Kanji, and Kana into a single deduplicated catalog (`isCatalogItemAlreadyEnrolled`) so studying any domain can enroll FSRS cards without creating duplicate entries.
+- **`computeLessonStatuses` & `computeRegionStatus`:** Derives `completed`, `active`, `available`, and `locked` states from completed prerequisites without hardcoding progress in JSX.
+- **`recordLessonCompletion`, `toggleKanaMastery`, `recordKanjiStudyAttempt`:** Calculate XP/accuracy, auto-enroll newly encountered seeds/Kana/Kanji into the FSRS queue (preserving existing cards), unlock lessons, and evaluate achievements.
+- **`recordReviewResult` & `getReviewDeck`:** Grade cards with any FSRS rating (`1..4`), append real review logs to `reviewHistory`, sort the deck by overdue/due-now/new priority, and update review XP.
 - **`computeTrackProgress`:** Aggregates real completion metrics across Foundation, N5, N4, and N3.
 
 ---

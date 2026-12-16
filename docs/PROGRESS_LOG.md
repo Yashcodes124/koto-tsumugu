@@ -4,6 +4,19 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 4 — Intelligent Spaced Repetition Engine (`ts-fsrs` Integrated)
+
+**Date:** 2026-12-16  
+**Goal:** Replace basic review scheduling with the official `ts-fsrs` spaced repetition engine while strictly preserving KOTO's Daylight Adventure UI, existing Supabase SQL schema (`review_cards`, `review_logs`, `record_review_attempt`, `learner_progress`), guest persistence, and multi-domain curriculum.
+
+### Key Deliverables Implemented
+- **Official `ts-fsrs` Scheduling Engine (`src/utils/fsrsEngine.ts`):** Integrated `ts-fsrs` (`fsrs`, `generatorParameters`, `createEmptyCard`, `State`, `Rating`) outside React components for card creation, difficulty/stability tracking, `Learning`/`Review`/`Relearning` states, all 4 recall grades (`Again=1`, `Hard=2`, `Good=3`, `Easy=4`), exact next-review interval previews, configurable `desiredRetention` (`85%`–`95%`), timezone-safe local day boundaries, non-destructive legacy card migration, and zero-fabrication statistics.
+- **Unified Multi-Domain Review Catalog (`src/utils/reviewCatalog.ts`):** Connected Vocabulary, Grammar, Kanji, Kana, and Lesson review seeds with deduplicated IDs and automatic enrollment when completing lessons, mastering Kana, or practicing Kanji.
+- **Supabase & Guest Synchronization (`src/services/progressRepository.ts`, `src/utils/progressMigration.ts`):** Expanded `reviewRatingToInt` and `recordReviewLog` to persist ratings `1..4` and full `ts-fsrs` state into `review_cards.review_data` and `review_logs` via `record_review_attempt`, hydrating real `review_logs` on cloud load and preserving FSRS state during guest-to-account merges.
+- **Upgraded Review Sanctuary (`src/components/views/ReviewView.tsx`):** Added queue & domain filters, live KPI bar (Due Today, New Cards, Overdue, Reviewed Today, Streak, Est. Time), retention selector, domain enrollment controls, 4-button FSRS recall grading with dynamic intervals, 7-day workload forecast, attention cards, and real review history.
+
+---
+
 ## Phase 3 Verification & Auth Reliability Update (`Live Supabase Schema, RPCs & Auth Connected`)
 
 **Date:** 2026-12-15  

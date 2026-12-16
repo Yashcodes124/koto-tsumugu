@@ -17,7 +17,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
   - **Raw PostgreSQL SQL Architecture:** Uses `@supabase/supabase-js` with parameterized PostgREST queries, atomic `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`), and strict `auth.uid()` Row Level Security policies.
   - **Configurable Redirects & Branded Emails:** Resolves confirmation/recovery redirects from `VITE_APP_URL` or live browser origin (never hardcoding `localhost` in production) and includes KOTO-branded HTML templates under `supabase/templates/`.
 - **Interactive Japanese Adventure Curriculum (Foundation → JLPT N3):**
-  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, 90-character Dedicated Kanji Learning Center (with KanjiVG stroke animation & tracing), Practice Dojo, Speaking Studio (RPG conversations, Tokyo pitch-accent visualizer, Listening), Spaced-Repetition Review Sanctuary, Community Resource Library, and Timed JLPT Examination Center.
+  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, 90-character Dedicated Kanji Learning Center (with KanjiVG stroke animation & tracing), Practice Dojo, Speaking Studio (RPG conversations, Tokyo pitch-accent visualizer, Listening), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs` across Vocabulary, Grammar, Kanji, Kana & Lesson seeds), Community Resource Library, and Timed JLPT Examination Center.
 
 ---
 
@@ -34,6 +34,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
 | Fonts | Google Fonts — *Outfit*, *Zen Maru Gothic*, *IBM Plex Mono* |
 | Auth & Cloud Database | `@supabase/supabase-js` + Supabase Auth + Raw PostgreSQL SQL & RLS (Zero ORMs) |
 | Persistence Abstraction | `ProgressRepository` (`LocalStorageProgressRepository` for guests, `SupabaseProgressRepository` for signed-in users) |
+| Spaced Repetition | Official `ts-fsrs` FSRS engine (`fsrsEngine.ts`) + multi-domain `reviewCatalog.ts` |
 | Unit Testing | Node built-in `node:test` + `node:assert/strict` executed via `tsx` |
 
 ---
@@ -88,6 +89,8 @@ VITE_APP_URL=""
     │   ├── progressRepository.ts               # ProgressRepository, LocalStorageProgressRepository & SupabaseProgressRepository
     │   └── communityRepository.ts              # Community Resource Library repository
     ├── utils/
+    │   ├── fsrsEngine.ts                       # Pure ts-fsrs scheduler, timezone bounds & honest stats
+    │   ├── reviewCatalog.ts                    # Deduplicated Vocabulary/Grammar/Kanji/Kana/Lesson catalog
     │   ├── progression.ts                      # Pure unlock rules, XP/rank curve, review deck & achievements
     │   ├── progressMigration.ts                # Sanitization & anti-duplication cloud/guest merge engine
     │   ├── authRedirect.ts                     # Safe redirect resolver, callback parser & URL scrubber
@@ -116,6 +119,7 @@ npm run lint
 
 # Run full unit test suite
 npx --yes tsx --test \
+  src/utils/fsrsEngine.test.ts \
   src/utils/progression.test.ts \
   src/utils/progressMigration.test.ts \
   src/utils/studyLogic.test.ts \

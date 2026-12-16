@@ -1,7 +1,11 @@
 import type {
   CompletedLessonRecord,
   LearnerProgress,
+  ReviewContentType,
+  ReviewHistoryEntry,
   ReviewProgressEntry,
+  ReviewRatingInt,
+  SerializedFsrsCard,
 } from '../types/adventure';
 import type {
   JlptExamLevel,
@@ -16,6 +20,11 @@ import {
   getTodayIsoDate,
   SKILL_DOMAINS,
 } from './progression';
+import {
+  migrateLegacyReviewEntry,
+  sanitizeFsrsSettings,
+} from './fsrsEngine';
+import { getCatalogItem } from './reviewCatalog';
 
 function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
   const base = createDefaultSkillMastery();
@@ -243,6 +252,143 @@ function mergeSkillMastery(
   };
 }
 
+function sanitizeContentType(raw: unknown): ReviewContentType | undefined {
+  if (
+    raw === 'vocabulary' ||
+    raw === 'grammar' ||
+    raw === 'kanji' ||
+    raw === 'kana' ||
+    raw === 'lesson'
+  ) {
+    return raw;
+  }
+  return undefined;
+}
+
+function sanitizeFsrsCardPayload(raw: unknown): SerializedFsrsCard | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const card = raw as Partial<SerializedFsrsCard>;
+  if (typeof card.due !== 'string' || !Number.isFinite(Date.parse(card.due))) {
+    return undefined;
+  }
+  const stateNum = card.state;
+  const state =
+    stateNum === 0 || stateNum === 1 || stateNum === 2 || stateNum === 3
+      ? stateNum
+      : 0;
+  return {
+    due: new Date(Date.parse(card.due)).toISOString(),
+    stability:
+      typeof card.stability === 'number' && Number.isFinite(card.stability)
+        ? Math.max(0, card.stability)
+        : 0,
+    difficulty:
+      typeof card.difficulty === 'number' && Number.isFinite(card.difficulty)
+        ? Math.max(0, Math.min(10, card.difficulty))
+        : 0,
+    scheduled_days: clampNumber(card.scheduled_days, 0, 36500, 0),
+    learning_steps: clampNumber(card.learning_steps, 0, 20, 0),
+    reps: clampNumber(card.reps, 0, 100_000, 0),
+    lapses: clampNumber(card.lapses, 0, 100_000, 0),
+    state,
+    last_review:
+      typeof card.last_review === 'string' &&
+      Number.isFinite(Date.parse(card.last_review))
+        ? new Date(Date.parse(card.last_review)).toISOString()
+        : null,
+  };
+}
+
+export function sanitizeReviewEntryPayload(
+  itemId: string,
+  raw: unknown
+): ReviewProgressEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const entry = raw as Partial<ReviewProgressEntry>;
+  const resolvedId =
+    typeof entry.itemId === 'string' && entry.itemId.trim().length > 0
+      ? entry.itemId
+      : itemId;
+  const catalog = getCatalogItem(resolvedId);
+  const fsrs = sanitizeFsrsCardPayload(entry.fsrs);
+
+  const normalized: ReviewProgressEntry = {
+    itemId: resolvedId,
+    strength: clampNumber(entry.strength, 0, 5, 1),
+    needsReview: Boolean(entry.needsReview),
+    lastReviewedAt:
+      typeof entry.lastReviewedAt === 'string' &&
+      Number.isFinite(Date.parse(entry.lastReviewedAt))
+        ? entry.lastReviewedAt
+        : null,
+    correctStreak: clampNumber(entry.correctStreak, 0, 10000, 0),
+    fsrs,
+    contentType: sanitizeContentType(entry.contentType) ?? catalog?.contentType,
+    jlptLevel:
+      entry.jlptLevel === 'Foundation' ||
+      entry.jlptLevel === 'N5' ||
+      entry.jlptLevel === 'N4' ||
+      entry.jlptLevel === 'N3'
+        ? entry.jlptLevel
+        : catalog?.jlptLevel,
+    enrolledAt:
+      typeof entry.enrolledAt === 'string' &&
+      Number.isFinite(Date.parse(entry.enrolledAt))
+        ? entry.enrolledAt
+        : undefined,
+  };
+
+  return migrateLegacyReviewEntry(normalized);
+}
+
+function sanitizeReviewHistory(raw: unknown): ReviewHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const cleaned: ReviewHistoryEntry[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<ReviewHistoryEntry>;
+    if (typeof rec.itemId !== 'string' || !rec.itemId.trim()) continue;
+    if (
+      typeof rec.reviewedAt !== 'string' ||
+      !Number.isFinite(Date.parse(rec.reviewedAt))
+    ) {
+      continue;
+    }
+    const rating: ReviewRatingInt =
+      rec.rating === 1 || rec.rating === 2 || rec.rating === 3 || rec.rating === 4
+        ? rec.rating
+        : 3;
+    const iso = new Date(Date.parse(rec.reviewedAt)).toISOString();
+    const dedupeKey = `${rec.itemId}|${iso}|${rating}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    cleaned.push({
+      id: typeof rec.id === 'string' ? rec.id : undefined,
+      itemId: rec.itemId,
+      rating,
+      reviewedAt: iso,
+      stateBefore:
+        rec.stateBefore === 0 ||
+        rec.stateBefore === 1 ||
+        rec.stateBefore === 2 ||
+        rec.stateBefore === 3
+          ? rec.stateBefore
+          : undefined,
+      scheduledDays:
+        typeof rec.scheduledDays === 'number' && Number.isFinite(rec.scheduledDays)
+          ? Math.max(0, Math.round(rec.scheduledDays))
+          : undefined,
+    });
+  }
+
+  return cleaned
+    .sort((a, b) => (a.reviewedAt < b.reviewedAt ? 1 : a.reviewedAt > b.reviewedAt ? -1 : 0))
+    .slice(0, 500);
+}
+
 /**
  * Validates and normalizes an untrusted JSONB or localStorage progress object
  * into a safe, complete LearnerProgress structure.
@@ -284,15 +430,10 @@ export function sanitizeProgressPayload(
     Object.keys(data.reviewEntries).length > 0
   ) {
     for (const [itemId, entry] of Object.entries(data.reviewEntries)) {
-      if (!entry || typeof entry !== 'object') continue;
-      reviewEntries[itemId] = {
-        itemId: typeof entry.itemId === 'string' ? entry.itemId : itemId,
-        strength: clampNumber(entry.strength, 0, 5, 1),
-        needsReview: Boolean(entry.needsReview),
-        lastReviewedAt:
-          typeof entry.lastReviewedAt === 'string' ? entry.lastReviewedAt : null,
-        correctStreak: clampNumber(entry.correctStreak, 0, 10000, 0),
-      };
+      const sanitizedEntry = sanitizeReviewEntryPayload(itemId, entry);
+      if (sanitizedEntry) {
+        reviewEntries[sanitizedEntry.itemId] = sanitizedEntry;
+      }
     }
   } else {
     Object.assign(reviewEntries, base.reviewEntries);
@@ -340,6 +481,8 @@ export function sanitizeProgressPayload(
         ? data.lastActiveDate
         : getTodayIsoDate(),
     skillMastery: sanitizeSkillMastery(data.skillMastery),
+    fsrsSettings: sanitizeFsrsSettings(data.fsrsSettings),
+    reviewHistory: sanitizeReviewHistory(data.reviewHistory),
   };
 }
 
@@ -389,8 +532,13 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
     }
   }
 
+  if ((progress.reviewHistory?.length ?? 0) > 0) return true;
+
   return Object.values(progress.reviewEntries).some(
-    (entry) => entry.lastReviewedAt !== null || entry.correctStreak > 0
+    (entry) =>
+      entry.lastReviewedAt !== null ||
+      entry.correctStreak > 0 ||
+      (entry.fsrs?.reps ?? 0) > 0
   );
 }
 
@@ -457,7 +605,7 @@ export function mergeLearnerProgress(
     mergedDailyXp = local.dailyXp;
   }
 
-  // 4. Review cards union per item_id
+  // 4. Review cards union per item_id (preserving richest FSRS state)
   const mergedReviews: Record<string, ReviewProgressEntry> = {
     ...cloud.reviewEntries,
   };
@@ -466,27 +614,41 @@ export function mergeLearnerProgress(
     if (!existing) {
       mergedReviews[itemId] = { ...localEntry };
     } else {
+      const cReps = existing.fsrs?.reps ?? existing.correctStreak;
+      const lReps = localEntry.fsrs?.reps ?? localEntry.correctStreak;
       const latestReviewedAt = pickLatestIso(
         existing.lastReviewedAt,
         localEntry.lastReviewedAt
       );
-      const bestStrength = Math.max(existing.strength, localEntry.strength);
-      const bestStreak = Math.max(
-        existing.correctStreak,
-        localEntry.correctStreak
-      );
+      const preferLocalFsrs =
+        lReps > cReps ||
+        (lReps === cReps &&
+          localEntry.lastReviewedAt !== null &&
+          existing.lastReviewedAt !== null &&
+          localEntry.lastReviewedAt > existing.lastReviewedAt);
+      const chosen = preferLocalFsrs ? localEntry : existing;
+
       mergedReviews[itemId] = {
+        ...chosen,
         itemId,
-        strength: bestStrength,
-        correctStreak: bestStreak,
+        strength: Math.max(existing.strength, localEntry.strength),
+        correctStreak: Math.max(
+          existing.correctStreak,
+          localEntry.correctStreak
+        ),
         lastReviewedAt: latestReviewedAt,
-        needsReview:
-          bestStrength >= 3
-            ? existing.needsReview && localEntry.needsReview
-            : true,
+        contentType: existing.contentType ?? localEntry.contentType,
+        jlptLevel: existing.jlptLevel ?? localEntry.jlptLevel,
+        enrolledAt: existing.enrolledAt ?? localEntry.enrolledAt,
       };
     }
   }
+
+  // 4b. Deduplicated reviewHistory union
+  const mergedHistory = sanitizeReviewHistory([
+    ...(cloud.reviewHistory ?? []),
+    ...(local.reviewHistory ?? []),
+  ]);
 
   // 5. Choose best display name
   const chosenName =
@@ -494,7 +656,7 @@ export function mergeLearnerProgress(
     (cloud.learnerName !== 'Traveler' ? cloud.learnerName : local.learnerName) ||
     'Traveler';
 
-  // 6. Deduplicated achievements + merged skill mastery
+  // 6. Deduplicated achievements + merged skill mastery + FSRS settings
   const baseMerged: LearnerProgress = {
     learnerName: chosenName.slice(0, 60),
     xp: mergedXp,
@@ -519,6 +681,8 @@ export function mergeLearnerProgress(
     ),
     lastActiveDate: latestDate,
     skillMastery: mergeSkillMastery(cloud.skillMastery, local.skillMastery),
+    fsrsSettings: sanitizeFsrsSettings(cloud.fsrsSettings ?? local.fsrsSettings),
+    reviewHistory: mergedHistory,
   };
 
   return evaluateAchievements(baseMerged).updatedProgress;
