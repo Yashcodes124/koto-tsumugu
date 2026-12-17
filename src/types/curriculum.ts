@@ -146,7 +146,9 @@ export interface ReadingPassage {
   japaneseTitle: string;
   genre: string;
   paragraphs: string[];
+  furiganaParagraphs?: string[];
   romajiSummary: string;
+  englishTranslation?: string;
   glossary: { term: string; reading: string; meaning: string }[];
   questions: {
     id: string;
@@ -155,6 +157,14 @@ export interface ReadingPassage {
     correctOptionId: string;
     explanation: string;
   }[];
+}
+
+export interface ListeningQuestion {
+  id: string;
+  prompt: string;
+  options: { id: string; label: string }[];
+  correctOptionId: string;
+  explanation: string;
 }
 
 export interface ListeningDialogue {
@@ -174,6 +184,7 @@ export interface ListeningDialogue {
   options: { id: string; label: string }[];
   correctOptionId: string;
   explanation: string;
+  questions?: ListeningQuestion[];
 }
 
 export type WritingPromptKind = 'message' | 'paragraph' | 'diary';
@@ -184,8 +195,11 @@ export interface WritingPrompt {
   kind: WritingPromptKind;
   title: string;
   japaneseTitle: string;
+  learningObjective?: string;
+  instructions?: string;
   scenario: string;
   targetPatterns: string[];
+  usefulVocabulary?: { japanese: string; reading: string; english: string }[];
   requiredKeywords: string[];
   checklist: string[];
   modelJapanese: string;

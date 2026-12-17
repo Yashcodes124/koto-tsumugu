@@ -96,14 +96,27 @@ export const KanjiStrokeAnimator: React.FC<KanjiStrokeAnimatorProps> = ({
     <div className="rounded-3xl bg-[#FFFDF8] border-2 border-[#E7DCCD] p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0284C7]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0284C7]">
+              {vectorPaths
+                ? 'KanjiVG Animated Vector Tracing'
+                : 'Instructional Stroke-Order Fallback'}
+            </p>
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                vectorPaths
+                  ? 'bg-[#E0F2FE] text-[#0369A1]'
+                  : 'bg-[#FEF3C7] text-[#B45309]'
+              }`}
+            >
+              {vectorPaths ? 'KanjiVG · CC BY-SA 3.0' : 'Guided Sequence'}
+            </span>
+          </div>
+          <p className="text-xs font-bold text-[#64748B] mt-0.5">
+            {kanji.strokes} verified {kanji.strokes === 1 ? 'stroke' : 'strokes'} ·{' '}
             {vectorPaths
-              ? 'KanjiVG Stroke-Order Animation'
-              : 'Guided Stroke-Order Sequence'}
-          </p>
-          <p className="text-xs font-bold text-[#64748B]">
-            {kanji.strokes} verified {kanji.strokes === 1 ? 'stroke' : 'strokes'} ·
-            Showing step {Math.min(visibleCount, totalSteps)} / {totalSteps}
+              ? `Vector stroke ${Math.min(visibleCount, totalSteps)} / ${totalSteps}`
+              : `Instructional step ${Math.min(visibleCount, totalSteps)} / ${totalSteps} (vector animation unavailable)`}
           </p>
         </div>
 

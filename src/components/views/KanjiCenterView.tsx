@@ -387,7 +387,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                   Kanji Learning Center
                 </span>
                 <span className="font-jp text-xs font-bold text-[#B45309]">
-                  漢字道場 · 90 Verified Kanji (N5 → N3)
+                  漢字道場 · {ALL_KANJI.length} Verified Kanji (N5 → N3)
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1A2238] tracking-tight">
@@ -474,7 +474,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
           <div className="mt-4 rounded-2xl bg-white/95 border border-[#D9C7AE] p-3.5 text-xs text-[#475569] leading-relaxed">
             <strong className="text-[#1A2238]">Curriculum Source Transparency:</strong>{' '}
             The Japan Foundation / JEES does not publish official level-wise Kanji lists for the
-            modern JLPT. KOTO’s 90-character N5–N3 curriculum aligns with the MEXT{' '}
+            modern JLPT. KOTO’s {ALL_KANJI.length}-character N5–N3 curriculum aligns with the MEXT{' '}
             <em>Jōyō</em> / <em>Kyōiku Kanji</em> grade progression, historical JLPT level
             benchmarks, and verified KanjiVG stroke sequences.
           </div>

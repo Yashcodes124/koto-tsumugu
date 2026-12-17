@@ -18,6 +18,7 @@ import type {
   SkillMasteryData,
 } from '../types/curriculum';
 import { ACHIEVEMENTS, ALL_REVIEW_SEEDS, LESSONS, WORLD_REGIONS } from '../data/curriculum';
+import { ALL_KANJI } from '../data/kanji';
 import {
   classifyFsrsCardSchedule,
   createEnrolledReviewEntry,
@@ -749,7 +750,8 @@ export function computeSkillMasterySummary(
         (r) => r.attempts > 0 || r.masteryLevel > 0 || r.traced
       ).length;
       const masteredKanji = kanjiRecords.filter((r) => r.masteryLevel >= 4).length;
-      const coverageScore = Math.min(100, Math.round((studiedKanji / 90) * 100));
+      const totalKanjiCount = Math.max(1, ALL_KANJI.length);
+      const coverageScore = Math.min(100, Math.round((studiedKanji / totalKanjiCount) * 100));
       const drillVolume = Math.min(1, attempts / meta.targetReps);
       const drillScore = Math.round(accuracyPercent * drillVolume);
       const combined = Math.min(
@@ -766,7 +768,7 @@ export function computeSkillMasterySummary(
         masteryPercent: combined,
         detailNote:
           studiedKanji > 0 || attempts > 0
-            ? `${studiedKanji}/90 studied · ${masteredKanji} mastered · ${accuracyPercent}% acc`
+            ? `${studiedKanji}/${totalKanjiCount} studied · ${masteredKanji} mastered · ${accuracyPercent}% acc`
             : 'No Kanji practiced yet',
       };
     }

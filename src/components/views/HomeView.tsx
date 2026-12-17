@@ -18,6 +18,7 @@ import type {
 } from '../../types/adventure';
 import { CHARACTERS } from '../../data/characters';
 import { LESSONS, WORLD_REGIONS } from '../../data/curriculum';
+import { ALL_KANJI } from '../../data/kanji';
 import {
   computeLearnerRank,
   computeTrackProgress,
@@ -361,7 +362,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       Kanji Learning Center (N5–N3)
                     </span>
                     <span className="block text-xs text-[#64748B]">
-                      90 Kanji, animated stroke order, radicals, drills &amp; level exams
+                      {ALL_KANJI.length} Kanji, animated/guided stroke order, radicals, drills &amp; level exams
                     </span>
                   </div>
                 </div>

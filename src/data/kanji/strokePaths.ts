@@ -1,10 +1,8 @@
 /**
- * KanjiVG-aligned 109x109 coordinate-space SVG stroke paths (CC BY-SA 3.0 standard).
- * Each path array is ordered strictly in standard Japanese Joyo stroke order and
- * matches the exact stroke count of the corresponding KanjiEntry.
- *
- * Used by KanjiStrokeAnimator to play smooth stroke-by-stroke animated calligraphy
- * with stroke start numbers and directional flow.
+ * KanjiVG-aligned 109x109 coordinate-space SVG stroke paths (Ulrich Apel / KanjiVG, CC BY-SA 3.0).
+ * Only verified vector sequences are included here; each array matches the exact Joyo stroke count
+ * of its KanjiEntry. Characters without imported vector geometry render the guided step-by-step
+ * stroke-order instructional fallback in KanjiStrokeAnimator without inventing SVG paths.
  */
 export const KANJI_STROKE_PATHS: Record<string, string[]> = {
   // N5 Unit 1
