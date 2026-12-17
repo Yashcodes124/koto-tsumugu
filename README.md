@@ -17,7 +17,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
   - **Raw PostgreSQL SQL Architecture:** Uses `@supabase/supabase-js` with parameterized PostgREST queries, atomic `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`), and strict `auth.uid()` Row Level Security policies.
   - **Configurable Redirects & Branded Emails:** Resolves confirmation/recovery redirects from `VITE_APP_URL` or live browser origin (never hardcoding `localhost` in production) and includes KOTO-branded HTML templates under `supabase/templates/`.
 - **Interactive Japanese Adventure Curriculum (Foundation → JLPT N3):**
-  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, 90-character Dedicated Kanji Learning Center (with KanjiVG stroke animation & tracing), Practice Dojo, Speaking Studio (RPG conversations, Tokyo pitch-accent visualizer, Listening), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs` across Vocabulary, Grammar, Kanji, Kana & Lesson seeds), Community Resource Library, and Timed JLPT Examination Center.
+  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, **176+ curated vocabulary entries (124 N5-oriented)** & **37 structured grammar patterns (20 N5-oriented)**, 90-character Dedicated Kanji Learning Center (with KanjiVG stroke animation & tracing), Practice Dojo, Speaking Studio (RPG conversations, Tokyo pitch-accent visualizer, Listening), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs` across Vocabulary, Grammar, Kanji, Kana & Lesson seeds), Community Resource Library, and Timed JLPT Examination Center.
 
 ---
 

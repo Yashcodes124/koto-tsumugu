@@ -4,6 +4,21 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5A — N5 Curriculum Expansion & Educational Quality (`Completed`)
+
+**Date:** 2026-12-17  
+**Goal:** Deepen the N5-oriented educational content across Vocabulary, Grammar, Practice Studio, Learning Journey, and FSRS Review Sanctuary while strictly preserving legacy IDs, learner progress, Supabase schemas, auth, and Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N5 Vocabulary Expansion (`src/data/vocabulary/n5.ts`):** Expanded from **18 → 124** (+106) curated N5-oriented entries across all 12 thematic groups (Greetings & Introductions, Family, Numbers/Dates & Time, Food & Drinks, Places & Transit, School & Study, Everyday Activities, Common Verbs, Adjectives, Shopping & Daily Necessities, Weather & Seasons, Question Words & Expressions), bringing `ALL_VOCABULARY` from **70 → 176**.
+- **N5 Grammar Expansion (`src/data/grammar/n5.ts`):** Expanded from **6 → 20** (+14) distinct N5-oriented patterns, each with formation notes, natural Japanese/romaji/English examples, common mistakes, and 2 unambiguous 4-option exercises (**6 → 40** N5 grammar drills; `ALL_GRAMMAR` **23 → 37**).
+- **Practice Studio, Learning Journey & FSRS Integration (`src/data/practiceData.ts`, `src/data/curriculum/n5/index.ts`, `src/components/views/PracticeView.tsx`, `src/utils/reviewCatalog.ts`):**
+  - Fixed a bug in `practiceData.ts` (`ALL_VOCABULARY.slice(0, 20)`) so all **124 N5**, **16 N4**, and **16 N3** vocabulary words now generate unambiguous 4-option Practice drills (total Practice drills expanded to **335**).
+  - Added 5 N5 Sentence Construction drills (**2 → 7**), enriched N5 lessons (**16 → 21** exercises + examples/seeds), added lightweight search & topic filters in the Practice Study Bank, and ensured deduplicated FSRS enrollment for `rev-*` lesson seeds vs. domain cards.
+- **Validation & Transparency (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `README.md`):** Added automated checks verifying counts, legacy ID preservation, valid kana readings, zero duplicate headwords, unique non-ambiguous exercise options, and FSRS review enrollment. Explicitly framed entries as N5-oriented (Phase 5A batch).
+
+---
+
 ## Phase 4 — Intelligent Spaced Repetition Engine (`ts-fsrs` Integrated)
 
 **Date:** 2026-12-16  

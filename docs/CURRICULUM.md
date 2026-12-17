@@ -91,3 +91,36 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 3. **Independent Practice** — Level-filtered Practice Studio drills, Timed Kana Recall, Reading comprehension passages, and Practical Communication (Speaking, Listening, Writing).
 4. **Spaced Revision** — Review Sanctuary deck populated from completed lessons.
 5. **JLPT Examination Practice** — Dedicated timed N5, N4, and N3 Mock Assessments housed separately inside Profile so everyday learning stays encouraging and exam-free.
+
+---
+
+## 6. Phase 5A — N5 Curriculum Expansion & Educational Quality
+
+**Phase 5A** focuses on educational depth and practical coverage for the JLPT N5 tier while strictly preserving all legacy IDs, learner progress, Supabase schemas, and FSRS review schedules. Content is authored against Japan Foundation *Irodori* & *Minato*, *NHK WORLD-JAPAN Easy Japanese*, and official JLPT N5 sample formats without copying commercial textbooks or external decks.
+
+### Previous vs. New N5 Content Counts
+
+| Educational Domain | Previous Count | New Phase 5A Count | Total Across Foundation → N3 |
+| :--- | :---: | :---: | :---: |
+| **N5 Vocabulary Bank (`src/data/vocabulary/n5.ts`)** | 18 | **124** (+106) | **176** (Foundation 20, N5 124, N4 16, N3 16) |
+| **N5 Grammar Patterns (`src/data/grammar/n5.ts`)** | 6 | **20** (+14) | **37** (Foundation 5, N5 20, N4 6, N3 6) |
+| **N5 Grammar Practice Questions** | 6 | **40** (+34) | **57** |
+| **Practice Studio — N5 Vocabulary Drills** | 0 *(bug fixed)* | **124** | **176** |
+| **Practice Studio — N5 Sentence Construction** | 2 | **7** (+5) | **12** |
+| **N5 Learning Journey Exercises (`curriculum/n5`)** | 16 | **21** (+5) | 36 playable lessons total (8 N5) |
+
+> **Audit Fix:** Discovered and fixed a truncation slice (`ALL_VOCABULARY.slice(0, 20)`) in `src/data/practiceData.ts` that previously hid all N5, N4, and N3 vocabulary items from Practice Studio drills, and added unique-meaning distractor selection plus a Study Bank search/topic filter in `PracticeView.tsx`.
+
+### Covered N5-Oriented Categories
+
+- **Vocabulary (12 thematic groups):** Greetings & Introductions, Family & People, Numbers/Dates & Time, Food & Drinks, Places & Transportation, College & School, Everyday Activities & Hobbies, Common Verbs, Adjectives (`い`/`な`), Shopping & Daily Necessities, Weather & Seasons, and Question Words & Expressions.
+- **Grammar (20 core patterns):** Action vs. static location (`で` vs `に`), existence (`あります`/`います`), object/direction/accompaniment/addition (`を・へ・と・も`), range & duration (`〜から 〜まで`), non-exhaustive listing (`や・など`), polite verb tenses (`ます/ません/ました/ませんでした`), invitations & offers (`ましょう/ませんか/ましょうか`), polite requests & negative requests (`てください`, `ないでください`), ongoing state (`ています`), desire (`たいです` & `がほしい`), noun past/negative (`じゃありません/でした`), adjective conjugations & linking (`くて/で`), question words (`いくら/どの/どれ`), spatial positions (`上・下・中・前・後ろ・隣`), essential counters (`人・枚・本・つ・時間`), preferences & ability (`が好き・嫌い・上手・下手`), sentence connectors (`て-sequence`, reason `から`, contrast `が`), and comparisons & negative frequency adverbs (`より・一番・あまり〜ません`).
+
+### Classification & Scope Transparency Notes
+
+- **N5-Oriented Framing:** Because official JLPT administrators do not publish exhaustive official N5 vocabulary lists, all Phase 5A entries are classified as **N5-oriented / commonly associated with beginner N5 study**, not an official JLPT inventory.
+- **Honest Completeness Note:** Expanding from 18 to 124 N5-oriented words is a focused **Phase 5A batch**—broad beginner N5 proficiency typically involves ~700–800 lexical items. Further batches will continue expanding N5, N4, and N3 depth.
+- **Pedagogical & Boundary Notes:**
+  - N5 vocabulary verbs are presented in polite `-masu` form (`来ます`, `書きます`, `待ちます`) so beginners can speak politely immediately, while dictionary/te/nai stems are explicitly taught in grammar patterns (`ないでください`, `てください`) and N4 transitions.
+  - Boundary items such as `携帯電話` (mobile phone), `ので` vs `から` (subtle reason), and `〜より〜のほうが` appear in beginner curricula across both late N5 and early N4; KOTO introduces high-utility polite survival usages in N5 while reserving multi-clause nuances and conditionals for N4 Kyoto.
+

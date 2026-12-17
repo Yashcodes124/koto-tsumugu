@@ -197,9 +197,18 @@ export function isCatalogItemAlreadyEnrolled(
     const existingItem = REVIEW_CATALOG_MAP.get(existingId);
     if (!existingItem) continue;
     if (normalizeJapaneseKey(existingItem.japanese) !== targetKey) continue;
+    const candidateSenses = candidate.english
+      .split('/')
+      .map((s) => s.trim().toLowerCase());
+    const existingSenses = existingItem.english
+      .split('/')
+      .map((s) => s.trim().toLowerCase());
+    const sharesMeaning = candidateSenses.some((sense) =>
+      existingSenses.includes(sense)
+    );
     if (
       existingItem.contentType === candidate.contentType ||
-      (existingItem.lessonId && existingItem.english === candidate.english)
+      (existingItem.lessonId && sharesMeaning)
     ) {
       return true;
     }

@@ -25,6 +25,7 @@ export const N5_LESSONS: LessonDefinition[] = [
       { id: 'ex-n5p1', japanese: '図書館で 勉強します', romaji: 'toshokan de benkyō shimasu', english: 'I study at the library.', note: 'で = location of active event.', audioText: 'としょかんでべんきょうします' },
       { id: 'ex-n5p2', japanese: '七時に 起きます', romaji: 'shichiji ni okimasu', english: 'I wake up at 7:00.', note: 'に = exact clock time.', audioText: 'しちじにおきます' },
       { id: 'ex-n5p3', japanese: '友達と 映画を見ます', romaji: 'tomodachi to eiga o mimasu', english: 'I watch a movie with a friend.', note: 'と = together with.', audioText: 'ともだちとえいがをみます' },
+      { id: 'ex-n5p4', japanese: '九時から 五時まで 働きます', romaji: 'kuji kara goji made hatarakimasu', english: 'I work from nine to five.', note: 'から (from) 〜 まで (until).', audioText: 'くじからごじまではたらきます' },
     ],
     exercises: [
       {
@@ -57,6 +58,21 @@ export const N5_LESSONS: LessonDefinition[] = [
         correctOptionId: 'a',
         explanation: 'Specific clock times take に (五時に).',
       },
+      {
+        id: 'n5p-3',
+        kind: 'particle_fill',
+        phase: 'assessment',
+        prompt: 'Complete the range: "Class is from 9:00 A.M. to noon."',
+        japaneseCue: '授業は 九時 [ ？ ] 十二時までです。',
+        options: [
+          { id: 'a', label: 'から', sublabel: 'starting point (from)' },
+          { id: 'b', label: 'まで', sublabel: 'ending point (until)' },
+          { id: 'c', label: 'へ', sublabel: 'direction' },
+          { id: 'd', label: 'を', sublabel: 'direct object' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'から marks the start time ("from nine") before 十二時まで ("until twelve").',
+      },
     ],
     reviewSeeds: [
       {
@@ -67,6 +83,16 @@ export const N5_LESSONS: LessonDefinition[] = [
         category: 'particle',
         exampleSentence: '電車で 学校へ 行きます。',
         exampleEnglish: 'I go to school by train.',
+        lessonId: 'particle-exercises',
+      },
+      {
+        id: 'rev-kara-made',
+        japanese: '〜から 〜まで',
+        romaji: '...kara ...made',
+        english: 'From ~ to / until ~ (Time & Place)',
+        category: 'grammar',
+        exampleSentence: '九時から 五時まで 仕事です。',
+        exampleEnglish: 'Work is from nine to five.',
         lessonId: 'particle-exercises',
       },
     ],
@@ -94,6 +120,7 @@ export const N5_LESSONS: LessonDefinition[] = [
     examples: [
       { id: 'ex-sc1', japanese: '土曜日に カフェで コーヒーを 飲みます', romaji: 'doyōbi ni kafe de kōhī o nomimasu', english: 'On Saturday I drink coffee at a café.', note: 'Time → Place → Object → Verb.', audioText: 'どようびにカフェでコーヒーをのみます' },
       { id: 'ex-sc2', japanese: 'あした 友達と 映画を 見ます', romaji: 'ashita tomodachi to eiga o mimasu', english: 'Tomorrow I will watch a movie with a friend.', note: 'Relative words like あした do not take に.', audioText: 'あしたともだちとえいがをみます' },
+      { id: 'ex-sc3', japanese: '私は 日本の音楽が 大好きです', romaji: 'watashi wa Nihon no ongaku ga daisuki desu', english: 'I love Japanese music.', note: 'Preference words mark the target with が.', audioText: 'わたしはにほんのおんがくがだいすきです' },
     ],
     exercises: [
       {
@@ -101,7 +128,7 @@ export const N5_LESSONS: LessonDefinition[] = [
         kind: 'sentence_build',
         phase: 'practice',
         prompt: 'Build: "I study Japanese at the library."',
-        wordTiles: ['図書館で', '日本語を', '勉強します', '電車に'],
+        wordTiles: ['図書館で', '日本語を', '勉強します', '電車は'],
         correctSequence: ['図書館で', '日本語を', '勉強します'],
         explanation: 'Place で + Object を + Verb creates natural N5 order.',
       },
@@ -113,6 +140,15 @@ export const N5_LESSONS: LessonDefinition[] = [
         wordTiles: ['日曜日に', '電車で', '京都へ', '行きます', '食べます'],
         correctSequence: ['日曜日に', '電車で', '京都へ', '行きます'],
         explanation: 'Time (日曜日に) + Means (電車で) + Destination (京都へ) + Verb (行きます).',
+      },
+      {
+        id: 'sc-3',
+        kind: 'sentence_build',
+        phase: 'assessment',
+        prompt: 'Build: "My younger brother likes fruit."',
+        wordTiles: ['弟は', '果物が', '好きです', 'を'],
+        correctSequence: ['弟は', '果物が', '好きです'],
+        explanation: '好きです (to like) pairs with particle が rather than を.',
       },
     ],
     reviewSeeds: [
@@ -152,6 +188,7 @@ export const N5_LESSONS: LessonDefinition[] = [
       { id: 'ex-vc1', japanese: 'ゆっくり 話してください', romaji: 'yukkuri hanashite kudasai', english: 'Please speak slowly.', note: '話す → 話して + ください.', audioText: 'ゆっくりはなしてください' },
       { id: 'ex-vc2', japanese: '今、音楽を 聞いています', romaji: 'ima, ongaku o kiite imasu', english: 'I am listening to music right now.', note: '聞く → 聞いて + います.', audioText: 'いまおんがくをきいています' },
       { id: 'ex-vc3', japanese: '一緒に行きましょう', romaji: 'issho ni ikimashō', english: 'Let’s go together!', note: '〜ましょう invites warmly.', audioText: 'いっしょにいきましょう' },
+      { id: 'ex-vc4', japanese: 'ここで写真を 撮らないでください', romaji: 'koko de shashin o toranaide kudasai', english: 'Please do not take photos here.', note: '〜ないでください politely asks someone not to do ~.', audioText: 'ここでしゃしんをとらないでください' },
     ],
     exercises: [
       {
@@ -184,6 +221,21 @@ export const N5_LESSONS: LessonDefinition[] = [
         correctOptionId: 'a',
         explanation: 'て-form + います expresses an action in progress right now.',
       },
+      {
+        id: 'vc-3',
+        kind: 'multiple_choice',
+        phase: 'assessment',
+        prompt: 'Politely ask passengers not to use mobile phones inside the train (使う):',
+        japaneseCue: '電車の中で携帯電話を [ ？ ]。',
+        options: [
+          { id: 'a', label: '使わないでください' },
+          { id: 'b', label: '使ってください' },
+          { id: 'c', label: '使いませんでした' },
+          { id: 'd', label: '使いたいです' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Use the ない-form + でください for polite negative requests: 使わないでください.',
+      },
     ],
     reviewSeeds: [
       {
@@ -194,6 +246,16 @@ export const N5_LESSONS: LessonDefinition[] = [
         category: 'grammar',
         exampleSentence: 'ゆっくり 話してください。',
         exampleEnglish: 'Please speak slowly.',
+        lessonId: 'n5-verb-conjugations',
+      },
+      {
+        id: 'rev-naide-kudasai',
+        japanese: '〜ないでください',
+        romaji: '...naide kudasai',
+        english: 'Please do not do ~',
+        category: 'grammar',
+        exampleSentence: 'ここで 写真を撮らないでください。',
+        exampleEnglish: 'Please do not take photos here.',
         lessonId: 'n5-verb-conjugations',
       },
     ],
@@ -222,6 +284,7 @@ export const N5_LESSONS: LessonDefinition[] = [
       { id: 'ex-am1', japanese: 'きのうは 寒くなかったです', romaji: 'kinō wa samukunakatta desu', english: 'Yesterday was not cold.', note: '寒い → 寒くなかったです.', audioText: 'きのうはさむくなかったです' },
       { id: 'ex-am2', japanese: '天気が よかったです', romaji: 'tenki ga yokatta desu', english: 'The weather was good.', note: 'いい → よかった.', audioText: 'てんきがよかったです' },
       { id: 'ex-am3', japanese: 'ここは 静かで 便利です', romaji: 'koko wa shizuka de benri desu', english: 'Here is quiet and convenient.', note: 'な-adj links with で.', audioText: 'ここはしずかでべんりです' },
+      { id: 'ex-am4', japanese: '昨日のテストは あまり 難しくなかったです', romaji: 'kinō no tesuto wa amari muzukashikunakatta desu', english: 'Yesterday’s test was not very difficult.', note: 'あまり always pairs with a negative.', audioText: 'きのうのテストはあまりむずかしくなかったです' },
     ],
     exercises: [
       {
@@ -253,6 +316,21 @@ export const N5_LESSONS: LessonDefinition[] = [
         ],
         correctOptionId: 'a',
         explanation: 'Drop final い and add くて to link い-adjectives: 安くて おいしいです.',
+      },
+      {
+        id: 'am-3',
+        kind: 'multiple_choice',
+        phase: 'assessment',
+        prompt: 'Complete the sentence with あまり: "My town is not very busy/lively."',
+        japaneseCue: '私の町は あまり [ ？ ]。',
+        options: [
+          { id: 'a', label: 'にぎやかじゃありません' },
+          { id: 'b', label: 'にぎやかです' },
+          { id: 'c', label: 'にぎやかでした' },
+          { id: 'd', label: 'にぎやかだ' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'あまり ("not very") always requires a negative ending such as じゃありません.',
       },
     ],
     reviewSeeds: [
@@ -495,6 +573,7 @@ export const N5_LESSONS: LessonDefinition[] = [
     examples: [
       { id: 'ex-rl1', japanese: '雨が降ったので、図書館へ行きました', romaji: 'ame ga futta node, toshokan e ikimashita', english: 'Because it rained, I went to the library.', note: 'ので connects cause to result.', audioText: 'あめがふったのでとしょかんへいきました' },
       { id: 'ex-rl2', japanese: '駅まで歩いて十分ぐらいです', romaji: 'eki made aruite juppun gurai desu', english: 'It is about 10 minutes on foot to the station.', note: 'ぐらい means "approximately".', audioText: 'えきまであるいてじゅっぷんぐらいです' },
+      { id: 'ex-rl3', japanese: 'バスより 地下鉄のほうが 速いです', romaji: 'basu yori chikatetsu no hō ga hayai desu', english: 'The subway is faster than the bus.', note: 'A より B のほうが compares two options cleanly.', audioText: 'バスよりちかてつのほうがはやいです' },
     ],
     exercises: [
       {
@@ -526,6 +605,21 @@ export const N5_LESSONS: LessonDefinition[] = [
         ],
         correctOptionId: 'a',
         explanation: 'やすみですから means "because it is a day off / holiday".',
+      },
+      {
+        id: 'n5rl-3',
+        kind: 'multiple_choice',
+        phase: 'assessment',
+        prompt: 'Complete the comparison: "Autumn is cooler (涼しい) than summer."',
+        japaneseCue: '秋は 夏 [ ？ ] 涼しいです。',
+        options: [
+          { id: 'a', label: 'より' },
+          { id: 'b', label: 'から' },
+          { id: 'c', label: 'まで' },
+          { id: 'd', label: 'で' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Use [Baseline] より to compare two items ("cooler than summer").',
       },
     ],
     reviewSeeds: [

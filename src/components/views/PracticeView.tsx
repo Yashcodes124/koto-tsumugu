@@ -111,6 +111,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
   const [trackFilter, setTrackFilter] = useState<TrackFilter>('All');
   const [showStudyGuide, setShowStudyGuide] = useState(false);
+  const [studySearch, setStudySearch] = useState('');
+  const [studyTopicFilter, setStudyTopicFilter] = useState<string>('All');
 
   // Drill state (vocab / grammar / kanji / sentence)
   const [index, setIndex] = useState(0);
@@ -182,15 +184,44 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     filteredWritingPrompts[0] ??
     WRITING_PROMPTS[0];
 
-  const filteredStudyVocab = useMemo(() => {
-    if (trackFilter === 'All') return ALL_VOCABULARY;
-    return ALL_VOCABULARY.filter((v) => v.track === trackFilter);
+  const studyTopics = useMemo(() => {
+    const base =
+      trackFilter === 'All'
+        ? ALL_VOCABULARY
+        : ALL_VOCABULARY.filter((v) => v.track === trackFilter);
+    return ['All', ...Array.from(new Set(base.map((v) => v.topic)))];
   }, [trackFilter]);
 
+  const filteredStudyVocab = useMemo(() => {
+    const q = studySearch.trim().toLowerCase();
+    return ALL_VOCABULARY.filter((v) => {
+      if (trackFilter !== 'All' && v.track !== trackFilter) return false;
+      if (studyTopicFilter !== 'All' && v.topic !== studyTopicFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        v.japanese.toLowerCase().includes(q) ||
+        v.reading.toLowerCase().includes(q) ||
+        v.romaji.toLowerCase().includes(q) ||
+        v.english.toLowerCase().includes(q) ||
+        v.topic.toLowerCase().includes(q)
+      );
+    });
+  }, [trackFilter, studyTopicFilter, studySearch]);
+
   const filteredStudyGrammar = useMemo(() => {
-    if (trackFilter === 'All') return ALL_GRAMMAR;
-    return ALL_GRAMMAR.filter((g) => g.track === trackFilter);
-  }, [trackFilter]);
+    const q = studySearch.trim().toLowerCase();
+    return ALL_GRAMMAR.filter((g) => {
+      if (trackFilter !== 'All' && g.track !== trackFilter) return false;
+      if (!q) return true;
+      return (
+        g.pattern.toLowerCase().includes(q) ||
+        g.meaning.toLowerCase().includes(q) ||
+        g.explanation.toLowerCase().includes(q)
+      );
+    });
+  }, [trackFilter, studySearch]);
 
   const resetDrillState = () => {
     setIndex(0);
@@ -204,6 +235,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const handleSwitchCategory = (nextCat: PracticeCategory) => {
     setCategory(nextCat);
     setShowStudyGuide(false);
+    setStudySearch('');
+    setStudyTopicFilter('All');
     if (nextCat === 'kanji' && trackFilter === 'Foundation') {
       setTrackFilter('All');
     }
@@ -212,6 +245,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   const handleSelectTrackFilter = (nextTrack: TrackFilter) => {
     setTrackFilter(nextTrack);
+    setStudyTopicFilter('All');
     resetDrillState();
   };
 
@@ -421,63 +455,105 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF2F9] pb-4">
             <div>
               <p className="text-xs font-semibold text-[#2563EB]">
-                Structured Curriculum Reference · {trackFilter}
+                Structured Curriculum Reference · {trackFilter} ·{' '}
+                {category === 'vocabulary'
+                  ? `${filteredStudyVocab.length} words`
+                  : category === 'grammar'
+                    ? `${filteredStudyGrammar.length} patterns`
+                    : `${filteredKanji.length} Kanji`}
               </p>
               <h2 className="mt-0.5 font-display text-xl font-extrabold text-[#172033]">
                 {activeMeta.label} Bank ({activeMeta.japanese})
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowStudyGuide(false)}
-              className="btn-tactile-indigo inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 py-1.5 font-display text-xs font-bold"
-            >
-              <span>Practice Drills</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {(category === 'vocabulary' || category === 'grammar') && (
+                <input
+                  type="search"
+                  value={studySearch}
+                  onChange={(e) => setStudySearch(e.target.value)}
+                  placeholder={
+                    category === 'vocabulary'
+                      ? 'Search Japanese, reading, English...'
+                      : 'Search pattern or meaning...'
+                  }
+                  aria-label={`Search ${activeMeta.label} bank`}
+                  className="min-h-[38px] w-56 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3 py-1.5 text-xs font-medium text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setShowStudyGuide(false)}
+                className="btn-tactile-indigo inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 py-1.5 font-display text-xs font-bold"
+              >
+                <span>Practice Drills</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {category === 'vocabulary' && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredStudyVocab.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4 flex flex-col justify-between gap-2"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] font-bold text-[#2563EB]">
-                          {item.track} · {item.topic}
-                        </span>
-                        <p className="mt-0.5 font-sans text-xl font-extrabold text-[#172033]">
-                          {item.japanese}
-                        </p>
-                        <p className="text-xs font-semibold text-[#64748B]">
-                          {item.reading} · <span className="font-mono">{item.romaji}</span>
-                        </p>
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-1.5">
+                {studyTopics.map((topic) => {
+                  const active = studyTopicFilter === topic;
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => setStudyTopicFilter(topic)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-[#2563EB] text-white'
+                          : 'border border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredStudyVocab.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4 flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-bold text-[#2563EB]">
+                            {item.track} · {item.topic}
+                          </span>
+                          <p className="mt-0.5 font-sans text-xl font-extrabold text-[#172033]">
+                            {item.japanese}
+                          </p>
+                          <p className="text-xs font-semibold text-[#64748B]">
+                            {item.reading} · <span className="font-mono">{item.romaji}</span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Play ${item.japanese}`}
+                          onClick={() => speakJapanese(item.audioText)}
+                          className="rounded-lg border border-[#DCE4F0] bg-white p-2 text-[#2563EB] hover:bg-[#EFF6FF]"
+                        >
+                          <Volume2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`Play ${item.japanese}`}
-                        onClick={() => speakJapanese(item.audioText)}
-                        className="rounded-lg border border-[#DCE4F0] bg-white p-2 text-[#2563EB] hover:bg-[#EFF6FF]"
-                      >
-                        <Volume2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      <p className="mt-2 font-display text-sm font-bold text-[#172033]">
+                        {item.english}
+                      </p>
                     </div>
-                    <p className="mt-2 font-display text-sm font-bold text-[#172033]">
-                      {item.english}
-                    </p>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-xs">
+                      <p className="font-sans font-bold text-[#172033]">
+                        {item.exampleSentence}
+                      </p>
+                      <p className="mt-0.5 text-[#64748B]">{item.exampleEnglish}</p>
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-xs">
-                    <p className="font-sans font-bold text-[#172033]">
-                      {item.exampleSentence}
-                    </p>
-                    <p className="mt-0.5 text-[#64748B]">{item.exampleEnglish}</p>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 

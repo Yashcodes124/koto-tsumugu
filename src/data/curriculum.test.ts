@@ -20,18 +20,23 @@ import {
   type KanaDrillMode,
 } from './kana/kanaExercises';
 import { LESSONS, WORLD_REGIONS } from './curriculum';
-import { ALL_VOCABULARY } from './vocabulary';
-import { ALL_GRAMMAR } from './grammar';
+import { ALL_VOCABULARY, N5_VOCABULARY } from './vocabulary';
+import { ALL_GRAMMAR, N5_GRAMMAR } from './grammar';
 import { ALL_KANJI } from './kanji';
+import { PRACTICE_QUESTIONS } from './practiceData';
 import { READING_PASSAGES } from './reading';
 import { LISTENING_DIALOGUES } from './listening';
 import { PRACTICAL_SPEAKING_SCENARIOS } from './speaking';
 import { WRITING_PROMPTS } from './writing';
 import { JLPT_MOCK_EXAMS } from './jlpt/mockExams';
+import { getCatalogItemsByDomain, REVIEW_CATALOG_MAP } from '../utils/reviewCatalog';
 import {
   computeSkillMasterySummary,
   createInitialProgress,
+  enrollDomainItems,
   recordJlptMockResult,
+  recordLessonCompletion,
+  recordReviewResult,
   recordSkillAttempt,
   toggleKanaMastery,
 } from '../utils/progression';
@@ -155,8 +160,10 @@ test('All 36 Foundation-to-N3 lessons are playable with valid ordering, exercise
 });
 
 test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writing, and JLPT banks are valid', () => {
-  assert.ok(ALL_VOCABULARY.length >= 70);
-  assert.ok(ALL_GRAMMAR.length >= 23);
+  assert.ok(N5_VOCABULARY.length >= 100, `Expected >= 100 N5 vocabulary items, got ${N5_VOCABULARY.length}`);
+  assert.ok(N5_GRAMMAR.length >= 18, `Expected >= 18 N5 grammar patterns, got ${N5_GRAMMAR.length}`);
+  assert.ok(ALL_VOCABULARY.length >= 150);
+  assert.ok(ALL_GRAMMAR.length >= 35);
   assert.equal(ALL_KANJI.length, 90);
   assert.equal(READING_PASSAGES.length, 4);
   assert.equal(LISTENING_DIALOGUES.length, 12);
@@ -246,4 +253,177 @@ test('8-domain Skill Mastery tracking and JSONB cloud migration preserve all rec
   assert.equal(sanitized.xp, 40);
   assert.ok(sanitized.skillMastery);
   assert.equal(sanitized.skillMastery.kanaMasteredIds.length, 0);
+});
+
+test('Phase 5A N5 vocabulary & grammar preserve legacy IDs and have zero duplicates or invalid fields', () => {
+  const legacyVocabIds = [
+    'voc-n5-densha',
+    'voc-n5-toshokan',
+    'voc-n5-byouin',
+    'voc-n5-shigoto',
+    'voc-n5-benkyou',
+    'voc-n5-tenki',
+    'voc-n5-kippu',
+    'voc-n5-kaimono',
+    'voc-n5-kazoku',
+    'voc-n5-ryouri',
+    'voc-n5-jikan',
+    'voc-n5-shashin',
+    'voc-n5-isogashii',
+    'voc-n5-shizuka',
+    'voc-n5-benri',
+    'voc-n5-kaerimasu',
+    'voc-n5-tsukurimasu',
+    'voc-n5-wakarimasu',
+  ];
+  const vocabIdSet = new Set(ALL_VOCABULARY.map((v) => v.id));
+  assert.equal(vocabIdSet.size, ALL_VOCABULARY.length, 'Duplicate vocabulary ID detected');
+  for (const legacyId of legacyVocabIds) {
+    assert.ok(vocabIdSet.has(legacyId), `Missing preserved N5 vocab ID ${legacyId}`);
+  }
+
+  const seenJapanese = new Set<string>();
+  const n5EnglishSet = new Set<string>();
+  const kanaReadingPattern = /^[\u3040-\u309F\u30A0-\u30FFー・\s]+$/;
+
+  for (const entry of ALL_VOCABULARY) {
+    assert.ok(['Foundation', 'N5', 'N4', 'N3'].includes(entry.track), `Invalid track on ${entry.id}`);
+    assert.ok(entry.topic.trim().length > 0, `Missing topic on ${entry.id}`);
+    assert.ok(entry.japanese.trim().length > 0, `Missing japanese on ${entry.id}`);
+    assert.ok(kanaReadingPattern.test(entry.reading.trim()), `Invalid kana reading "${entry.reading}" on ${entry.id}`);
+    assert.ok(entry.romaji.trim().length > 0, `Missing romaji on ${entry.id}`);
+    assert.ok(entry.english.trim().length > 0, `Missing english on ${entry.id}`);
+    assert.ok(entry.exampleSentence.trim().length > 0, `Missing exampleSentence on ${entry.id}`);
+    assert.ok(entry.exampleRomaji.trim().length > 0, `Missing exampleRomaji on ${entry.id}`);
+    assert.ok(entry.exampleEnglish.trim().length > 0, `Missing exampleEnglish on ${entry.id}`);
+    assert.ok(entry.audioText.trim().length > 0, `Missing audioText on ${entry.id}`);
+
+    const headKey = entry.japanese.trim();
+    assert.ok(!seenJapanese.has(headKey), `Duplicate Japanese vocabulary headword: ${headKey}`);
+    seenJapanese.add(headKey);
+  }
+
+  for (const entry of N5_VOCABULARY) {
+    assert.equal(entry.track, 'N5');
+    const enKey = entry.english.trim().toLowerCase();
+    assert.ok(!n5EnglishSet.has(enKey), `Duplicate N5 English translation "${entry.english}" on ${entry.id}`);
+    n5EnglishSet.add(enKey);
+  }
+
+  const legacyGrammarIds = [
+    'gram-n5-particles-de-ni',
+    'gram-n5-imasu-arimasu',
+    'gram-n5-adj-conj',
+    'gram-n5-te-kudasai',
+    'gram-n5-te-iru',
+    'gram-n5-tai',
+  ];
+  const grammarIdSet = new Set(ALL_GRAMMAR.map((g) => g.id));
+  assert.equal(grammarIdSet.size, ALL_GRAMMAR.length, 'Duplicate grammar ID detected');
+  for (const legacyId of legacyGrammarIds) {
+    assert.ok(grammarIdSet.has(legacyId), `Missing preserved N5 grammar ID ${legacyId}`);
+  }
+
+  const seenQuestionIds = new Set<string>();
+  for (const g of ALL_GRAMMAR) {
+    assert.ok(['Foundation', 'N5', 'N4', 'N3'].includes(g.track), `Invalid track on grammar ${g.id}`);
+    assert.ok(g.pattern.trim().length > 0, `Missing pattern on ${g.id}`);
+    assert.ok(g.meaning.trim().length > 0, `Missing meaning on ${g.id}`);
+    assert.ok(g.formation.trim().length > 0, `Missing formation on ${g.id}`);
+    assert.ok(g.explanation.trim().length > 0, `Missing explanation on ${g.id}`);
+    assert.ok(g.examples.length >= 2, `Expected >= 2 examples on ${g.id}`);
+    assert.ok(g.commonMistakes.length >= 1, `Expected >= 1 commonMistakes on ${g.id}`);
+    assert.ok(g.practiceQuestions.length >= 1, `Expected >= 1 practiceQuestions on ${g.id}`);
+    if (g.track === 'N5') {
+      assert.ok(g.practiceQuestions.length >= 2, `Expected >= 2 practiceQuestions on N5 grammar ${g.id}`);
+    }
+
+    for (const ex of g.examples) {
+      assert.ok(ex.japanese.trim().length > 0 && ex.romaji.trim().length > 0 && ex.english.trim().length > 0);
+    }
+    for (const q of g.practiceQuestions) {
+      assert.ok(!seenQuestionIds.has(q.id), `Duplicate grammar question ID ${q.id}`);
+      seenQuestionIds.add(q.id);
+      assert.equal(q.options.length, 4, `Expected 4 options on grammar question ${q.id}`);
+      const optIds = new Set(q.options.map((o) => o.id));
+      const optLabels = new Set(q.options.map((o) => o.label.trim().toLowerCase()));
+      assert.equal(optIds.size, 4, `Duplicate option ID in ${q.id}`);
+      assert.equal(optLabels.size, 4, `Ambiguous/duplicate option label in ${q.id}`);
+      assert.ok(optIds.has(q.correctOptionId), `Missing correctOptionId in ${q.id}`);
+      assert.ok(q.explanation.trim().length > 0, `Missing explanation on ${q.id}`);
+    }
+  }
+});
+
+test('Practice drills, Review Catalog, and FSRS scheduling integrate all expanded N5 content without duplicates', () => {
+  const n5VocabDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'vocabulary' && q.track === 'N5'
+  );
+  const n5GrammarDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'grammar' && q.track === 'N5'
+  );
+  const n5SentenceDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'sentence' && q.track === 'N5'
+  );
+
+  assert.equal(n5VocabDrills.length, N5_VOCABULARY.length);
+  assert.ok(n5GrammarDrills.length >= N5_GRAMMAR.length * 2);
+  assert.ok(n5SentenceDrills.length >= 6);
+
+  // Every choice question across all Practice categories must have unambiguous options
+  for (const q of PRACTICE_QUESTIONS) {
+    assert.ok(q.explanation.trim().length > 0, `Missing explanation on ${q.id}`);
+    if (q.kind === 'choice') {
+      const opts = q.options ?? [];
+      assert.equal(opts.length, 4, `Expected 4 options in ${q.id}`);
+      const labels = new Set(opts.map((o) => o.label.trim().toLowerCase()));
+      assert.equal(labels.size, opts.length, `Duplicate choice label in ${q.id}`);
+      assert.ok(
+        opts.some((o) => o.id === q.correctOptionId),
+        `Invalid correctOptionId in ${q.id}`
+      );
+    } else {
+      assert.ok(q.wordTiles && q.correctSequence && q.correctSequence.length >= 2);
+      for (const token of q.correctSequence) {
+        assert.ok(q.wordTiles.includes(token), `Missing tile ${token} in ${q.id}`);
+      }
+    }
+  }
+
+  // Review catalog exposes every N5 vocabulary and grammar entry
+  const n5VocabCatalog = getCatalogItemsByDomain('vocabulary', 'N5');
+  const n5GrammarCatalog = getCatalogItemsByDomain('grammar', 'N5');
+  for (const v of N5_VOCABULARY) {
+    assert.ok(n5VocabCatalog.some((c) => c.id === `vocab:${v.id}`), `Missing vocab:${v.id} in REVIEW_CATALOG`);
+  }
+  for (const g of N5_GRAMMAR) {
+    assert.ok(n5GrammarCatalog.some((c) => c.id === `grammar:${g.id}`), `Missing grammar:${g.id} in REVIEW_CATALOG`);
+  }
+
+  // Lesson completion + batch domain enrollment produces zero duplicate Japanese cards and works with FSRS
+  let state = createInitialProgress();
+  const n5ParticlesLesson = LESSONS.find((l) => l.id === 'particle-exercises');
+  const n5KanjiLesson = LESSONS.find((l) => l.id === 'n5-kanji-foundations');
+  assert.ok(n5ParticlesLesson && n5KanjiLesson);
+  state = recordLessonCompletion(state, n5ParticlesLesson, 3, 3).progress;
+  state = recordLessonCompletion(state, n5KanjiLesson, 2, 2).progress;
+  state = enrollDomainItems(state, 'vocabulary', 'N5', 40).progress;
+  state = enrollDomainItems(state, 'grammar', 'N5', 20).progress;
+
+  const enrolledJapanese = new Set<string>();
+  for (const cardId of Object.keys(state.reviewEntries)) {
+    const item = REVIEW_CATALOG_MAP.get(cardId);
+    assert.ok(item, `Missing catalog item for ${cardId}`);
+    const key = `${item.contentType}:${item.japanese.replace(/[\s〜~・。、「」]/g, '')}`;
+    assert.ok(!enrolledJapanese.has(key), `Duplicate enrolled review card detected: ${key} (${cardId})`);
+    enrolledJapanese.add(key);
+  }
+  // Ensure rev-daigaku (university) prevented vocab:voc-n5-daigaku duplicate
+  assert.ok(!state.reviewEntries['vocab:voc-n5-daigaku'] || !state.reviewEntries['rev-daigaku']);
+
+  const sampleCardId = 'vocab:voc-n5-maishuu';
+  assert.ok(state.reviewEntries[sampleCardId], 'Expected newly added N5 vocab item to enroll');
+  const reviewed = recordReviewResult(state, sampleCardId, 3);
+  assert.equal(reviewed.reviewEntries[sampleCardId].fsrs?.reps, 1);
+  assert.ok(reviewed.reviewEntries[sampleCardId].fsrs);
 });
