@@ -124,3 +124,25 @@ KOTO separates five distinct study modes so learners always know what kind of sk
   - N5 vocabulary verbs are presented in polite `-masu` form (`来ます`, `書きます`, `待ちます`) so beginners can speak politely immediately, while dictionary/te/nai stems are explicitly taught in grammar patterns (`ないでください`, `てください`) and N4 transitions.
   - Boundary items such as `携帯電話` (mobile phone), `ので` vs `から` (subtle reason), and `〜より〜のほうが` appear in beginner curricula across both late N5 and early N4; KOTO introduces high-utility polite survival usages in N5 while reserving multi-clause nuances and conditionals for N4 Kyoto.
 
+---
+
+## 7. Phase 5B — N5 Kanji, Reading, Listening & Writing Expansion
+
+**Phase 5B** completes the beginner N5 core across the remaining four domains—**Kanji, Reading, Listening, and Writing**—while preserving all Phase 5A gains, legacy IDs, learner progress, Supabase schemas, and `ts-fsrs` review schedules.
+
+### Before vs. After Phase 5B Counts
+
+| Educational Domain | Phase 5A Baseline | Phase 5B Count | Total Across Foundation → N3 |
+| :--- | :---: | :---: | :---: |
+| **N5 Kanji (`src/data/kanji/n5.ts`)** | 30 (6 units) | **80** (+50 · 16 units) | **140** (N5 80, N4 30, N3 30) |
+| **N5 Reading Passages (`src/data/reading/index.ts`)** | 1 (2 questions) | **8** (+7 passages · 24 questions) | **11** (Foundation 1, N5 8, N4 1, N3 1) |
+| **N5 Listening Dialogues (`src/data/listening/index.ts`)** | 3 | **10** (+7 dialogues) | **19** (Foundation 3, N5 10, N4 3, N3 3) |
+| **N5 Writing Prompts (`src/data/writing/index.ts`)** | 1 | **6** (+5 prompts) | **11** (Foundation 1, N5 6, N4 2, N3 2) |
+
+### Key Studio Enhancements & Transparency Notes
+
+- **Kanji Center & Tracing (`KanjiStrokeAnimator.tsx`, `strokePaths.ts`):** All 80 N5 Kanji include meanings, On'yomi/Kunyomi, radicals, components, stroke steps, compounds, furigana/romaji/English example sentences, and FSRS Review Catalog entries (`kanji:<id>`). Characters with curated KanjiVG (`CC BY-SA 3.0`) paths render vector stroke playback; remaining characters clearly display the **Guided Sequence** instructional fallback without inventing vector geometry.
+- **Reading Comprehension (`PracticeView.tsx`):** Added **Study Mode** (helpers & glossary open) vs **Challenge Mode** (native text, hidden glossary unless toggled), toggleable Kana/Furigana reading guide, and English + Romaji support across all 8 N5 themes (weekend park trip, university day, morning routine, market shopping, trains & buses, family introduction, weather/seasons, and weekend invitation message).
+- **Listening Lab (`SpeakingView.tsx`):** Added 7 N5 situational dialogues (ordering food, shopping, family photos, campus commute, clinic booking, weekend weather/plans, phone call), clip quick-selector pills, Normal / Slow / Replay playback controls, transcript toggle, and an explicit notice that audio uses the browser's `ja-JP` Web Speech synthesizer rather than native studio recordings.
+- **Guided Writing Studio (`PracticeView.tsx`):** Added 5 N5 prompts (self-introduction, daily routine, family description, neighborhood spot, weekend invitation), clickable useful-vocabulary chips, Japanese punctuation quick-insert buttons, interactive self-check items, and an explicit notice that live keyword cues are structural self-practice indicators rather than automated AI grammar grading.
+

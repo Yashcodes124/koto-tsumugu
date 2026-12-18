@@ -128,7 +128,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   // Reading state
   const [readingId, setReadingId] = useState<string>(READING_PASSAGES[0].id);
+  const [readingMode, setReadingMode] = useState<'study' | 'challenge'>('study');
   const [showReadingRomaji, setShowReadingRomaji] = useState(false);
+  const [showReadingFurigana, setShowReadingFurigana] = useState(false);
+  const [showChallengeGlossary, setShowChallengeGlossary] = useState(false);
   const [readingAnswers, setReadingAnswers] = useState<Record<string, string>>({});
 
   // Writing state
@@ -139,6 +142,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [writingPromptId, setWritingPromptId] = useState<string>(WRITING_PROMPTS[0].id);
   const [compositionText, setCompositionText] = useState('');
   const [showModelAnswer, setShowModelAnswer] = useState(false);
+  const [checkedChecklistItems, setCheckedChecklistItems] = useState<Record<string, boolean>>({});
   const [completedPromptIds, setCompletedPromptIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -356,7 +360,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 font-display text-xs font-bold text-[#B45309] transition-colors hover:border-[#D97706] whitespace-nowrap cursor-pointer"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Dedicated Kanji Center (90 Kanji)</span>
+              <span>Dedicated Kanji Center ({ALL_KANJI.length} Kanji)</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
@@ -639,8 +643,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           {k.meaning}
                         </h3>
                         <p className="text-xs text-[#475569]">
-                          <strong>On:</strong> {k.onyomi.join('・')} ·{' '}
-                          <strong>Kun:</strong> {k.kunyomi.join('・')}
+                          <strong>On:</strong> {k.onyomi.join('・') || '—'} ·{' '}
+                          <strong>Kun:</strong> {k.kunyomi.join('・') || '—'}
                         </p>
                       </div>
                     </div>
@@ -688,9 +692,50 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* READING COMPREHENSION STUDIO */}
       {category === 'reading' ? (
         <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-xs font-semibold text-[#64748B]">
+              {filteredReadingPassages.length} graded passages ({trackFilter})
+            </span>
+            <div className="inline-flex rounded-xl border border-[#DCE4F0] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingMode('study');
+                  setShowReadingFurigana(true);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  readingMode === 'study'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'text-[#475569] hover:text-[#172033]'
+                }`}
+              >
+                Study Mode (Helpers Open)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingMode('challenge');
+                  setShowReadingRomaji(false);
+                  setShowReadingFurigana(false);
+                  setShowChallengeGlossary(false);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  readingMode === 'challenge'
+                    ? 'bg-[#172033] text-white'
+                    : 'text-[#475569] hover:text-[#172033]'
+                }`}
+              >
+                Challenge Mode (Native Text)
+              </button>
+            </div>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {filteredReadingPassages.map((p) => {
               const active = p.id === activePassage.id;
+              const answeredCount = p.questions.filter(
+                (q) => readingAnswers[q.id] !== undefined
+              ).length;
               return (
                 <button
                   key={p.id}
@@ -698,6 +743,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   onClick={() => {
                     setReadingId(p.id);
                     setShowReadingRomaji(false);
+                    setShowChallengeGlossary(false);
                   }}
                   className={`rounded-2xl border-2 p-4 text-left transition-colors ${
                     active
@@ -705,9 +751,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       : 'border-[#DCE4F0] bg-white hover:border-[#94A3B8]'
                   }`}
                 >
-                  <p className="text-xs font-bold text-[#2563EB]">
-                    {p.track} · {p.genre}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#2563EB]">
+                      {p.track} · {p.genre}
+                    </p>
+                    {answeredCount > 0 && (
+                      <span className="font-mono text-[10px] font-bold text-[#16A34A]">
+                        {answeredCount}/{p.questions.length}
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-1 font-display text-sm font-extrabold text-[#172033]">
                     {p.title}
                   </p>
@@ -756,6 +809,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 >
                   Slow
                 </button>
+                {activePassage.furiganaParagraphs && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReadingFurigana((v) => !v)}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      showReadingFurigana
+                        ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]'
+                        : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB]'
+                    }`}
+                  >
+                    <span>{showReadingFurigana ? 'Hide Furigana' : 'Kana Reading'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowReadingRomaji((v) => !v)}
@@ -766,47 +832,72 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   ) : (
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{showReadingRomaji ? 'Hide Support' : 'Reading Support'}</span>
+                  <span>{showReadingRomaji ? 'Hide Support' : 'Translation & Romaji'}</span>
                 </button>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5 space-y-3">
+            <div className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5 space-y-4">
               {activePassage.paragraphs.map((para, i) => (
-                <p
-                  key={i}
-                  className="font-sans text-lg leading-relaxed font-medium text-[#172033]"
-                >
-                  {para}
-                </p>
+                <div key={i} className="space-y-1">
+                  <p className="font-sans text-lg leading-relaxed font-medium text-[#172033]">
+                    {para}
+                  </p>
+                  {showReadingFurigana && activePassage.furiganaParagraphs?.[i] && (
+                    <p className="font-sans text-sm leading-relaxed text-[#2563EB]">
+                      {activePassage.furiganaParagraphs[i]}
+                    </p>
+                  )}
+                </div>
               ))}
               {showReadingRomaji && (
-                <div className="mt-3 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
-                  <strong className="text-[#172033]">Support Guide: </strong>
-                  {activePassage.romajiSummary}
+                <div className="mt-3 space-y-2 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
+                  {activePassage.englishTranslation && (
+                    <p>
+                      <strong className="text-[#172033]">English Meaning: </strong>
+                      {activePassage.englishTranslation}
+                    </p>
+                  )}
+                  <p>
+                    <strong className="text-[#172033]">Romaji Guide: </strong>
+                    {activePassage.romajiSummary}
+                  </p>
                 </div>
               )}
             </div>
 
             {/* Key Glossary */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                Passage Glossary
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {activePassage.glossary.map((g, i) => (
-                  <div
-                    key={i}
-                    className="rounded-xl border border-[#DCE4F0] bg-white px-3 py-2 text-xs"
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Passage Glossary
+                </p>
+                {readingMode === 'challenge' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowChallengeGlossary((v) => !v)}
+                    className="text-xs font-bold text-[#2563EB] hover:underline"
                   >
-                    <span className="font-sans font-bold text-[#172033]">
-                      {g.term}
-                    </span>{' '}
-                    <span className="text-[#2563EB]">({g.reading})</span> —{' '}
-                    <span className="text-[#475569]">{g.meaning}</span>
-                  </div>
-                ))}
+                    {showChallengeGlossary ? 'Hide Glossary' : 'Reveal Glossary Hint'}
+                  </button>
+                )}
               </div>
+              {(readingMode === 'study' || showChallengeGlossary) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {activePassage.glossary.map((g, i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-[#DCE4F0] bg-white px-3 py-2 text-xs"
+                    >
+                      <span className="font-sans font-bold text-[#172033]">
+                        {g.term}
+                      </span>{' '}
+                      <span className="text-[#2563EB]">({g.reading})</span> —{' '}
+                      <span className="text-[#475569]">{g.meaning}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Comprehension Questions */}
@@ -941,7 +1032,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
               <StrokeTracingPad
                 character={selectedKanji.character}
-                readingLabel={`${selectedKanji.onyomi.join('・')} / ${selectedKanji.kunyomi.join('・')}`}
+                readingLabel={`${selectedKanji.onyomi.join('・') || '—'} / ${selectedKanji.kunyomi.join('・') || '—'}`}
                 meaningLabel={`${selectedKanji.meaning} (${selectedKanji.track})`}
                 strokeCount={selectedKanji.strokes}
                 strokeSteps={selectedKanji.strokeSteps}
@@ -1004,6 +1095,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
                     {activeWritingPrompt.scenario}
                   </p>
+                  {activeWritingPrompt.learningObjective && (
+                    <p className="mt-2 text-xs font-medium text-[#1D4ED8]">
+                      <strong>Objective:</strong> {activeWritingPrompt.learningObjective}
+                    </p>
+                  )}
+                  {activeWritingPrompt.instructions && (
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      <strong>Guidance:</strong> {activeWritingPrompt.instructions}
+                    </p>
+                  )}
                 </div>
 
                 {/* Target Patterns */}
@@ -1018,15 +1119,46 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   ))}
                 </div>
 
+                {/* Useful Vocabulary Helper */}
+                {activeWritingPrompt.usefulVocabulary &&
+                  activeWritingPrompt.usefulVocabulary.length > 0 && (
+                    <div className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-3.5 space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        Useful Vocabulary (tap a word to insert into your draft)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeWritingPrompt.usefulVocabulary.map((vocab, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() =>
+                              setCompositionText((prev) => `${prev}${vocab.japanese}`)
+                            }
+                            className="rounded-lg border border-[#DCE4F0] bg-white px-2.5 py-1 text-xs font-medium text-[#172033] hover:border-[#2563EB] hover:text-[#1D4ED8]"
+                          >
+                            <strong className="font-sans">{vocab.japanese}</strong>{' '}
+                            <span className="text-[#2563EB]">({vocab.reading})</span> ·{' '}
+                            <span className="text-[#64748B]">{vocab.english}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                 {/* Writing Input & Live Keyword Check */}
                 <div className="grid gap-5 lg:grid-cols-12">
                   <div className="lg:col-span-7 space-y-2">
-                    <label
-                      htmlFor="koto-writing-input"
-                      className="block text-xs font-bold text-[#334155]"
-                    >
-                      Compose in Japanese (Hiragana, Katakana, or Kanji)
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="koto-writing-input"
+                        className="block text-xs font-bold text-[#334155]"
+                      >
+                        Compose in Japanese (Hiragana, Katakana, or Kanji)
+                      </label>
+                      <span className="text-[11px] text-[#64748B]">
+                        Tip: Use your Japanese IME or insert punctuation below
+                      </span>
+                    </div>
                     <textarea
                       id="koto-writing-input"
                       rows={5}
@@ -1035,6 +1167,23 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       placeholder="ここに日本語で書いてみましょう..."
                       className="w-full rounded-2xl border-2 border-[#DCE4F0] bg-[#F8FAFD] p-4 font-sans text-base text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
                     />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#64748B]">
+                        Punctuation:
+                      </span>
+                      {['。', '、', '？', '！', '「', '」', 'ー', 'っ'].map((mark) => (
+                        <button
+                          key={mark}
+                          type="button"
+                          onClick={() =>
+                            setCompositionText((prev) => `${prev}${mark}`)
+                          }
+                          className="min-h-[28px] min-w-[28px] rounded-md border border-[#DCE4F0] bg-white px-2 py-0.5 font-sans text-xs font-bold text-[#172033] hover:border-[#2563EB]"
+                        >
+                          {mark}
+                        </button>
+                      ))}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
                       <span>{compositionText.trim().length} characters written</span>
                       <span>
@@ -1046,21 +1195,37 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
                   <div className="lg:col-span-5 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4 space-y-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                      Writing Checklist
+                      Interactive Self-Check
                     </p>
                     <ul className="space-y-2 text-xs text-[#334155]">
-                      {activeWritingPrompt.checklist.map((item, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563EB]/10 text-[10px] font-bold text-[#2563EB]">
-                            {i + 1}
-                          </span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
+                      {activeWritingPrompt.checklist.map((item, i) => {
+                        const checkKey = `${activeWritingPrompt.id}-${i}`;
+                        const isChecked = Boolean(checkedChecklistItems[checkKey]);
+                        return (
+                          <li key={checkKey}>
+                            <label className="flex cursor-pointer items-start gap-2">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) =>
+                                  setCheckedChecklistItems((prev) => ({
+                                    ...prev,
+                                    [checkKey]: e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB]"
+                              />
+                              <span className={isChecked ? 'line-through text-[#64748B]' : ''}>
+                                {item}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
                     </ul>
                     <div className="border-t border-[#E2E8F0] pt-3">
                       <p className="text-[11px] font-bold text-[#64748B]">
-                        Auto-detected keywords:
+                        Structural form cues (self-practice indicator, not AI grading):
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {keywordMatches.map((km) => (

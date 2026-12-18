@@ -164,11 +164,14 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.ok(N5_GRAMMAR.length >= 18, `Expected >= 18 N5 grammar patterns, got ${N5_GRAMMAR.length}`);
   assert.ok(ALL_VOCABULARY.length >= 150);
   assert.ok(ALL_GRAMMAR.length >= 35);
-  assert.equal(ALL_KANJI.length, 90);
-  assert.equal(READING_PASSAGES.length, 4);
-  assert.equal(LISTENING_DIALOGUES.length, 12);
+  assert.equal(ALL_KANJI.length, 140);
+  assert.equal(READING_PASSAGES.length, 11);
+  assert.equal(READING_PASSAGES.filter((p) => p.track === 'N5').length, 8);
+  assert.equal(LISTENING_DIALOGUES.length, 19);
+  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').length, 10);
   assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);
-  assert.equal(WRITING_PROMPTS.length, 6);
+  assert.equal(WRITING_PROMPTS.length, 11);
+  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N5').length, 6);
 
   for (const k of ALL_KANJI) {
     assert.ok(k.strokes >= 1);
@@ -409,6 +412,7 @@ test('Practice drills, Review Catalog, and FSRS scheduling integrate all expande
   state = recordLessonCompletion(state, n5KanjiLesson, 2, 2).progress;
   state = enrollDomainItems(state, 'vocabulary', 'N5', 40).progress;
   state = enrollDomainItems(state, 'grammar', 'N5', 20).progress;
+  state = enrollDomainItems(state, 'kanji', 'N5', 80).progress;
 
   const enrolledJapanese = new Set<string>();
   for (const cardId of Object.keys(state.reviewEntries)) {
@@ -426,4 +430,50 @@ test('Practice drills, Review Catalog, and FSRS scheduling integrate all expande
   const reviewed = recordReviewResult(state, sampleCardId, 3);
   assert.equal(reviewed.reviewEntries[sampleCardId].fsrs?.reps, 1);
   assert.ok(reviewed.reviewEntries[sampleCardId].fsrs);
+
+  const sampleKanjiCardId = 'kanji:kanji-n5-den';
+  assert.ok(state.reviewEntries[sampleKanjiCardId], 'Expected Phase 5B N5 Kanji item to enroll');
+  const reviewedKanji = recordReviewResult(state, sampleKanjiCardId, 3);
+  assert.equal(reviewedKanji.reviewEntries[sampleKanjiCardId].fsrs?.reps, 1);
+});
+
+test('Phase 5B N5 reading, listening, and writing expansions preserve legacy IDs and have complete, unambiguous items', () => {
+  const readingIds = new Set(READING_PASSAGES.map((p) => p.id));
+  assert.equal(readingIds.size, READING_PASSAGES.length);
+  assert.ok(readingIds.has('read-n5-weekend'));
+  for (const p of READING_PASSAGES.filter((r) => r.track === 'N5')) {
+    assert.ok(p.paragraphs.length >= 3, `Expected >= 3 paragraphs in ${p.id}`);
+    assert.ok(p.glossary.length >= 3, `Expected >= 3 glossary entries in ${p.id}`);
+    assert.ok(p.questions.length >= 3, `Expected >= 3 questions in ${p.id}`);
+    for (const q of p.questions) {
+      assert.equal(q.options.length, 4);
+      const optIds = new Set(q.options.map((o) => o.id));
+      assert.equal(optIds.size, 4);
+      assert.ok(optIds.has(q.correctOptionId));
+      assert.ok(q.explanation.trim().length > 0);
+    }
+  }
+
+  const listeningIds = new Set(LISTENING_DIALOGUES.map((d) => d.id));
+  assert.equal(listeningIds.size, LISTENING_DIALOGUES.length);
+  for (const legacyId of ['ld-n5-1', 'ld-n5-2', 'ld-n5-3']) {
+    assert.ok(listeningIds.has(legacyId), `Missing preserved listening ID ${legacyId}`);
+  }
+  for (const d of LISTENING_DIALOGUES) {
+    assert.ok(d.lines.length >= 1 && d.audioText.trim().length > 0);
+    assert.equal(d.options.length, 4);
+    const optLabels = new Set(d.options.map((o) => o.label.trim().toLowerCase()));
+    assert.equal(optLabels.size, 4, `Duplicate listening option in ${d.id}`);
+    assert.ok(d.options.some((o) => o.id === d.correctOptionId));
+    assert.ok(d.explanation.trim().length > 0);
+  }
+
+  const writingIds = new Set(WRITING_PROMPTS.map((w) => w.id));
+  assert.equal(writingIds.size, WRITING_PROMPTS.length);
+  assert.ok(writingIds.has('wr-n5-diary-1'));
+  for (const w of WRITING_PROMPTS) {
+    assert.ok(w.targetPatterns.length >= 2);
+    assert.ok(w.checklist.length >= 3);
+    assert.ok(w.modelJapanese.trim().length > 0 && w.modelEnglish.trim().length > 0);
+  }
 });

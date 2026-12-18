@@ -24,24 +24,37 @@ import {
   sanitizeProgressPayload,
 } from '../utils/progressMigration';
 
-test('N5, N4, and N3 Kanji curriculum contains 90 unique verified characters across 18 units', () => {
-  assert.equal(N5_KANJI.length, 30);
+test('N5, N4, and N3 Kanji curriculum contains 140 unique verified characters across 28 units', () => {
+  assert.equal(N5_KANJI.length, 80);
   assert.equal(N4_KANJI.length, 30);
   assert.equal(N3_KANJI.length, 30);
-  assert.equal(ALL_KANJI.length, 90);
+  assert.equal(ALL_KANJI.length, 140);
 
   const ids = new Set(ALL_KANJI.map((k) => k.id));
   const chars = new Set(ALL_KANJI.map((k) => k.character));
-  assert.equal(ids.size, 90, 'All Kanji IDs must be unique');
-  assert.equal(chars.size, 90, 'All 90 Kanji characters must be distinct');
+  assert.equal(ids.size, 140, 'All Kanji IDs must be unique');
+  assert.equal(chars.size, 140, 'All 140 Kanji characters must be distinct');
 
-  for (const level of ['N5', 'N4', 'N3'] as const) {
+  const n5Units = getKanjiUnits('N5');
+  assert.equal(n5Units.length, 16, 'N5 must have 16 units of 5 Kanji each');
+  for (let u = 0; u < 16; u++) {
+    assert.equal(n5Units[u].unitNumber, u + 1);
+    assert.equal(n5Units[u].kanji.length, 5, `N5 Unit ${u + 1} must have 5 Kanji`);
+  }
+
+  for (const level of ['N4', 'N3'] as const) {
     const units = getKanjiUnits(level);
     assert.equal(units.length, 6, `${level} must have 6 units`);
     for (let u = 0; u < 6; u++) {
       assert.equal(units[u].unitNumber, u + 1);
       assert.equal(units[u].kanji.length, 5, `${level} Unit ${u + 1} must have 5 Kanji`);
     }
+  }
+
+  // Verify original Unit 1-6 Kanji IDs are preserved
+  const preservedIds = ['kanji-n5-hi', 'kanji-n5-tsuki', 'kanji-n5-ichi', 'kanji-n5-gaku', 'kanji-n5-taberu', 'kanji-n5-nishi'];
+  for (const pid of preservedIds) {
+    assert.ok(ids.has(pid), `Missing preserved Kanji ID ${pid}`);
   }
 
   for (const entry of ALL_KANJI) {

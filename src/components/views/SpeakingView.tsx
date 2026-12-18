@@ -157,7 +157,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
           Speaking &amp; Listening Studio
         </h1>
         <p className="mt-1 text-sm text-[#475569]">
-          Practice real-life dialogues across 9 daily, university, travel, and workplace scenarios plus 12 graded audio dialogues.
+          Practice real-life dialogues across {SPEAKING_SCENARIOS.length} daily, university, travel, and workplace scenarios plus {LISTENING_DIALOGUES.length} graded audio dialogues.
         </p>
       </div>
 
@@ -623,7 +623,34 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
               <CompanionAvatar characterId="mochi" mood="listening" size="md" />
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5">
+            {/* Clip Quick-Selector Pills */}
+            <div className="mt-4 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-bold text-[#64748B]">Clips:</span>
+              {filteredListening.map((clip, i) => {
+                const active = i === safeListenIdx;
+                return (
+                  <button
+                    key={clip.id}
+                    type="button"
+                    onClick={() => {
+                      setListenIdx(i);
+                      setListenSelected(null);
+                      setListenRevealed(false);
+                    }}
+                    className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-[#E5484D] text-white'
+                        : 'border border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#E5484D]'
+                    }`}
+                    title={`${clip.track}: ${clip.title}`}
+                  >
+                    {i + 1}. {clip.title}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5">
               <button
                 type="button"
                 onClick={() =>
@@ -645,6 +672,16 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() =>
+                  speakJapanese(listenDialogue.audioText, { slow: false })
+                }
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Replay</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setListenRevealed((v) => !v)}
                 className="ml-auto text-xs font-bold text-[#2563EB] hover:underline"
               >
@@ -652,6 +689,9 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                   ? 'Hide dialogue script'
                   : 'Show Japanese transcript'}
               </button>
+              <p className="w-full text-[11px] text-[#64748B]">
+                Audio uses your browser’s Japanese (<span className="font-mono">ja-JP</span>) speech synthesizer rather than native studio recordings.
+              </p>
 
               {listenRevealed ? (
                 <div className="w-full space-y-2.5 border-t border-[#E2E8F0] pt-3">

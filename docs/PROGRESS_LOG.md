@@ -4,6 +4,20 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5B — N5 Kanji, Reading, Listening & Writing Expansion (`Completed`)
+
+**Date:** 2026-12-18  
+**Goal:** Expand the remaining N5-oriented domains (Kanji, Reading, Listening, and Writing) while preserving all existing lesson/item IDs, learner progress, Supabase raw PostgreSQL schemas, authentication, FSRS scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N5 Kanji Expansion (`src/data/kanji/n5.ts`):** Expanded from **30 → 80** (+50 curated N5-oriented Kanji), organized into **16 progressive 5-Kanji units** (`ALL_KANJI`: **90 → 140** across N5 80 / N4 30 / N3 30). Preserved Units 1–6 IDs and entries verbatim, updated dynamic Kanji denominators in `progression.ts`, `KanjiCenterView.tsx`, `HomeView.tsx`, and `PracticeView.tsx`, and surfaced clear attribution/fallback badges in `KanjiStrokeAnimator.tsx` (`KanjiVG · CC BY-SA 3.0` vs `Guided Sequence`).
+- **N5 Reading Comprehension Expansion (`src/data/reading/index.ts`, `src/components/views/PracticeView.tsx`):** Expanded N5 passages from **1 → 8** (`READING_PASSAGES`: **4 → 11**) with `furiganaParagraphs`, `englishTranslation`, glossaries, and 3 unambiguous 4-option comprehension questions each. Added **Study Mode vs. Challenge Mode**, toggleable Kana reading helper, and English/Romaji support in `PracticeView.tsx`.
+- **N5 Listening Expansion (`src/data/listening/index.ts`, `src/components/views/SpeakingView.tsx`):** Expanded N5 dialogues from **3 → 10** (`LISTENING_DIALOGUES`: **12 → 19**) covering ordering food, shopping, family photos, daily routine, appointments, weekend weather/plans, and phone calls. Added clip quick-selector pills, Replay control, dynamic counts, and browser `ja-JP` Web Speech synthesis transparency notice.
+- **N5 Writing Expansion (`src/data/writing/index.ts`, `src/components/views/PracticeView.tsx`):** Expanded N5 prompts from **1 → 6** (`WRITING_PROMPTS`: **6 → 11**) covering self-introduction, daily routine, weekend diary, describing family, describing a place, and invitation messages. Added learning objectives, clickable useful-vocabulary chips, punctuation quick-insert buttons, interactive self-check items, and an explicit non-AI structural self-practice note.
+- **Verification Summary:** **53/53** `node:test` assertions pass across all 8 test suites (`kanji.test.ts`, `curriculum.test.ts`, `fsrsEngine.test.ts`, `progression.test.ts`, `progressMigration.test.ts`, `studyLogic.test.ts`, `authRedirect.test.ts`, `communityLibrary.test.ts`); `npm run lint` (`tsc --noEmit`) and `npm run build` (`vite build`) pass cleanly; headless Chromium verified Desktop (`1440×900`) and Mobile (`390×844`) layouts across Kanji Center, Reading, Writing, Listening, Review Sanctuary, and Learning Journey with zero console errors.
+
+---
+
 ## Phase 5A — N5 Curriculum Expansion & Educational Quality (`Completed`)
 
 **Date:** 2026-12-17  
