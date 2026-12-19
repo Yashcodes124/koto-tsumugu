@@ -24,20 +24,20 @@ import {
   sanitizeProgressPayload,
 } from '../utils/progressMigration';
 
-test('N5, N4, and N3 Kanji curriculum contains 140 unique verified characters across 28 units', () => {
-  assert.equal(N5_KANJI.length, 80);
+test('N5, N4, and N3 Kanji curriculum contains 165 unique verified characters across 33 units', () => {
+  assert.equal(N5_KANJI.length, 105);
   assert.equal(N4_KANJI.length, 30);
   assert.equal(N3_KANJI.length, 30);
-  assert.equal(ALL_KANJI.length, 140);
+  assert.equal(ALL_KANJI.length, 165);
 
   const ids = new Set(ALL_KANJI.map((k) => k.id));
   const chars = new Set(ALL_KANJI.map((k) => k.character));
-  assert.equal(ids.size, 140, 'All Kanji IDs must be unique');
-  assert.equal(chars.size, 140, 'All 140 Kanji characters must be distinct');
+  assert.equal(ids.size, 165, 'All Kanji IDs must be unique');
+  assert.equal(chars.size, 165, 'All 165 Kanji characters must be distinct');
 
   const n5Units = getKanjiUnits('N5');
-  assert.equal(n5Units.length, 16, 'N5 must have 16 units of 5 Kanji each');
-  for (let u = 0; u < 16; u++) {
+  assert.equal(n5Units.length, 21, 'N5 must have 21 units of 5 Kanji each');
+  for (let u = 0; u < 21; u++) {
     assert.equal(n5Units[u].unitNumber, u + 1);
     assert.equal(n5Units[u].kanji.length, 5, `N5 Unit ${u + 1} must have 5 Kanji`);
   }
@@ -83,6 +83,32 @@ test('N5, N4, and N3 Kanji curriculum contains 140 unique verified characters ac
       );
     }
   }
+
+  // N5 quality invariants: pure kana audioText and head character in example sentence & compounds
+  const kanjiCharRegex = /[\u4e00-\u9faf]/;
+  for (const n5 of N5_KANJI) {
+    assert.equal(
+      kanjiCharRegex.test(n5.audioText),
+      false,
+      `N5 audioText for ${n5.id} (${n5.character}) should be pure kana: ${n5.audioText}`
+    );
+    assert.ok(
+      n5.exampleSentence.japanese.includes(n5.character),
+      `N5 exampleSentence for ${n5.character} must contain the character`
+    );
+    assert.ok(
+      n5.compounds.every((c) => c.word.includes(n5.character)),
+      `All N5 compounds for ${n5.character} must contain the character`
+    );
+  }
+
+  // Verify boundary Kanji remain untouched in N4/N3
+  const n4Chars = new Set(N4_KANJI.map((k) => k.character));
+  const n3Chars = new Set(N3_KANJI.map((k) => k.character));
+  for (const boundary of ['駅', '店', '買', '話', '語']) {
+    assert.ok(n4Chars.has(boundary), `Boundary Kanji ${boundary} must remain in N4`);
+  }
+  assert.ok(n3Chars.has('社'), 'Boundary Kanji 社 must remain in N3');
 });
 
 test('All 9 Kanji quiz and assessment modes generate valid 4-option questions', () => {
@@ -173,4 +199,42 @@ test('Kanji progression unlocks units after 3 studied Kanji, tracks weak/due que
 
   const sanitized = sanitizeProgressPayload(merged, 'Guest');
   assert.equal(sanitized.skillMastery?.kanjiAssessmentsPassed?.N5, 83);
+
+  // Verify Unit 16 -> Unit 17+ sequential unlocking and duplicate-free FSRS enrollment
+  let seqState = createInitialProgress('2026-12-19');
+  const allN5Units = getKanjiUnits('N5');
+  assert.equal(allN5Units.length, 21);
+  for (let u = 0; u < 16; u++) {
+    for (let k = 0; k < 3; k++) {
+      seqState = recordKanjiStudyAttempt(seqState, allN5Units[u].kanji[k].id, true, {
+        nowIso: '2026-12-19T09:00:00.000Z',
+      }).progress;
+    }
+  }
+  let postU16 = computeKanjiUnitStatuses('N5', seqState.skillMastery?.kanjiProgress);
+  assert.equal(postU16[15].unlocked, true, 'Unit 16 should be unlocked');
+  assert.equal(postU16[16].unlocked, true, 'Unit 17 should unlock once 3/5 of Unit 16 are studied');
+  assert.equal(postU16[17].unlocked, false, 'Unit 18 should remain locked before Unit 17 progress');
+
+  // Re-studying an already enrolled Phase 5C Kanji must not duplicate its reviewEntries key
+  const newKanjiId = allN5Units[16].kanji[0].id; // kanji-n5-man
+  seqState = recordKanjiStudyAttempt(seqState, newKanjiId, true, {
+    nowIso: '2026-12-19T09:15:00.000Z',
+  }).progress;
+  const firstDue = seqState.reviewEntries[`kanji:${newKanjiId}`]?.fsrs?.due;
+  assert.ok(firstDue, 'Phase 5C Kanji should auto-enroll into FSRS reviewEntries');
+  const reviewCountBefore = Object.keys(seqState.reviewEntries).length;
+  seqState = recordKanjiStudyAttempt(seqState, newKanjiId, true, {
+    nowIso: '2026-12-19T09:20:00.000Z',
+  }).progress;
+  assert.equal(
+    Object.keys(seqState.reviewEntries).length,
+    reviewCountBefore,
+    'Re-practicing an enrolled Kanji must not create duplicate review entries'
+  );
+  assert.equal(
+    seqState.reviewEntries[`kanji:${newKanjiId}`]?.fsrs?.due,
+    firstDue,
+    'Existing FSRS schedule must be preserved on repeated practice'
+  );
 });

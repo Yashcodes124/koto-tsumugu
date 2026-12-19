@@ -1392,8 +1392,9 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
               </h2>
               <p className="text-sm font-semibold text-[#475569]">
                 12 graded questions spanning meaning, On’yomi/Kun’yomi readings, vocabulary
-                compounds, sentence completion, and stroke counts across all 30 {activeLevel}{' '}
-                Kanji. Score 70% or higher to earn your {activeLevel} Kanji Checkpoint seal.
+                compounds, sentence completion, and stroke counts across all {levelStats.total}{' '}
+                {activeLevel} Kanji. Score 70% or higher to earn your {activeLevel} Kanji Checkpoint
+                seal.
               </p>
 
               <div className="flex flex-wrap justify-center gap-3">

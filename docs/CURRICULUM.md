@@ -146,3 +146,10 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 - **Listening Lab (`SpeakingView.tsx`):** Added 7 N5 situational dialogues (ordering food, shopping, family photos, campus commute, clinic booking, weekend weather/plans, phone call), clip quick-selector pills, Normal / Slow / Replay playback controls, transcript toggle, and an explicit notice that audio uses the browser's `ja-JP` Web Speech synthesizer rather than native studio recordings.
 - **Guided Writing Studio (`PracticeView.tsx`):** Added 5 N5 prompts (self-introduction, daily routine, family description, neighborhood spot, weekend invitation), clickable useful-vocabulary chips, Japanese punctuation quick-insert buttons, interactive self-check items, and an explicit notice that live keyword cues are structural self-practice indicators rather than automated AI grammar grading.
 
+---
+
+## 8. Phase 5C — N5 Kanji Coverage Audit & Completion
+
+**Phase 5C** audited the 80-character N5 Kanji bank against the pre-2010 JLPT Level 4 103-character baseline, Genki I (Lessons 3–12), MEXT Kyōiku Grade 1, and KOTO's N5 corpus, expanding **N5 Kanji** from **80 (16 units) → 105 (21 units)** and **total Kanji** from **140 → 165** across **33 units** (`N4: 30` and `N3: 30` unchanged). All 80 prior N5 IDs and 6 boundary Kanji (`駅, 店, 買, 話, 語` in N4; `社` in N3) were preserved untouched. Verified `KanjiVG` vector path count is **36** (`N5: 24, N4: 4, N3: 8`); the remaining **129** use the honest `Guided Sequence` instructional fallback. See [`docs/KANJI_CURRICULUM.md`](./KANJI_CURRICULUM.md) for the full Unit 1–21 table and audit rationale.
+
+

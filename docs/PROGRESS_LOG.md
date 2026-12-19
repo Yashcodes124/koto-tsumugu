@@ -4,6 +4,25 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5C — N5 Kanji Coverage Audit & Completion (`Completed`)
+
+**Date:** 2026-12-19  
+**Goal:** Audit KOTO's 80-character N5 Kanji curriculum against established beginner references and expand it only where justified by coverage gaps—preserving all existing IDs, N4/N3 entries, Supabase raw PostgreSQL schema, `ts-fsrs` review scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **Coverage Audit & Gap Resolution (`src/data/kanji/n5.ts`):** Audited the existing 80 N5 Kanji against the pre-2010 JLPT Level 4 103-character baseline, Genki I (Lessons 3–12), MEXT Kyōiku Grade 1 (80 characters), and KOTO's N5 vocabulary/example corpus. Expanded `N5_KANJI` from **80 → 105** (+25 characters across **Units 17–21**, 5 Kanji per unit), bringing `ALL_KANJI` from **140 → 165** across **33 units** (`N5: 105`, `N4: 30`, `N3: 30`).
+  - Added 18 missing pre-2010 JLPT Level 4 baseline Kanji (`万, 分, 魚, 道, 白, 手, 言, 立, 高, 安, 新, 古, 多, 少, 長, 耳, 目, 足`).
+  - Added 7 essential beginner textbook / KOTO N5-corpus Kanji (`曜, 朝, 明, 好, 元, 物, 私`).
+  - Preserved 6 boundary Kanji in their existing levels (`駅, 店, 買, 話, 語` in `N4_KANJI`; `社` in `N3_KANJI`) untouched.
+- **Data & UI Fixes:**
+  - Fixed `kanji-n5-kuni` (`国`) `audioText` in `src/data/kanji/n5.ts` from mixed script to pure hiragana (`いろいろなくにのひととはなしたいです`).
+  - Replaced hardcoded `"all 30 {activeLevel} Kanji"` in `src/components/views/KanjiCenterView.tsx` Level Exam overview with dynamic `levelStats.total`.
+  - Corrected documented KanjiVG vector path count in `docs/KANJI_CURRICULUM.md` from `31` to the verified **`36`** (`N5: 24`, `N4: 4`, `N3: 8`; remaining `129` use `Guided Sequence`).
+- **Tests & Docs (`src/data/kanji.test.ts`, `src/data/curriculum.test.ts`, `docs/KANJI_CURRICULUM.md`, `docs/CURRICULUM.md`, `README.md`):** Updated count assertions to `105` N5 / `165` total and added checks for pure-kana `audioText`, head character presence in compounds/example sentences, boundary Kanji preservation, Unit 16 → Unit 17 progression unlock, and duplicate-free FSRS enrollment.
+- **Verification Summary:** **53/53** `node:test` assertions pass across all 8 test suites; `tsc --noEmit` (`lint_applet`) and `vite build` (`compile_applet`) pass with 0 errors; headless Chromium verified Desktop (`1440×900`) and Mobile (`390×844`) Kanji Center (`165 Verified Kanji`, `N5 0/105`, Units 17–21, Level Exam `all 105 N5 Kanji`, `KanjiVG` badge on `日`, 0 console errors, 0 horizontal overflow).
+
+---
+
 ## Phase 5B — N5 Kanji, Reading, Listening & Writing Expansion (`Completed`)
 
 **Date:** 2026-12-18  

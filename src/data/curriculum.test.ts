@@ -164,7 +164,7 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.ok(N5_GRAMMAR.length >= 18, `Expected >= 18 N5 grammar patterns, got ${N5_GRAMMAR.length}`);
   assert.ok(ALL_VOCABULARY.length >= 150);
   assert.ok(ALL_GRAMMAR.length >= 35);
-  assert.equal(ALL_KANJI.length, 140);
+  assert.equal(ALL_KANJI.length, 165);
   assert.equal(READING_PASSAGES.length, 11);
   assert.equal(READING_PASSAGES.filter((p) => p.track === 'N5').length, 8);
   assert.equal(LISTENING_DIALOGUES.length, 19);
