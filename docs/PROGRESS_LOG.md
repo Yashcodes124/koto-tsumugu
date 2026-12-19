@@ -4,6 +4,62 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5F — N5 Writing Curriculum Audit & Completion (`Completed`)
+
+**Date:** 2026-12-19  
+**Goal:** Audit and complete KOTO's N5 Writing and Guided Composition bank exclusively—preserving all 11 existing prompt IDs (`Foundation: 1`, `N5: 6`, `N4: 2`, `N3: 2`), Reading/Listening/Kanji banks, Supabase schema, auth, FSRS scheduling, and the Daylight Adventure Practice Studio UI.
+
+### Key Deliverables Implemented
+- **Existing N5 Prompt Audit & Fixes (`src/data/writing/index.ts`, `src/types/curriculum.ts`):** Preserved all 6 existing N5 IDs (`wr-n5-intro`, `wr-n5-routine`, `wr-n5-family`, `wr-n5-place`, `wr-n5-invite`, `wr-n5-diary-1`) plus Foundation/N4/N3 verbatim:
+  - Fixed `wr-n5-family` from literary continuative `優しく、` (`yasashiku`) to standard N5 い-adjective て-form **`優しくて、`** (`yasashikute`).
+  - Reclassified `wr-n5-routine` `kind` from `'diary'` → `'paragraph'`, aligned `wr-n5-place` `targetPatterns` (`い-adj〜くて / な-adj〜で`), aligned `wr-n5-invite` `targetPatterns` with its actual model (`都合がよかったら` tagged `Beginner Extension`), and aligned `wr-n5-diary-1` sentence-count wording (`3–4 sentences`).
+  - Added optional `stage`, `stageLabel`, `audience`, and `expressionNotes` (`Core N5` / `Beginner Extension` / `Beyond N5`) metadata across all 12 N5 prompts.
+- **6 New Gap-Filling N5 Writing Prompts (`src/data/writing/index.ts`):** Expanded `N5` from **6 → 12** (`WRITING_PROMPTS`: **11 → 17**): `wr-n5-likes` (Stage 1), `wr-n5-reply-accept` (Stage 3), `wr-n5-reply-decline` (Stage 3), `wr-n5-request` (Stage 3), `wr-n5-thanks` (Stage 3), and `wr-n5-plan` (Stage 4). Final progression: **Stage 1 (2)**, **Stage 2 (3)**, **Stage 3 (5)**, **Stage 4 (2)**; formats: **`paragraph` (6)**, **`message` (5)**, **`diary` (1)**.
+- **Guided Composition UX & Safeguards (`src/components/views/PracticeView.tsx`):**
+  - Replaced single `compositionText` state with per-prompt `draftsByPromptId` (preserving drafts when switching prompts, with `Draft` badge & `Clear draft` button).
+  - Added `Stage:` filter pills, progressive Stage 1→4 sorting, `Audience` line, `Key Expression Notes` cards, session-scoped persistence transparency note, and preserved the `completedPromptIds` duplicate-XP guard and non-AI cue disclaimer.
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `README.md`):** Updated assertions to `17` total (`Foundation: 1`, `N5: 12`, `N4: 2`, `N3: 2`) and added checks for all 11 preserved IDs, keyword presence in `modelJapanese`, 4-stage balance, `優しくて` and `paragraph` fixes, and `recordSkillAttempt('writing', true, 25)` persistence.
+- **Verification Summary:** **53/53** `node:test` assertions pass across all 8 test suites; `tsc --noEmit` (`lint_applet`) and `vite build` (`compile_applet`) pass with 0 errors; headless Chromium verified Desktop (`1440×900`) and Mobile (`390×844`) Practice Studio → Writing → Guided Composition (`12` N5 prompts sorted Stage 1→4, `Stage 3 (5)` filter, Japanese input + punctuation + vocab chip insertion, `Key forms included: 2 / 2`, self-check checkbox, Model Japanese reveal + `Hear Model`, `+25 XP` & duplicate-XP guard across prompt switches, draft preservation, `25 XP` + `writing { attempts: 1, correct: 1 }` reload persistence, 0 console errors/warnings, 0 horizontal overflow `scrollWidth: 390 / innerWidth: 390`).
+
+---
+
+## Phase 5E — N5 Listening Curriculum Audit & Completion (`Completed`)
+
+**Date:** 2026-12-19  
+**Goal:** Audit and complete KOTO's N5 Listening Comprehension bank exclusively—preserving all 19 existing dialogue IDs (`Foundation: 3`, `N5: 10`, `N4: 3`, `N3: 3`), Reading/Writing/Kanji banks, Supabase schema, auth, FSRS scheduling, and the Daylight Adventure Speaking & Listening Studio UI.
+
+### Key Deliverables Implemented
+- **Existing N5 Dialogue Audit & Rebalancing (`src/data/listening/index.ts`, `src/types/curriculum.ts`):** Preserved all 10 existing N5 IDs (`ld-n5-1`–`ld-n5-10`) plus Foundation/N4/N3 verbatim:
+  - Fixed severe answer-position bias from `{ a: 6, b: 4, c: 0, d: 0 }` to an exact **`{ a: 4, b: 4, c: 4, d: 4 }`** across all **16 N5 dialogues**.
+  - Tightened distractors across existing clips and added optional `difficulty` (`Beginner` / `Core` / `Challenge`) and `expressionNotes` (`Core N5` / `Beginner Extension` / `Beyond N5`) metadata explaining real-world keigo/formulas (`参ります`, `お下がりください`, `ご注文は何になさいますか`, `かしこまりました`, `お待ちしています`, `晴れるそうです`, `待っていてくれますか`, `見ながら`).
+- **6 New Gap-Filling N5 Dialogues (`src/data/listening/index.ts`):** Expanded `N5` from **10 → 16** (`LISTENING_DIALOGUES`: **19 → 25**): `ld-n5-11` (*Meeting a New Classmate*), `ld-n5-12` (*Café Takeout Order*), `ld-n5-13` (*Rescheduling a Study Session*), `ld-n5-14` (*Teacher’s Classroom Instructions*), `ld-n5-15` (*Library Closing Announcement*), and `ld-n5-16` (*Planning Saturday Lunch Together*, 3 speakers). Final progression: **Beginner (5)**, **Core (6)**, **Challenge (5)** with 1-, 2-, and 3-speaker variety.
+- **Listening Lab UX & Duplicate-XP Fix (`src/components/views/SpeakingView.tsx`, `src/utils/audio.ts`):**
+  - Replaced single-clip `listenSelected` state with per-clip `listenAnswers: Record<string, string>` so revisiting an answered clip preserves feedback/disabled buttons and **cannot award duplicate XP**.
+  - Added **Challenge Mode (Listen First)** (default) vs. **Study Mode (Script & Notes)** toggle, progressive N5 sorting, `Tier:` filter pills, speaker count & answered indicators, `stopJapaneseSpeech()` cancellation helper on clip/tab switches, `Playing…` label, and length-scaled headless fallback timeout.
+  - Preserved transparent **`ja-JP` Web Speech API** notice (no native studio recording claims).
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `README.md`):** Updated assertions to `25` total (`Foundation: 3`, `N5: 16`, `N4: 3`, `N3: 3`) and added checks for all 19 preserved IDs, exact `audioText` sync with concatenated Japanese lines, speaker/line completeness, `expressionNotes`, `{ a: 4, b: 4, c: 4, d: 4 }` answer distribution, difficulty & speaker variety, and `recordSkillAttempt('listening', ...)` XP tracking.
+- **Verification Summary:** **53/53** `node:test` assertions pass across all 8 test suites; `tsc --noEmit` (`lint_applet`) and `vite build` (`compile_applet`) pass with 0 errors; headless Chromium verified Desktop (`1440×900`) and Mobile (`390×844`) Listening Lab (`Listening Lab (25)`, `Clip 1 of 16`, Challenge Mode hidden transcript, `Play`/`Slow`/`Replay`, Study Mode `Beyond N5` notes on `Station Platform Announcement`, `+15 XP` correct + `+5 XP` incorrect = `20 XP`, duplicate-XP guard returning to Clip 1, reload persistence, 0 console errors/warnings, 0 horizontal overflow `scrollWidth: 390 / innerWidth: 390`).
+
+---
+
+## Phase 5D — N5 Reading Curriculum Audit & Completion (`Completed`)
+
+**Date:** 2026-12-19  
+**Goal:** Audit and complete KOTO's N5 Reading Comprehension bank exclusively—preserving all existing passage/question IDs, Foundation/N4/N3 entries, Kanji/Listening/Writing banks, Supabase schema, auth, FSRS scheduling, and the Daylight Adventure Practice Studio UI.
+
+### Key Deliverables Implemented
+- **Existing N5 Passage Audit & Fixes (`src/data/reading/index.ts`):** Audited all 8 original N5 passages (preserving all 8 passage IDs and all 24 question IDs; leaving Foundation, N4, and N3 unchanged):
+  - Completed truncated `romajiSummary` entries across all 8 passages to match the full Japanese paragraphs.
+  - Fixed incorrect Kanji in `read-n5-routine` (`暖かいコーヒー` → `温かいコーヒー`) and added `温かい` to the glossary.
+  - Standardized genre labels, expanded glossaries with beginner-extension notes (`〜たり〜たり`, `〜ので`, `〜になると`, `決めておく`, `歴史`, `美術館`, `親切`, etc.), and upgraded `rq-n5-college-3`, `rq-n5-shopping-3`, `rq-n5-transit-3`, and `rq-n5-weather-3` to higher-order comprehension questions.
+  - Rebalanced answer-key positions across N5 from `{ a: 10, b: 9, c: 5, d: 0 }` to **`{ a: 11, b: 13, c: 8, d: 10 }`** across **42 N5 questions**.
+- **6 New Format-Gap N5 Passages (`src/data/reading/index.ts`):** Expanded `N5` from **8 → 14** (`READING_PASSAGES`: **11 → 17**) with 3 questions each (18 new questions): `read-n5-reply` (*Personal Message & Reply*), `read-n5-dialogue` (*Everyday Conversation*), `read-n5-notice` (*Notice & Announcement*), `read-n5-schedule` (*Schedule & Timetable*), `read-n5-instructions` (*Simple Instructions*), and `read-n5-diary` (*Short Diary Entry*).
+- **Study Mode Default Fix (`src/components/views/PracticeView.tsx`):** Initialized `showReadingFurigana` to `true` so default **Study Mode (Helpers Open)** displays hiragana reading guides immediately while **Challenge Mode (Native Text)** hides furigana, translation/romaji, and glossary (`Reveal Glossary Hint`).
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `README.md`):** Updated assertions to `17` total (`Foundation: 1`, `N5: 14`, `N4: 1`, `N3: 1`) and added checks for ID preservation, zero Kanji leaks in `furiganaParagraphs`, complete fields, unique options, balanced N5 answer keys, and `温かいコーヒー`.
+- **Verification Summary:** **53/53** `node:test` assertions pass across all 8 test suites; `tsc --noEmit` (`lint_applet`) and `vite build` (`compile_applet`) pass with 0 errors; headless Chromium verified Desktop (`1440×900`) and Mobile (`390×844`) Practice Studio → Reading (`17 graded passages (All)`, `14 graded passages (N5)`, Study Mode furigana/glossary/translation/romaji, Q1 `+20 XP` + `1/3` badge, Challenge Mode hidden helpers + `Reveal Glossary Hint`, `20 XP` reload persistence, 0 console errors/warnings, 0 horizontal overflow `scrollWidth: 390 / innerWidth: 390`).
+
+---
+
 ## Phase 5C — N5 Kanji Coverage Audit & Completion (`Completed`)
 
 **Date:** 2026-12-19  

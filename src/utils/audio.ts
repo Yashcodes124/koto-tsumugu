@@ -68,6 +68,15 @@ export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+export function stopJapaneseSpeech(): void {
+  if (!isSpeechSupported()) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // Ignore cancellation issues
+  }
+}
+
 export function speakJapanese(
   text: string,
   options?: { slow?: boolean; onStart?: () => void; onEnd?: () => void }
@@ -112,7 +121,9 @@ export function speakJapanese(
     options?.onStart?.();
     synth.speak(utterance);
     // Safety fallback timer in case headless browser never emits onend
-    setTimeout(finish, 2600);
+    const rateFactor = options?.slow ? 230 : 170;
+    const fallbackMs = Math.max(2600, Math.min(26000, text.length * rateFactor));
+    setTimeout(finish, fallbackMs);
     return true;
   } catch {
     playFeedbackTone('tap');

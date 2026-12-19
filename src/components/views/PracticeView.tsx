@@ -130,7 +130,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [readingId, setReadingId] = useState<string>(READING_PASSAGES[0].id);
   const [readingMode, setReadingMode] = useState<'study' | 'challenge'>('study');
   const [showReadingRomaji, setShowReadingRomaji] = useState(false);
-  const [showReadingFurigana, setShowReadingFurigana] = useState(false);
+  const [showReadingFurigana, setShowReadingFurigana] = useState(true);
   const [showChallengeGlossary, setShowChallengeGlossary] = useState(false);
   const [readingAnswers, setReadingAnswers] = useState<Record<string, string>>({});
 
@@ -140,7 +140,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
   const [selectedKanji, setSelectedKanji] = useState<KanjiEntry>(ALL_KANJI[0]);
   const [writingPromptId, setWritingPromptId] = useState<string>(WRITING_PROMPTS[0].id);
-  const [compositionText, setCompositionText] = useState('');
+  const [writingStageFilter, setWritingStageFilter] = useState<'All' | 1 | 2 | 3 | 4>('All');
+  const [draftsByPromptId, setDraftsByPromptId] = useState<Record<string, string>>({});
   const [showModelAnswer, setShowModelAnswer] = useState(false);
   const [checkedChecklistItems, setCheckedChecklistItems] = useState<Record<string, boolean>>({});
   const [completedPromptIds, setCompletedPromptIds] = useState<string[]>([]);
@@ -179,14 +180,43 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   }, [trackFilter]);
 
   const filteredWritingPrompts = useMemo(() => {
-    if (trackFilter === 'All') return WRITING_PROMPTS;
-    return WRITING_PROMPTS.filter((p) => p.track === trackFilter);
+    const base =
+      trackFilter === 'All'
+        ? WRITING_PROMPTS
+        : WRITING_PROMPTS.filter((p) => p.track === trackFilter);
+    return [...base].sort((a, b) => (a.stage ?? 99) - (b.stage ?? 99));
   }, [trackFilter]);
 
+  const availableWritingStages = useMemo(() => {
+    const stages = new Set<1 | 2 | 3 | 4>();
+    for (const p of filteredWritingPrompts) {
+      if (p.stage) stages.add(p.stage);
+    }
+    return ([1, 2, 3, 4] as const).filter((s) => stages.has(s));
+  }, [filteredWritingPrompts]);
+
+  const visibleWritingPrompts = useMemo(() => {
+    if (writingStageFilter === 'All' || availableWritingStages.length === 0) {
+      return filteredWritingPrompts;
+    }
+    return filteredWritingPrompts.filter((p) => p.stage === writingStageFilter);
+  }, [filteredWritingPrompts, writingStageFilter, availableWritingStages]);
+
   const activeWritingPrompt =
-    filteredWritingPrompts.find((p) => p.id === writingPromptId) ??
+    visibleWritingPrompts.find((p) => p.id === writingPromptId) ??
+    visibleWritingPrompts[0] ??
     filteredWritingPrompts[0] ??
     WRITING_PROMPTS[0];
+
+  const compositionText = draftsByPromptId[activeWritingPrompt.id] ?? '';
+  const updateCompositionText = (next: string | ((prev: string) => string)) => {
+    const targetId = activeWritingPrompt.id;
+    setDraftsByPromptId((prev) => {
+      const currentDraft = prev[targetId] ?? '';
+      const resolved = typeof next === 'function' ? next(currentDraft) : next;
+      return { ...prev, [targetId]: resolved };
+    });
+  };
 
   const studyTopics = useMemo(() => {
     const base =
@@ -241,6 +271,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setShowStudyGuide(false);
     setStudySearch('');
     setStudyTopicFilter('All');
+    setWritingStageFilter('All');
     if (nextCat === 'kanji' && trackFilter === 'Foundation') {
       setTrackFilter('All');
     }
@@ -250,6 +281,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const handleSelectTrackFilter = (nextTrack: TrackFilter) => {
     setTrackFilter(nextTrack);
     setStudyTopicFilter('All');
+    setWritingStageFilter('All');
     resetDrillState();
   };
 
@@ -1042,17 +1074,44 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
+              {availableWritingStages.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-bold text-[#64748B]">Stage:</span>
+                  {(['All', ...availableWritingStages] as const).map((st) => {
+                    const active = writingStageFilter === st;
+                    const label =
+                      st === 'All'
+                        ? `All Stages (${filteredWritingPrompts.length})`
+                        : `Stage ${st} (${filteredWritingPrompts.filter((p) => p.stage === st).length})`;
+                    return (
+                      <button
+                        key={String(st)}
+                        type="button"
+                        onClick={() => setWritingStageFilter(st)}
+                        className={`min-h-[34px] rounded-xl px-3 py-1.5 font-display text-xs font-bold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#2563EB] text-white'
+                            : 'border border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredWritingPrompts.map((wp) => {
+                {visibleWritingPrompts.map((wp) => {
                   const active = wp.id === activeWritingPrompt.id;
                   const done = completedPromptIds.includes(wp.id);
+                  const hasDraft = (draftsByPromptId[wp.id] ?? '').trim().length > 0;
                   return (
                     <button
                       key={wp.id}
                       type="button"
                       onClick={() => {
                         setWritingPromptId(wp.id);
-                        setCompositionText('');
                         setShowModelAnswer(false);
                       }}
                       className={`rounded-2xl border-2 p-4 text-left transition-colors ${
@@ -1063,20 +1122,29 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold capitalize text-[#2563EB]">
+                          {wp.stage ? `Stage ${wp.stage} · ` : ''}
                           {wp.track} · {wp.kind}
                         </span>
-                        {done && (
-                          <CheckCircle2
-                            className="h-4 w-4 text-[#16A34A]"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {hasDraft && !done && (
+                            <span className="rounded-md bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                              Draft
+                            </span>
+                          )}
+                          {done && (
+                            <CheckCircle2
+                              className="h-4 w-4 text-[#16A34A]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
                       </div>
                       <p className="mt-1 font-display text-sm font-extrabold text-[#172033]">
                         {wp.title}
                       </p>
                       <p className="mt-0.5 font-sans text-xs text-[#64748B]">
                         {wp.japaneseTitle}
+                        {wp.stageLabel ? ` · ${wp.stageLabel}` : ''}
                       </p>
                     </button>
                   );
@@ -1086,12 +1154,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <div className="rounded-3xl border border-[#DCE4F0] bg-white p-6 shadow-sm sm:p-8 space-y-5">
                 <div>
                   <p className="text-xs font-bold capitalize text-[#2563EB]">
+                    {activeWritingPrompt.stage && activeWritingPrompt.stageLabel
+                      ? `Stage ${activeWritingPrompt.stage}: ${activeWritingPrompt.stageLabel} · `
+                      : ''}
                     {activeWritingPrompt.track} Guided {activeWritingPrompt.kind} ·{' '}
                     {activeWritingPrompt.japaneseTitle}
                   </p>
                   <h2 className="mt-1 font-display text-xl font-extrabold text-[#172033]">
                     {activeWritingPrompt.title}
                   </h2>
+                  {activeWritingPrompt.audience && (
+                    <p className="mt-1 text-xs font-semibold text-[#64748B]">
+                      Audience: {activeWritingPrompt.audience}
+                    </p>
+                  )}
                   <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
                     {activeWritingPrompt.scenario}
                   </p>
@@ -1132,7 +1208,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             key={i}
                             type="button"
                             onClick={() =>
-                              setCompositionText((prev) => `${prev}${vocab.japanese}`)
+                              updateCompositionText((prev) => `${prev}${vocab.japanese}`)
                             }
                             className="rounded-lg border border-[#DCE4F0] bg-white px-2.5 py-1 text-xs font-medium text-[#172033] hover:border-[#2563EB] hover:text-[#1D4ED8]"
                           >
@@ -1140,6 +1216,49 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             <span className="text-[#2563EB]">({vocab.reading})</span> ·{' '}
                             <span className="text-[#64748B]">{vocab.english}</span>
                           </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                {/* Expression Level Notes */}
+                {activeWritingPrompt.expressionNotes &&
+                  activeWritingPrompt.expressionNotes.length > 0 && (
+                    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        Key Expression Notes (Core N5 vs. Beginner Extension)
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {activeWritingPrompt.expressionNotes.map((en, i) => (
+                          <div
+                            key={i}
+                            className="rounded-xl border border-[#DCE4F0] bg-white px-3 py-2 text-xs space-y-0.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span className="font-sans font-bold text-[#172033]">
+                                {en.expression}
+                                {en.reading ? (
+                                  <span className="ml-1 font-normal text-[#64748B]">
+                                    ({en.reading})
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                                  en.level === 'Core N5'
+                                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                                    : en.level === 'Beginner Extension'
+                                      ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                                      : 'bg-[#FEF3C7] text-[#B45309]'
+                                }`}
+                              >
+                                {en.level}
+                              </span>
+                            </div>
+                            <p className="text-[11px] leading-snug text-[#475569]">
+                              {en.note}
+                            </p>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -1163,7 +1282,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       id="koto-writing-input"
                       rows={5}
                       value={compositionText}
-                      onChange={(e) => setCompositionText(e.target.value)}
+                      onChange={(e) => updateCompositionText(e.target.value)}
                       placeholder="ここに日本語で書いてみましょう..."
                       className="w-full rounded-2xl border-2 border-[#DCE4F0] bg-[#F8FAFD] p-4 font-sans text-base text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
                     />
@@ -1176,7 +1295,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           key={mark}
                           type="button"
                           onClick={() =>
-                            setCompositionText((prev) => `${prev}${mark}`)
+                            updateCompositionText((prev) => `${prev}${mark}`)
                           }
                           className="min-h-[28px] min-w-[28px] rounded-md border border-[#DCE4F0] bg-white px-2 py-0.5 font-sans text-xs font-bold text-[#172033] hover:border-[#2563EB]"
                         >
@@ -1185,7 +1304,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       ))}
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-                      <span>{compositionText.trim().length} characters written</span>
+                      <div className="flex items-center gap-3">
+                        <span>{compositionText.trim().length} characters written</span>
+                        {compositionText.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => updateCompositionText('')}
+                            className="font-bold text-[#64748B] underline hover:text-[#172033]"
+                          >
+                            Clear draft
+                          </button>
+                        )}
+                      </div>
                       <span>
                         Key forms included: {matchedKeywordCount} /{' '}
                         {keywordMatches.length}
@@ -1270,6 +1400,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       completedPromptIds.includes(activeWritingPrompt.id)
                     }
                     onClick={() => {
+                      if (completedPromptIds.includes(activeWritingPrompt.id)) return;
                       playFeedbackTone('celebrate');
                       setCompletedPromptIds((prev) => [
                         ...prev,
@@ -1293,6 +1424,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     </span>
                   </button>
                 </div>
+                <p className="text-[11px] text-[#64748B]">
+                  Note: Write at least 6 characters to log your entry. Drafts and completion badges stay in this session, while your XP and Writing mastery stats save automatically.
+                </p>
 
                 {showModelAnswer && (
                   <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4 space-y-2">

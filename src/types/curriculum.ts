@@ -167,11 +167,21 @@ export interface ListeningQuestion {
   explanation: string;
 }
 
+export type ListeningDifficulty = 'Beginner' | 'Core' | 'Challenge';
+
+export interface ListeningExpressionNote {
+  expression: string;
+  reading?: string;
+  level: 'Core N5' | 'Beginner Extension' | 'Beyond N5';
+  note: string;
+}
+
 export interface ListeningDialogue {
   id: string;
   track: JlptTrack;
   title: string;
   setting: string;
+  difficulty?: ListeningDifficulty;
   speakers: string[];
   lines: {
     speaker: string;
@@ -180,6 +190,7 @@ export interface ListeningDialogue {
     english: string;
   }[];
   audioText: string;
+  expressionNotes?: ListeningExpressionNote[];
   question: string;
   options: { id: string; label: string }[];
   correctOptionId: string;
@@ -189,10 +200,20 @@ export interface ListeningDialogue {
 
 export type WritingPromptKind = 'message' | 'paragraph' | 'diary';
 
+export interface WritingExpressionNote {
+  expression: string;
+  reading?: string;
+  level: 'Core N5' | 'Beginner Extension' | 'Beyond N5';
+  note: string;
+}
+
 export interface WritingPrompt {
   id: string;
   track: JlptTrack;
   kind: WritingPromptKind;
+  stage?: 1 | 2 | 3 | 4;
+  stageLabel?: string;
+  audience?: string;
   title: string;
   japaneseTitle: string;
   learningObjective?: string;
@@ -200,6 +221,7 @@ export interface WritingPrompt {
   scenario: string;
   targetPatterns: string[];
   usefulVocabulary?: { japanese: string; reading: string; english: string }[];
+  expressionNotes?: WritingExpressionNote[];
   requiredKeywords: string[];
   checklist: string[];
   modelJapanese: string;

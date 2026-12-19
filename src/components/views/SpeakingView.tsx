@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -10,7 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { JlptTrack } from '../../types/adventure';
-import type { SkillDomain } from '../../types/curriculum';
+import type { ListeningDifficulty, SkillDomain } from '../../types/curriculum';
 import { CHARACTERS } from '../../data/characters';
 import {
   PITCH_ACCENT_WORDS,
@@ -18,7 +18,7 @@ import {
 } from '../../data/speakingData';
 import { LISTENING_DIALOGUES } from '../../data/listening';
 import { buildPitchContour } from '../../utils/studyLogic';
-import { playFeedbackTone, speakJapanese } from '../../utils/audio';
+import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
 
@@ -59,8 +59,17 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
 
   // Listening state
   const [listenIdx, setListenIdx] = useState(0);
-  const [listenSelected, setListenSelected] = useState<string | null>(null);
-  const [listenRevealed, setListenRevealed] = useState(false);
+  const [listenAnswers, setListenAnswers] = useState<Record<string, string>>({});
+  const [listenRevealedById, setListenRevealedById] = useState<Record<string, boolean>>({});
+  const [listenPracticeMode, setListenPracticeMode] = useState<'challenge' | 'study'>('challenge');
+  const [listenTierFilter, setListenTierFilter] = useState<'All' | ListeningDifficulty>('All');
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      stopJapaneseSpeech();
+    };
+  }, []);
 
   const filteredScenarios = useMemo(() => {
     if (levelFilter === 'All') return SPEAKING_SCENARIOS;
@@ -74,14 +83,43 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   const turn = scenario.turns[turnIdx];
   const partner = CHARACTERS[scenario.partner];
 
-  const filteredListening = useMemo(() => {
-    if (levelFilter === 'All') return LISTENING_DIALOGUES;
-    return LISTENING_DIALOGUES.filter((d) => d.track === levelFilter);
+  const baseFilteredListening = useMemo(() => {
+    const byTrack =
+      levelFilter === 'All'
+        ? LISTENING_DIALOGUES
+        : LISTENING_DIALOGUES.filter((d) => d.track === levelFilter);
+    const tierOrder: Record<ListeningDifficulty, number> = {
+      Beginner: 0,
+      Core: 1,
+      Challenge: 2,
+    };
+    return [...byTrack].sort((a, b) => {
+      if (levelFilter === 'N5' && a.difficulty && b.difficulty) {
+        return tierOrder[a.difficulty] - tierOrder[b.difficulty];
+      }
+      return 0;
+    });
   }, [levelFilter]);
+
+  const hasTierTags = useMemo(
+    () => baseFilteredListening.some((d) => Boolean(d.difficulty)),
+    [baseFilteredListening]
+  );
+
+  const filteredListening = useMemo(() => {
+    if (listenTierFilter === 'All' || !hasTierTags) return baseFilteredListening;
+    const matches = baseFilteredListening.filter((d) => d.difficulty === listenTierFilter);
+    return matches.length > 0 ? matches : baseFilteredListening;
+  }, [baseFilteredListening, listenTierFilter, hasTierTags]);
 
   const safeListenIdx = listenIdx % Math.max(1, filteredListening.length);
   const listenDialogue =
     filteredListening[safeListenIdx] ?? LISTENING_DIALOGUES[0];
+  const listenSelected = listenAnswers[listenDialogue.id] ?? null;
+  const listenRevealed =
+    listenPracticeMode === 'study' ||
+    Boolean(listenSelected) ||
+    Boolean(listenRevealedById[listenDialogue.id]);
 
   const pitchWord = PITCH_ACCENT_WORDS[pitchIdx] ?? PITCH_ACCENT_WORDS[0];
   const pitchContour = buildPitchContour(
@@ -94,7 +132,17 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   );
   const pitchSvgWidth = 68 + pitchWord.morae.length * 64;
 
+  const handlePlayListeningClip = (slow: boolean) => {
+    speakJapanese(listenDialogue.audioText, {
+      slow,
+      onStart: () => setIsAudioPlaying(true),
+      onEnd: () => setIsAudioPlaying(false),
+    });
+  };
+
   const handleSelectScenario = (nextId: string) => {
+    stopJapaneseSpeech();
+    setIsAudioPlaying(false);
     setScenarioId(nextId);
     setTurnIdx(0);
     setChoiceFeedback(null);
@@ -102,13 +150,27 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   };
 
   const handleSelectFilter = (nextLevel: LevelFilter) => {
+    stopJapaneseSpeech();
+    setIsAudioPlaying(false);
     setLevelFilter(nextLevel);
     setTurnIdx(0);
     setChoiceFeedback(null);
     setScenarioDone(false);
     setListenIdx(0);
-    setListenSelected(null);
-    setListenRevealed(false);
+    setListenTierFilter('All');
+  };
+
+  const handleSelectListeningAnswer = (clipId: string, optionId: string, isRight: boolean) => {
+    if (listenAnswers[clipId]) return;
+    setListenAnswers((prev) => ({ ...prev, [clipId]: optionId }));
+    setListenRevealedById((prev) => ({ ...prev, [clipId]: true }));
+    if (isRight) {
+      playFeedbackTone('correct');
+      onRecordSkillAttempt('listening', true, 15);
+    } else {
+      playFeedbackTone('encourage');
+      onRecordSkillAttempt('listening', false, 5);
+    }
   };
 
   const handleChooseReply = (choiceId: string) => {
@@ -194,7 +256,11 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setMode(tab.id)}
+              onClick={() => {
+                stopJapaneseSpeech();
+                setIsAudioPlaying(false);
+                setMode(tab.id);
+              }}
               className={`inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[#16A34A] text-white shadow-sm'
@@ -610,12 +676,31 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
             className="rounded-3xl border border-[#DCE4F0] bg-white p-6 shadow-sm sm:p-8"
           >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold text-[#E5484D]">
-                  {listenDialogue.track} Listening Lab · {listenDialogue.title} ({listenDialogue.setting}) · Clip{' '}
-                  {safeListenIdx + 1} of {filteredListening.length}
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <span className="text-[#E5484D]">
+                    {listenDialogue.track} Listening Lab · {listenDialogue.title} ({listenDialogue.setting}) · Clip{' '}
+                    {safeListenIdx + 1} of {filteredListening.length}
+                  </span>
+                  {listenDialogue.difficulty ? (
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                        listenDialogue.difficulty === 'Beginner'
+                          ? 'bg-[#ECFDF3] text-[#15803D]'
+                          : listenDialogue.difficulty === 'Core'
+                            ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                            : 'bg-[#FFF7ED] text-[#C2410C]'
+                      }`}
+                    >
+                      {listenDialogue.difficulty}
+                    </span>
+                  ) : null}
+                  <span className="text-[#64748B]">
+                    {listenDialogue.speakers.length}{' '}
+                    {listenDialogue.speakers.length === 1 ? 'speaker' : 'speakers'}
+                  </span>
+                </div>
                 <h2 className="mt-1 font-display text-xl font-extrabold text-[#172033] sm:text-2xl">
                   {listenDialogue.question}
                 </h2>
@@ -623,28 +708,88 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
               <CompanionAvatar characterId="mochi" mood="listening" size="md" />
             </div>
 
+            {/* Mode Toggle & Optional Difficulty Filter */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-1">
+                <button
+                  type="button"
+                  onClick={() => setListenPracticeMode('challenge')}
+                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                    listenPracticeMode === 'challenge'
+                      ? 'bg-[#172033] text-white'
+                      : 'text-[#475569] hover:text-[#172033]'
+                  }`}
+                >
+                  Challenge Mode (Listen First)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListenPracticeMode('study')}
+                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                    listenPracticeMode === 'study'
+                      ? 'bg-[#2563EB] text-white'
+                      : 'text-[#475569] hover:text-[#172033]'
+                  }`}
+                >
+                  Study Mode (Script &amp; Notes)
+                </button>
+              </div>
+
+              {hasTierTags ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#64748B]">Tier:</span>
+                  {(['All', 'Beginner', 'Core', 'Challenge'] as const).map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => {
+                        stopJapaneseSpeech();
+                        setIsAudioPlaying(false);
+                        setListenTierFilter(tier);
+                        setListenIdx(0);
+                      }}
+                      className={`min-h-[30px] rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        listenTierFilter === tier
+                          ? 'bg-[#E5484D] text-white'
+                          : 'border border-[#DCE4F0] bg-white text-[#475569] hover:border-[#E5484D]'
+                      }`}
+                    >
+                      {tier}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             {/* Clip Quick-Selector Pills */}
             <div className="mt-4 flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs font-bold text-[#64748B]">Clips:</span>
               {filteredListening.map((clip, i) => {
                 const active = i === safeListenIdx;
+                const answeredChoice = listenAnswers[clip.id];
+                const answeredCorrect = answeredChoice === clip.correctOptionId;
                 return (
                   <button
                     key={clip.id}
                     type="button"
                     onClick={() => {
+                      stopJapaneseSpeech();
+                      setIsAudioPlaying(false);
                       setListenIdx(i);
-                      setListenSelected(null);
-                      setListenRevealed(false);
                     }}
                     className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
                       active
                         ? 'bg-[#E5484D] text-white'
-                        : 'border border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#E5484D]'
+                        : answeredChoice
+                          ? answeredCorrect
+                            ? 'border border-[#86EFAC] bg-[#ECFDF3] text-[#15803D]'
+                            : 'border border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
+                          : 'border border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#E5484D]'
                     }`}
-                    title={`${clip.track}: ${clip.title}`}
+                    title={`${clip.track}${clip.difficulty ? ` · ${clip.difficulty}` : ''}: ${clip.title}`}
                   >
                     {i + 1}. {clip.title}
+                    {answeredChoice ? (answeredCorrect ? ' ✓' : ' •') : ''}
                   </button>
                 );
               })}
@@ -653,44 +798,45 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-5">
               <button
                 type="button"
-                onClick={() =>
-                  speakJapanese(listenDialogue.audioText, { slow: false })
-                }
+                onClick={() => handlePlayListeningClip(false)}
                 className="btn-tactile-torii inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold whitespace-nowrap"
               >
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
-                <span>Play Dialogue Clip</span>
+                <span>{isAudioPlaying ? 'Playing…' : 'Play Dialogue Clip'}</span>
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  speakJapanese(listenDialogue.audioText, { slow: true })
-                }
+                onClick={() => handlePlayListeningClip(true)}
                 className="inline-flex min-h-[46px] items-center rounded-xl border border-[#DCE4F0] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
               >
                 Slow Playback
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  speakJapanese(listenDialogue.audioText, { slow: false })
-                }
+                onClick={() => handlePlayListeningClip(false)}
                 className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Replay</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setListenRevealed((v) => !v)}
-                className="ml-auto text-xs font-bold text-[#2563EB] hover:underline"
-              >
-                {listenRevealed
-                  ? 'Hide dialogue script'
-                  : 'Show Japanese transcript'}
-              </button>
+              {listenPracticeMode === 'challenge' && !listenSelected ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setListenRevealedById((prev) => ({
+                      ...prev,
+                      [listenDialogue.id]: !prev[listenDialogue.id],
+                    }))
+                  }
+                  className="ml-auto text-xs font-bold text-[#2563EB] hover:underline"
+                >
+                  {listenRevealed
+                    ? 'Hide dialogue script'
+                    : 'Show Japanese transcript'}
+                </button>
+              ) : null}
               <p className="w-full text-[11px] text-[#64748B]">
-                Audio uses your browser’s Japanese (<span className="font-mono">ja-JP</span>) speech synthesizer rather than native studio recordings.
+                Audio uses your browser’s Japanese (<span className="font-mono">ja-JP</span>) Web Speech API synthesizer rather than native studio recordings.
               </p>
 
               {listenRevealed ? (
@@ -714,6 +860,40 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       </p>
                     </div>
                   ))}
+
+                  {listenDialogue.expressionNotes && listenDialogue.expressionNotes.length > 0 ? (
+                    <div className="rounded-xl border border-[#DCE4F0] bg-white p-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
+                        Key Expressions &amp; Level Notes
+                      </p>
+                      <div className="mt-2 space-y-1.5">
+                        {listenDialogue.expressionNotes.map((item, idx) => (
+                          <div key={idx} className="text-xs text-[#334155]">
+                            <span className="font-sans font-bold text-[#172033]">
+                              {item.expression}
+                            </span>
+                            {item.reading ? (
+                              <span className="ml-1 font-sans text-[#2563EB]">
+                                ({item.reading})
+                              </span>
+                            ) : null}
+                            <span
+                              className={`ml-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                item.level === 'Core N5'
+                                  ? 'bg-[#ECFDF3] text-[#15803D]'
+                                  : item.level === 'Beginner Extension'
+                                    ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                                    : 'bg-[#FFF7ED] text-[#C2410C]'
+                              }`}
+                            >
+                              {item.level}
+                            </span>
+                            <span className="ml-1.5 text-[#475569]">— {item.note}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -727,17 +907,13 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     key={opt.id}
                     type="button"
                     disabled={Boolean(listenSelected)}
-                    onClick={() => {
-                      setListenSelected(opt.id);
-                      setListenRevealed(true);
-                      if (isRight) {
-                        playFeedbackTone('correct');
-                        onRecordSkillAttempt('listening', true, 15);
-                      } else {
-                        playFeedbackTone('encourage');
-                        onRecordSkillAttempt('listening', false, 5);
-                      }
-                    }}
+                    onClick={() =>
+                      handleSelectListeningAnswer(
+                        listenDialogue.id,
+                        opt.id,
+                        isRight
+                      )
+                    }
                     className={`min-h-[58px] rounded-2xl px-5 py-3.5 text-left font-display text-sm font-bold ${
                       listenSelected && isRight
                         ? 'border-2 border-[#16A34A] border-b-4 bg-[#ECFDF3] text-[#14532D]'
@@ -762,9 +938,9 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    stopJapaneseSpeech();
+                    setIsAudioPlaying(false);
                     setListenIdx((i) => (i + 1) % filteredListening.length);
-                    setListenSelected(null);
-                    setListenRevealed(false);
                   }}
                   className="btn-tactile-indigo inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 font-display text-xs font-bold whitespace-nowrap"
                 >

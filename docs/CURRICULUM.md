@@ -152,4 +152,87 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 
 **Phase 5C** audited the 80-character N5 Kanji bank against the pre-2010 JLPT Level 4 103-character baseline, Genki I (Lessons 3–12), MEXT Kyōiku Grade 1, and KOTO's N5 corpus, expanding **N5 Kanji** from **80 (16 units) → 105 (21 units)** and **total Kanji** from **140 → 165** across **33 units** (`N4: 30` and `N3: 30` unchanged). All 80 prior N5 IDs and 6 boundary Kanji (`駅, 店, 買, 話, 語` in N4; `社` in N3) were preserved untouched. Verified `KanjiVG` vector path count is **36** (`N5: 24, N4: 4, N3: 8`); the remaining **129** use the honest `Guided Sequence` instructional fallback. See [`docs/KANJI_CURRICULUM.md`](./KANJI_CURRICULUM.md) for the full Unit 1–21 table and audit rationale.
 
+---
+
+## 9. Phase 5D — N5 Reading Curriculum Audit & Completion
+
+**Phase 5D** audited KOTO's N5 Reading Comprehension bank (`src/data/reading/index.ts`) against KOTO's N5 vocabulary (`124`), grammar (`20`), and Kanji (`105`) banks, expanding **N5 passages** from **8 → 14** (+6 new passages) and **total graded passages** from **11 → 17** (`Foundation: 1`, `N5: 14`, `N4: 1`, `N3: 1`). Foundation, N4, N3, Kanji, Listening, Writing, Supabase schemas, auth, and FSRS scheduling were left untouched.
+
+### Key Improvements
+- **Audit Fixes Across the 8 Existing N5 Passages (all IDs & 24 question IDs preserved):**
+  - Completed truncated `romajiSummary` entries across all 8 passages so they match the full Japanese paragraphs sentence by sentence.
+  - Corrected beverage temperature Kanji in `read-n5-routine`: `暖かいコーヒー` → `温かいコーヒー` (added `温かい` to glossary).
+  - Standardized genre labels (`Everyday Information`, `Informational Passage`, `Simple Description`, `Invitation`) and expanded glossaries with explicit notes for beginner-extension patterns (`〜たり〜たり`, `〜ので`, `〜になると`, `決めておく`, `歴史`, `大学生活`, `親切`, `自分`, `美術館`, `優しい`, `練習`).
+  - Upgraded recall-heavy items (`rq-n5-college-3`, `rq-n5-shopping-3`, `rq-n5-transit-3`, `rq-n5-weather-3`) to sequence, contextual-meaning, practical-interpretation, and main-idea comprehension checks.
+  - Rebalanced answer-key distribution across all **42 N5 questions** from `{ a: 10, b: 9, c: 5, d: 0 }` to **`{ a: 11, b: 13, c: 8, d: 10 }`**.
+- **6 New Format-Gap N5 Passages (3 comprehension questions each = 18 new questions):**
+  - `read-n5-reply` (*Personal Message & Reply* — `れんさんへの返事` / Sakura’s Reply to Ren)
+  - `read-n5-dialogue` (*Everyday Conversation* — `カフェの前で` / Meeting Outside the Café)
+  - `read-n5-notice` (*Notice & Announcement* — `さくら図書館からのお知らせ` / Town Library Notice)
+  - `read-n5-schedule` (*Schedule & Timetable* — `土曜日のバスと学校の予定` / Saturday Bus & School Event Schedule)
+  - `read-n5-instructions` (*Simple Instructions* — `おいしいお茶のいれ方` / How to Make Warm Green Tea)
+  - `read-n5-diary` (*Short Diary Entry* — `雨の日曜日の日記` / A Rainy Sunday Diary)
+- **Reading Format Coverage:** Everyday Essay, Campus Journal, Daily Routine, Everyday Information, Informational Passage (×2), Simple Description, Invitation, Personal Message & Reply, Everyday Conversation, Notice & Announcement, Schedule & Timetable, Simple Instructions, and Short Diary Entry.
+- **Practice Studio Default Fix (`src/components/views/PracticeView.tsx`):** Updated `showReadingFurigana` initial state from `false` → `true` so default **Study Mode (Helpers Open)** displays hiragana reading guides immediately on load while **Challenge Mode (Native Text)** continues to hide furigana, translation/romaji, and glossary (with `Reveal Glossary Hint`).
+- **Scope Note:** Because the official JLPT does not publish definitive level-wise reading, vocabulary, or grammar lists, these 14 passages provide broad **N5-oriented** beginner reading practice rather than claiming official JLPT completeness. Useful beginner-extension forms (`〜たり〜たり`, `〜ので`, `〜ながら`, `〜ておく`, `〜になると`, `〜たら`, `〜てもいいですか`, `〜たところ`, `〜のため`, `〜ことがあります`) are retained intentionally with furigana and glossary support.
+
+---
+
+## 10. Phase 5E — N5 Listening Curriculum Audit & Completion
+
+**Phase 5E** audited KOTO's N5 Listening Comprehension bank (`src/data/listening/index.ts`), `src/utils/audio.ts`, and `src/components/views/SpeakingView.tsx` against KOTO's N5 vocabulary (`124`), grammar (`20`), and Kanji (`105`) banks—expanding **N5 dialogues** from **10 → 16** (+6 new dialogues) and **total dialogues** from **19 → 25** (`Foundation: 3`, `N5: 16`, `N4: 3`, `N3: 3`). Foundation, N4, N3, Reading, Writing, Kanji, Supabase schemas, auth, and FSRS scheduling were left untouched.
+
+### Audit Methodology & Fixes
+- **Answer-key rebalancing:** Corrected severe bias across existing N5 questions (`{ a: 6, b: 4, c: 0, d: 0 }`) to an exact balanced distribution across all **16 N5 dialogues**: **`{ a: 4, b: 4, c: 4, d: 4 }`**.
+- **Distractor sharpening:** Tightened plausible distractors on `ld-n5-1`, `ld-n5-2`, `ld-n5-3`, `ld-n5-4`, `ld-n5-5`, `ld-n5-6`, `ld-n5-7`, `ld-n5-8`, `ld-n5-9`, and `ld-n5-10` so questions require careful listening rather than elimination of unrelated choices.
+- **Real-world expression classification (`expressionNotes`):** Retained authentic Japanese service/station phrasing and tagged every key expression across all 16 N5 dialogues as `Core N5`, `Beginner Extension`, or `Beyond N5` (including `参ります` / `お下がりください` in `ld-n5-3`, `ご注文は何になさいますか` / `かしこまりました` / `お作りするのに…よろしいですか` in `ld-n5-4`, `お待ちしています` in `ld-n5-8`, `晴れるそうです` in `ld-n5-9`, and `待っていてくれますか` / `見ながら` in `ld-n5-10`).
+- **6 New Gap-Filling N5 Dialogues (all 10 original IDs `ld-n5-1`–`ld-n5-10` preserved verbatim):**
+  - `ld-n5-11` (*Meeting a New Classmate* — Beginner, 2 speakers): Everyday greetings & self-introductions.
+  - `ld-n5-12` (*Café Takeout Order* — Beginner, 2 speakers): Core N5 food ordering & counters without heavy keigo (bridges into `ld-n5-4`).
+  - `ld-n5-13` (*Rescheduling a Study Session* — Core, 2 speakers): Invitations, polite indirect refusal (`〜はちょっと…`), and proposing an alternative time.
+  - `ld-n5-14` (*Teacher’s Classroom Instructions* — Core, 1 speaker): Sequential requests, `〜ないでください`, `〜てから`, and homework deadline.
+  - `ld-n5-15` (*Library Closing Announcement* — Core, 1 speaker): Beginner-friendly single-speaker public announcement (hours & return counter).
+  - `ld-n5-16` (*Planning Saturday Lunch Together* — Challenge, **3 speakers**): Multi-speaker detail tracking (time, place, spice preference, budget).
+- **Difficulty Progression (`Beginner: 5`, `Core: 6`, `Challenge: 5`):**
+  - **Beginner (5):** `ld-n5-1`, `ld-n5-2`, `ld-n5-6`, `ld-n5-11`, `ld-n5-12`.
+  - **Core (6):** `ld-n5-5`, `ld-n5-7`, `ld-n5-8`, `ld-n5-13`, `ld-n5-14`, `ld-n5-15`.
+  - **Challenge (5):** `ld-n5-3`, `ld-n5-4`, `ld-n5-9`, `ld-n5-10`, `ld-n5-16`.
+- **Speaker Variety:** 3 single-speaker announcements/instructions, 12 two-speaker dialogues, and 1 three-speaker group conversation.
+- **Listening Lab & Audio Safeguards (`src/components/views/SpeakingView.tsx`, `src/utils/audio.ts`):**
+  - Tracked answered clips per ID (`listenAnswers`) to **prevent duplicate XP awards** when switching clips.
+  - Added **Challenge Mode (Listen First)** (default, hides transcript & notes until revealed or answered) vs. **Study Mode (Script & Notes)**.
+  - Added progressive sorting and **Tier filter** (`All`, `Beginner`, `Core`, `Challenge`) for N5 clips, speaker-count labels, answered checkmarks, `stopJapaneseSpeech()` cancellation on clip/tab switches, and length-scaled headless fallback timeout.
+  - **Transparency & Limitations:** Playback uses browser **`ja-JP` Web Speech API** synthesis rather than native studio recordings (voice naturalness and availability vary by browser/OS). Official JLPT exams do not publish definitive level-wise listening vocabulary or grammar lists; these 16 clips provide **N5-oriented** progressive listening practice rather than claiming official JLPT completeness.
+
+---
+
+## 11. Phase 5F — N5 Writing Curriculum Audit & Completion
+
+**Phase 5F** audited KOTO's N5 Writing and Guided Composition bank (`src/data/writing/index.ts`), `src/types/curriculum.ts`, and `src/components/views/PracticeView.tsx` against KOTO's N5 vocabulary (`124`), grammar (`20`), and Kanji (`105`) banks—expanding **N5 writing prompts** from **6 → 12** (+6 new prompts) and **total writing prompts** from **11 → 17** (`Foundation: 1`, `N5: 12`, `N4: 2`, `N3: 2`). Foundation, N4, N3, Reading, Listening, Kanji, Supabase schemas, auth, and FSRS scheduling were left untouched.
+
+### Audit Fixes Across the 6 Existing N5 Prompts (All IDs Preserved Verbatim)
+- **`wr-n5-intro` (`paragraph` — Stage 1):** Added `audience` and `expressionNotes` labeling `〜から来ました` as `Beginner Extension` and `勉強しています` / `〜が好きです` as `Core N5`.
+- **`wr-n5-routine` (`paragraph` — Stage 2):** Reclassified `kind` from `'diary'` → `'paragraph'` (describes a habitual weekday rather than a dated past-tense diary entry) and tagged `〜ごろ` as `Beginner Extension`.
+- **`wr-n5-family` (`paragraph` — Stage 2):** Replaced literary continuative `優しく、` (`yasashiku`) with standard N5 い-adjective て-form **`優しくて、`** (`yasashikute`) and aligned `targetPatterns`.
+- **`wr-n5-place` (`paragraph` — Stage 2):** Aligned `targetPatterns` to `い-adj〜くて / な-adj〜で` and added `expressionNotes`.
+- **`wr-n5-invite` (`message` — Stage 3):** Aligned `targetPatterns` honestly with `modelJapanese` (removed unused `どうですか` / `会いましょう`) and tagged `都合がよかったら` and `返事をください` as `Beginner Extension`.
+- **`wr-n5-diary-1` (`diary` — Stage 4):** Aligned `scenario` (`3–4 sentence`) with `instructions` and added `expressionNotes` (including irregular `いい → よくて`).
+
+### 6 New Gap-Filling N5 Writing Prompts
+- **`wr-n5-likes`** (*Stage 1 — Sentence Building*, `paragraph`): *My Likes, Dislikes & Favorites* (`好きなこと・苦手なこと`) — preferences, soft polite negation, and `よく`.
+- **`wr-n5-reply-accept`** (*Stage 3 — Practical Communication*, `message`): *Accepting a Friend’s Invitation* (`おさそいへの返事（行く）`) — confirming time/place with `〜ましょう` and `楽しみにしています`.
+- **`wr-n5-reply-decline`** (*Stage 3 — Practical Communication*, `message`): *Politely Declining & Suggesting Another Day* (`おさそいへの返事（断る）`) — gentle refusal, reason with `〜から`, alternative with `〜はどうですか`.
+- **`wr-n5-request`** (*Stage 3 — Practical Communication*, `message`): *Making a Simple Polite Request* (`ていねいなおねがいメッセージ`) — `すみませんが`, `〜てください`, and `〜たいです`.
+- **`wr-n5-thanks`** (*Stage 3 — Practical Communication*, `message`): *Short Thank-You Message* (`ありがとうのメッセージ`) — past polite `ありがとうございました`, `〜かったです`, and `また〜ましょう`.
+- **`wr-n5-plan`** (*Stage 4 — Short Composition*, `paragraph`): *My Next Weekend Plan* (`今度の週末の予定`) — connecting future plans with `〜たいです`, `〜て` chaining, and reason `〜から`.
+
+### Progression Stages & Format Coverage
+- **By Stage (12 N5 prompts):** Stage 1 Sentence Building (**2**: `wr-n5-intro`, `wr-n5-likes`); Stage 2 Connected Sentences (**3**: `wr-n5-routine`, `wr-n5-family`, `wr-n5-place`); Stage 3 Practical Communication (**5**: `wr-n5-invite`, `wr-n5-reply-accept`, `wr-n5-reply-decline`, `wr-n5-request`, `wr-n5-thanks`); Stage 4 Short Composition (**2**: `wr-n5-diary-1`, `wr-n5-plan`).
+- **By Format (12 N5 prompts):** `paragraph` (**6**), `message` (**5**), `diary` (**1**).
+
+### Writing Studio Safeguards & Transparency Notes
+- **Guided Composition UX (`src/components/views/PracticeView.tsx`):** Added `Stage:` filter pills and progressive Stage 1→4 sorting, per-prompt draft preservation (`draftsByPromptId` with `Draft` card badge and `Clear draft`), `Audience` headers, `Key Expression Notes` (`Core N5` / `Beginner Extension` / `Beyond N5`), and `completedPromptIds` duplicate-XP guard (disabled `Entry Logged (+25 XP)` button).
+- **Assessment Honesty:** Live keyword cues remain deterministic substring checks labeled explicitly as *self-practice indicators, not AI grading*. Model responses remain hidden by default until the learner clicks *Compare with Model Japanese*.
+- **Scope Note:** The official JLPT does not include a writing section or publish an official writing syllabus; these 12 prompts provide practical **N5-oriented** beginner writing practice rather than claiming official JLPT completeness.
+- **Session Persistence Note:** Individual prompt drafts and completion checkmarks are session-scoped in React state, while XP and Writing mastery statistics persist via `recordSkillAttempt('writing', true, 25)` to `localStorage` / Supabase without schema changes.
 

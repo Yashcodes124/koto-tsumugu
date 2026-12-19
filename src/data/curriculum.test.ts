@@ -165,13 +165,22 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.ok(ALL_VOCABULARY.length >= 150);
   assert.ok(ALL_GRAMMAR.length >= 35);
   assert.equal(ALL_KANJI.length, 165);
-  assert.equal(READING_PASSAGES.length, 11);
-  assert.equal(READING_PASSAGES.filter((p) => p.track === 'N5').length, 8);
-  assert.equal(LISTENING_DIALOGUES.length, 19);
-  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').length, 10);
+  assert.equal(READING_PASSAGES.length, 17);
+  assert.equal(READING_PASSAGES.filter((p) => p.track === 'Foundation').length, 1);
+  assert.equal(READING_PASSAGES.filter((p) => p.track === 'N5').length, 14);
+  assert.equal(READING_PASSAGES.filter((p) => p.track === 'N4').length, 1);
+  assert.equal(READING_PASSAGES.filter((p) => p.track === 'N3').length, 1);
+  assert.equal(LISTENING_DIALOGUES.length, 25);
+  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'Foundation').length, 3);
+  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').length, 16);
+  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N4').length, 3);
+  assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N3').length, 3);
   assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);
-  assert.equal(WRITING_PROMPTS.length, 11);
-  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N5').length, 6);
+  assert.equal(WRITING_PROMPTS.length, 17);
+  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'Foundation').length, 1);
+  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N5').length, 12);
+  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N4').length, 2);
+  assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N3').length, 2);
 
   for (const k of ALL_KANJI) {
     assert.ok(k.strokes >= 1);
@@ -437,43 +446,222 @@ test('Practice drills, Review Catalog, and FSRS scheduling integrate all expande
   assert.equal(reviewedKanji.reviewEntries[sampleKanjiCardId].fsrs?.reps, 1);
 });
 
-test('Phase 5B N5 reading, listening, and writing expansions preserve legacy IDs and have complete, unambiguous items', () => {
+test('Phase 5B/5D/5E/5F N5 reading, listening, and writing expansions preserve legacy IDs and have complete, unambiguous items', () => {
   const readingIds = new Set(READING_PASSAGES.map((p) => p.id));
-  assert.equal(readingIds.size, READING_PASSAGES.length);
-  assert.ok(readingIds.has('read-n5-weekend'));
-  for (const p of READING_PASSAGES.filter((r) => r.track === 'N5')) {
+  assert.equal(readingIds.size, READING_PASSAGES.length, 'Duplicate reading passage ID');
+
+  // Preserve Foundation, N4, N3, and all 8 original N5 passage IDs verbatim
+  const preservedPassageIds = [
+    'read-f-morning',
+    'read-n5-weekend',
+    'read-n5-college',
+    'read-n5-routine',
+    'read-n5-shopping',
+    'read-n5-transit',
+    'read-n5-family',
+    'read-n5-weather',
+    'read-n5-message',
+    'read-n4-kyoto-notice',
+    'read-n3-remote-work',
+  ];
+  for (const id of preservedPassageIds) {
+    assert.ok(readingIds.has(id), `Missing preserved passage ID ${id}`);
+  }
+
+  const allQuestionIds = new Set<string>();
+  const kanjiPattern = /[\u4E00-\u9FAF]/;
+  const n5AnswerCounts: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+
+  for (const p of READING_PASSAGES) {
+    assert.ok(['Foundation', 'N5', 'N4', 'N3'].includes(p.track), `Invalid track on ${p.id}`);
+    assert.ok(p.title.trim().length > 0 && p.japaneseTitle.trim().length > 0, `Missing title on ${p.id}`);
+    assert.ok(p.genre.trim().length > 0, `Missing genre on ${p.id}`);
     assert.ok(p.paragraphs.length >= 3, `Expected >= 3 paragraphs in ${p.id}`);
+    assert.ok(p.romajiSummary.trim().length > 0, `Missing romajiSummary on ${p.id}`);
     assert.ok(p.glossary.length >= 3, `Expected >= 3 glossary entries in ${p.id}`);
-    assert.ok(p.questions.length >= 3, `Expected >= 3 questions in ${p.id}`);
+    assert.ok(p.questions.length >= 2, `Expected >= 2 questions in ${p.id}`);
+
     for (const q of p.questions) {
-      assert.equal(q.options.length, 4);
+      assert.ok(!allQuestionIds.has(q.id), `Duplicate reading question ID ${q.id}`);
+      allQuestionIds.add(q.id);
+      assert.equal(q.options.length, 4, `Expected 4 options in ${q.id}`);
       const optIds = new Set(q.options.map((o) => o.id));
-      assert.equal(optIds.size, 4);
-      assert.ok(optIds.has(q.correctOptionId));
-      assert.ok(q.explanation.trim().length > 0);
+      const optLabels = new Set(q.options.map((o) => o.label.trim().toLowerCase()));
+      assert.equal(optIds.size, 4, `Duplicate option ID in ${q.id}`);
+      assert.equal(optLabels.size, 4, `Duplicate option label in ${q.id}`);
+      assert.ok(optIds.has(q.correctOptionId), `Missing correctOptionId in ${q.id}`);
+      assert.ok(q.explanation.trim().length > 0, `Missing explanation on ${q.id}`);
     }
   }
 
-  const listeningIds = new Set(LISTENING_DIALOGUES.map((d) => d.id));
-  assert.equal(listeningIds.size, LISTENING_DIALOGUES.length);
-  for (const legacyId of ['ld-n5-1', 'ld-n5-2', 'ld-n5-3']) {
-    assert.ok(listeningIds.has(legacyId), `Missing preserved listening ID ${legacyId}`);
-  }
-  for (const d of LISTENING_DIALOGUES) {
-    assert.ok(d.lines.length >= 1 && d.audioText.trim().length > 0);
-    assert.equal(d.options.length, 4);
-    const optLabels = new Set(d.options.map((o) => o.label.trim().toLowerCase()));
-    assert.equal(optLabels.size, 4, `Duplicate listening option in ${d.id}`);
-    assert.ok(d.options.some((o) => o.id === d.correctOptionId));
-    assert.ok(d.explanation.trim().length > 0);
+  for (const p of READING_PASSAGES.filter((r) => r.track === 'N5')) {
+    assert.ok(p.furiganaParagraphs && p.furiganaParagraphs.length === p.paragraphs.length, `Missing/mismatched furiganaParagraphs in ${p.id}`);
+    assert.ok(p.englishTranslation && p.englishTranslation.trim().length > 0, `Missing englishTranslation in ${p.id}`);
+    assert.ok(p.questions.length >= 3, `Expected >= 3 questions in ${p.id}`);
+    for (const line of p.furiganaParagraphs) {
+      assert.equal(kanjiPattern.test(line), false, `Furigana line should not contain Kanji in ${p.id}: ${line}`);
+    }
+    for (const q of p.questions) {
+      n5AnswerCounts[q.correctOptionId] = (n5AnswerCounts[q.correctOptionId] ?? 0) + 1;
+    }
   }
 
-  const writingIds = new Set(WRITING_PROMPTS.map((w) => w.id));
-  assert.equal(writingIds.size, WRITING_PROMPTS.length);
-  assert.ok(writingIds.has('wr-n5-diary-1'));
-  for (const w of WRITING_PROMPTS) {
-    assert.ok(w.targetPatterns.length >= 2);
-    assert.ok(w.checklist.length >= 3);
-    assert.ok(w.modelJapanese.trim().length > 0 && w.modelEnglish.trim().length > 0);
+  // Ensure balanced answer-option distribution across N5 comprehension questions
+  for (const key of ['a', 'b', 'c', 'd']) {
+    assert.ok(
+      n5AnswerCounts[key] >= 8,
+      `Answer option "${key}" is underrepresented in N5 reading (${JSON.stringify(n5AnswerCounts)})`
+    );
   }
+
+  // Verify beverage Kanji accuracy fix in read-n5-routine
+  const routine = READING_PASSAGES.find((p) => p.id === 'read-n5-routine');
+  assert.ok(routine && routine.paragraphs.join(' ').includes('温かいコーヒー'));
+
+  const listeningIds = new Set(LISTENING_DIALOGUES.map((d) => d.id));
+  assert.equal(listeningIds.size, LISTENING_DIALOGUES.length, 'Duplicate listening dialogue ID');
+  const preservedListeningIds = [
+    'ld-f-1',
+    'ld-f-2',
+    'ld-f-3',
+    'ld-n5-1',
+    'ld-n5-2',
+    'ld-n5-3',
+    'ld-n5-4',
+    'ld-n5-5',
+    'ld-n5-6',
+    'ld-n5-7',
+    'ld-n5-8',
+    'ld-n5-9',
+    'ld-n5-10',
+    'ld-n4-1',
+    'ld-n4-2',
+    'ld-n4-3',
+    'ld-n3-1',
+    'ld-n3-2',
+    'ld-n3-3',
+  ];
+  for (const legacyId of preservedListeningIds) {
+    assert.ok(listeningIds.has(legacyId), `Missing preserved listening ID ${legacyId}`);
+  }
+
+  const n5ListenAnswerCounts: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+  const n5DifficultyCounts: Record<string, number> = { Beginner: 0, Core: 0, Challenge: 0 };
+
+  for (const d of LISTENING_DIALOGUES) {
+    assert.ok(['Foundation', 'N5', 'N4', 'N3'].includes(d.track), `Invalid track on ${d.id}`);
+    assert.ok(d.title.trim().length > 0 && d.setting.trim().length > 0, `Missing title/setting on ${d.id}`);
+    assert.ok(d.speakers.length >= 1, `Missing speakers on ${d.id}`);
+    assert.ok(d.lines.length >= 1 && d.audioText.trim().length > 0, `Missing lines/audioText on ${d.id}`);
+    assert.ok(d.question.trim().length > 0, `Missing question on ${d.id}`);
+    assert.equal(d.options.length, 4, `Expected 4 options in ${d.id}`);
+    const optIds = new Set(d.options.map((o) => o.id));
+    const optLabels = new Set(d.options.map((o) => o.label.trim().toLowerCase()));
+    assert.equal(optIds.size, 4, `Duplicate option ID in ${d.id}`);
+    assert.equal(optLabels.size, 4, `Duplicate listening option in ${d.id}`);
+    assert.ok(optIds.has(d.correctOptionId), `Missing correctOptionId in ${d.id}`);
+    assert.ok(d.explanation.trim().length > 0, `Missing explanation on ${d.id}`);
+
+    // audioText must exactly match concatenated Japanese dialogue lines in order
+    const joinedJapanese = d.lines.map((l) => l.japanese).join('');
+    assert.equal(d.audioText, joinedJapanese, `audioText mismatch on ${d.id}`);
+
+    for (const line of d.lines) {
+      assert.ok(d.speakers.includes(line.speaker), `Speaker "${line.speaker}" missing from speakers[] on ${d.id}`);
+      assert.ok(line.japanese.trim().length > 0 && line.romaji.trim().length > 0 && line.english.trim().length > 0, `Incomplete line fields on ${d.id}`);
+    }
+
+    if (d.track === 'N5') {
+      assert.ok(d.difficulty && ['Beginner', 'Core', 'Challenge'].includes(d.difficulty), `Missing/invalid difficulty on ${d.id}`);
+      n5DifficultyCounts[d.difficulty]++;
+      n5ListenAnswerCounts[d.correctOptionId] = (n5ListenAnswerCounts[d.correctOptionId] ?? 0) + 1;
+      assert.ok(d.expressionNotes && d.expressionNotes.length >= 2, `Expected expressionNotes on N5 dialogue ${d.id}`);
+    }
+  }
+
+  // Exact balanced answer-key distribution across all 16 N5 listening dialogues
+  assert.deepEqual(n5ListenAnswerCounts, { a: 4, b: 4, c: 4, d: 4 });
+  assert.ok(n5DifficultyCounts.Beginner >= 4 && n5DifficultyCounts.Core >= 5 && n5DifficultyCounts.Challenge >= 4);
+
+  // Verify speaker variety includes both single-speaker announcements and 3-speaker conversation
+  const n5SpeakerCounts = new Set(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').map((d) => d.speakers.length));
+  assert.ok(n5SpeakerCounts.has(1) && n5SpeakerCounts.has(2) && n5SpeakerCounts.has(3));
+
+  // Verify listening progress & XP record accurately via shared recordSkillAttempt helper
+  const afterListen = recordSkillAttempt(createInitialProgress(), 'listening', true, 15).progress;
+  assert.equal(afterListen.xp, 15);
+  assert.equal(afterListen.skillMastery?.skillStats.listening.attempts, 1);
+  assert.equal(afterListen.skillMastery?.skillStats.listening.correct, 1);
+
+  const writingIds = new Set(WRITING_PROMPTS.map((w) => w.id));
+  assert.equal(writingIds.size, WRITING_PROMPTS.length, 'Duplicate writing prompt ID');
+  const preservedWritingIds = [
+    'wr-f-msg-1',
+    'wr-n5-diary-1',
+    'wr-n5-intro',
+    'wr-n5-routine',
+    'wr-n5-family',
+    'wr-n5-place',
+    'wr-n5-invite',
+    'wr-n4-msg-1',
+    'wr-n4-para-1',
+    'wr-n3-para-1',
+    'wr-n3-diary-1',
+  ];
+  for (const legacyId of preservedWritingIds) {
+    assert.ok(writingIds.has(legacyId), `Missing preserved writing ID ${legacyId}`);
+  }
+
+  const stageCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const kindCounts: Record<string, number> = { message: 0, paragraph: 0, diary: 0 };
+  for (const w of WRITING_PROMPTS) {
+    assert.ok(['Foundation', 'N5', 'N4', 'N3'].includes(w.track), `Invalid track on ${w.id}`);
+    assert.ok(['message', 'paragraph', 'diary'].includes(w.kind), `Invalid kind on ${w.id}`);
+    assert.ok(w.title.trim().length > 0 && w.japaneseTitle.trim().length > 0, `Missing title on ${w.id}`);
+    assert.ok(w.scenario.trim().length > 0, `Missing scenario on ${w.id}`);
+    assert.ok(w.targetPatterns.length >= 2, `Expected >= 2 targetPatterns on ${w.id}`);
+    assert.ok(w.requiredKeywords.length >= 2, `Expected >= 2 requiredKeywords on ${w.id}`);
+    assert.ok(w.checklist.length >= 3, `Expected >= 3 checklist items on ${w.id}`);
+    assert.ok(
+      w.modelJapanese.trim().length > 0 &&
+        w.modelRomaji.trim().length > 0 &&
+        w.modelEnglish.trim().length > 0,
+      `Incomplete model response on ${w.id}`
+    );
+    for (const kw of w.requiredKeywords) {
+      assert.ok(
+        w.modelJapanese.includes(kw),
+        `Required keyword "${kw}" missing from modelJapanese on ${w.id}`
+      );
+    }
+
+    if (w.track === 'N5') {
+      assert.ok(w.stage && [1, 2, 3, 4].includes(w.stage), `Missing/invalid stage on ${w.id}`);
+      assert.ok(w.stageLabel && w.stageLabel.trim().length > 0, `Missing stageLabel on ${w.id}`);
+      assert.ok(w.audience && w.audience.trim().length > 0, `Missing audience on ${w.id}`);
+      assert.ok(w.learningObjective && w.learningObjective.trim().length > 0, `Missing learningObjective on ${w.id}`);
+      assert.ok(w.instructions && w.instructions.trim().length > 0, `Missing instructions on ${w.id}`);
+      assert.ok(w.usefulVocabulary && w.usefulVocabulary.length >= 3, `Expected >= 3 usefulVocabulary on ${w.id}`);
+      assert.ok(w.expressionNotes && w.expressionNotes.length >= 2, `Expected >= 2 expressionNotes on ${w.id}`);
+      stageCounts[w.stage]++;
+      kindCounts[w.kind]++;
+    }
+  }
+
+  // Verify 4 balanced progression stages and all 3 writing formats across the 12 N5 prompts
+  assert.deepEqual(stageCounts, { 1: 2, 2: 3, 3: 5, 4: 2 });
+  assert.ok(kindCounts.message >= 4 && kindCounts.paragraph >= 5 && kindCounts.diary >= 1);
+
+  // Verify Phase 5F linguistic fixes on existing prompts
+  const familyPrompt = WRITING_PROMPTS.find((w) => w.id === 'wr-n5-family');
+  assert.ok(familyPrompt && familyPrompt.modelJapanese.includes('優しくて'));
+  assert.ok(familyPrompt && familyPrompt.modelRomaji.includes('yasashikute'));
+  const routinePrompt = WRITING_PROMPTS.find((w) => w.id === 'wr-n5-routine');
+  assert.equal(routinePrompt?.kind, 'paragraph');
+
+  // Verify writing XP & stats record accurately via shared recordSkillAttempt helper
+  const afterWrite = recordSkillAttempt(createInitialProgress(), 'writing', true, 25).progress;
+  assert.equal(afterWrite.xp, 25);
+  assert.equal(afterWrite.skillMastery?.skillStats.writing.attempts, 1);
+  assert.equal(afterWrite.skillMastery?.skillStats.writing.correct, 1);
 });
