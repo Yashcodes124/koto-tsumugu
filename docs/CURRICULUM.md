@@ -236,3 +236,33 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 - **Scope Note:** The official JLPT does not include a writing section or publish an official writing syllabus; these 12 prompts provide practical **N5-oriented** beginner writing practice rather than claiming official JLPT completeness.
 - **Session Persistence Note:** Individual prompt drafts and completion checkmarks are session-scoped in React state, while XP and Writing mastery statistics persist via `recordSkillAttempt('writing', true, 25)` to `localStorage` / Supabase without schema changes.
 
+---
+
+## 12. Phase 5H — N5 Curriculum Corrections, House Orthography & Assessment Integrity
+
+**Phase 5H** implemented the approved corrections from the Phase 5G cross-domain audit without modifying Supabase schemas, authentication, FSRS scheduling, existing IDs, Kanji/KanjiVG assets, or N4/N3 curriculum content.
+
+### Updated Live Curriculum Counts (After Phase 5H)
+- **N5 Vocabulary:** `124 → 125` (`ALL_VOCABULARY`: `176 → 177`; added `voc-n5-yasashii-kind` `優しい` = kind/gentle alongside preserved `voc-n5-yasashii` `易しい` = easy/simple).
+- **N5 Grammar:** `20 → 24` (`ALL_GRAMMAR`: `37 → 41`; added `gram-n5-purpose-ni-iku`, `gram-n5-te-kara`, `gram-n5-mae-ni-ato-de`, `gram-n5-ni-naru`).
+- **Practice Drills (`PRACTICE_QUESTIONS`):** `410 → 419` (N5 Grammar drills: `40 → 48`; N5 Vocabulary drills: `124 → 125`).
+- **Unchanged Domains:** Kanji (`N5: 105`, `N4: 30`, `N3: 30`; `36` KanjiVG / `129` Guided Sequence), Reading (`N5: 14`, total `17`), Listening (`N5: 16`, total `25`), Writing (`N5: 12`, total `17`), Speaking (`9`).
+
+### Assessment Integrity (Answer-Position Bias Fix)
+- Added pure helper `orderOptionsDeterministically(options, seedKey)` (`src/utils/optionOrder.ts`) using FNV-1a 32-bit hashing + seeded Fisher-Yates shuffling keyed by stable IDs (`q.id`, `lessonId:exerciseId`, `examId:q.id`).
+- Applied across all three previously index-0-biased assessment surfaces without mutating question IDs, option IDs, labels, or saved answers:
+  - **N5 Grammar Practice Drills (`src/data/practiceData.ts`):** `48` questions — `[48, 0, 0, 0] → [6, 15, 16, 11]`.
+  - **N5 Lesson MCQs (`src/components/lesson/LessonRunnerView.tsx`):** `17` questions — `[17, 0, 0, 0] → [3, 6, 4, 4]`.
+  - **JLPT Mock Exams N5/N4/N3 (`src/components/assessment/JlptExamCenter.tsx`):** `18` questions — `[18, 0, 0, 0] → [2, 7, 4, 5]`.
+
+### Grammar Classification Decisions (No N4 Duplication)
+- **Added to `N5_GRAMMAR` (4 Core N5 entries):** `[Verb ます-stem] に 行く・来る・帰る` (`gram-n5-purpose-ni-iku`), `〜てから` (`gram-n5-te-kara`), `〜前に / 〜後で` (`gram-n5-mae-ni-ato-de`), and `〜になります / 〜くなります` (`gram-n5-ni-naru`).
+- **Retained Outside `N5_GRAMMAR`:** `〜てもいいですか` stays in `N4_GRAMMAR` (`gram-n4-temoii-tewaikenai`); `〜ことができます` remains tagged as a `Beginner Extension` in notices bridged to N4 potential (`gram-n4-potential`).
+- **Pragmatic Refusal Standardization:** Both `ld-n5-13` (`金曜日はちょっと…`) and `wr-n5-reply-decline` (`ちょっとむずかしいです`) are tagged `Beginner Extension` as everyday indirect Japanese refusals.
+
+### N5 House Style & Orthography Policy
+- **`ごはん` (kana preferred):** Because `飯` is outside all three Kanji banks (N5–N3), N5 Reading and Writing prose consistently use `ごはん` (`朝ごはん`, `昼ごはん`, `晩ごはん`).
+- **`となり` (kana preferred in prose):** Because `隣` is outside all three Kanji banks, N5 examples and prose prefer `となり` (while the grammar pattern heading `gram-n5-positions` retains `隣` with `となり` reading support for signage recognition).
+- **`お願い` (standardized Kanji with kana support):** High-frequency polite closing formulas standardize on `お願いします` in N5 writing models (`wr-n5-request` updated; Foundation `wr-f-msg-1` stays kana-friendly), paired with pure-kana `modelFurigana`.
+- **`私` vs `わたし` (intentional progression):** Foundation, Stage 1 introductions, and kana-friendly Reading prose retain `わたし`, while N5 Kanji-supported contexts may use `私` (taught in **N5 Kanji Unit 21**).
+- **Reading Accessibility:** All 24 N5 grammar entries' examples (`furigana`) and all 12 N5 writing model responses (`modelFurigana`) ship with pure-kana reading support (toggleable via `Hide Kana` / `Show Kana`, default ON).

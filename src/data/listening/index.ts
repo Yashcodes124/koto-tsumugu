@@ -218,7 +218,7 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     expressionNotes: [
       { expression: 'ご家族', reading: 'ごかぞく', level: 'Core N5', note: 'Polite prefix ご〜 for someone else’s family.' },
       { expression: 'おいくつ', reading: 'おいくつ', level: 'Core N5', note: 'Polite way to ask “how old?” (more polite than 何歳).' },
-      { expression: '八歳になりました', reading: 'はっさいになりました', level: 'Beginner Extension', note: '〜になりました means “became / turned (age).”' },
+      { expression: '八歳になりました', reading: 'はっさいになりました', level: 'Core N5', note: '〜になりました means “became / turned (age)” (see N5 grammar 〜になります).' },
     ],
     question: 'Who is eight years old and in second grade?',
     options: [
@@ -411,7 +411,7 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     ],
     audioText: 'そらさん、今週の金曜日、一緒に漢字を勉強しませんか。金曜日はちょっと…。アルバイトがありますから。そうですか。じゃあ、土曜日の午後はどうですか。土曜日の午後は大丈夫です！二時に図書館の前で会いましょう。',
     expressionNotes: [
-      { expression: '金曜日はちょっと…', reading: 'きんようびはちょっと…', level: 'Core N5', note: 'Polite indirect refusal in Japanese (“Friday is a bit inconvenient…”).' },
+      { expression: '金曜日はちょっと…', reading: 'きんようびはちょっと…', level: 'Beginner Extension', note: 'Everyday soft, indirect refusal in Japanese (“Friday is a bit tough…”); sounds gentler than a blunt no.' },
       { expression: '〜がありますから', reading: '〜がありますから', level: 'Core N5', note: 'Giving a simple reason with から (“because I have…”).' },
     ],
     question: 'Why did Sora decline Friday, and when will they meet instead?',
@@ -462,9 +462,9 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     lines: [
       { speaker: 'Announcer', japanese: 'みなさん、今日はさくら図書館に来てくれて、ありがとうございます。', romaji: 'Mina-san, kyō wa Sakura Toshokan ni kite kurete, arigatō gozaimasu.', english: 'Thank you everyone for visiting Sakura Library today.' },
       { speaker: 'Announcer', japanese: '図書館はあと十五分で閉まります。夜八時になります。', romaji: 'Toshokan wa ato jūgofun de shimarimasu. Yoru hachiji ni narimasu.', english: 'The library will close in 15 minutes, at 8:00 PM.' },
-      { speaker: 'Announcer', japanese: '本を借りたい人は、今すぐ一階のカウンターへ来てください。明日も朝九時から開いています。', romaji: 'Hon o karitai hito wa, ima sugu ikkai no kauntā e kite kudasai. Ashita mo asa kuji kara aite imasu.', english: 'Anyone who wants to borrow books should come to the first-floor counter right away. We open again tomorrow at 9:00 AM.' },
+      { speaker: 'Announcer', japanese: '本を借りたい人は、今すぐ一階のカウンターへ来てください。明日も朝九時半から開いています。', romaji: 'Hon o karitai hito wa, ima sugu ikkai no kauntā e kite kudasai. Ashita mo asa kujihan kara aite imasu.', english: 'Anyone who wants to borrow books should come to the first-floor counter right away. We open again tomorrow at 9:30 AM.' },
     ],
-    audioText: 'みなさん、今日はさくら図書館に来てくれて、ありがとうございます。図書館はあと十五分で閉まります。夜八時になります。本を借りたい人は、今すぐ一階のカウンターへ来てください。明日も朝九時から開いています。',
+    audioText: 'みなさん、今日はさくら図書館に来てくれて、ありがとうございます。図書館はあと十五分で閉まります。夜八時になります。本を借りたい人は、今すぐ一階のカウンターへ来てください。明日も朝九時半から開いています。',
     expressionNotes: [
       { expression: 'あと十五分で', reading: 'あとじゅうごふんで', level: 'Core N5', note: '“In 15 more minutes” (time remaining).' },
       { expression: '閉まります / 開いています', reading: 'しまります / あいています', level: 'Core N5', note: 'Intransitive verbs describing closing and being open.' },

@@ -17,6 +17,7 @@ import type {
 } from '../../types/curriculum';
 import { JLPT_MOCK_EXAMS } from '../../data/jlpt/mockExams';
 import { speakJapanese } from '../../utils/audio';
+import { orderOptionsDeterministically } from '../../utils/optionOrder';
 
 interface JlptExamCenterProps {
   mockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>>;
@@ -288,6 +289,10 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
 
   // ACTIVE TIMED EXAM VIEW
   const q = activeExam.questions[questionIdx];
+  const displayedOptions = orderOptionsDeterministically(
+    q.options,
+    `${activeExam.id}:${q.id}`
+  );
   const selected = answers[q.id];
   const isLast = questionIdx === activeExam.questions.length - 1;
 
@@ -363,7 +368,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {q.options.map((opt) => {
+          {displayedOptions.map((opt) => {
             const isPicked = selected === opt.id;
             return (
               <button

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import type {
 import { CHARACTERS, pickCharacterLine } from '../../data/characters';
 import { LESSONS, WORLD_REGIONS } from '../../data/curriculum';
 import { checkSentenceSequence } from '../../utils/progression';
+import { orderOptionsDeterministically } from '../../utils/optionOrder';
 import { playFeedbackTone, speakJapanese } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import {
@@ -72,6 +73,16 @@ export const LessonRunnerView: React.FC<LessonRunnerViewProps> = ({
     WORLD_REGIONS.find((r) => r.id === lesson.regionId) ?? WORLD_REGIONS[0];
   const totalExercises = lesson.exercises.length;
   const currentExercise: LessonExercise | undefined = lesson.exercises[exerciseIdx];
+  const displayedOptions = useMemo(
+    () =>
+      currentExercise?.options
+        ? orderOptionsDeterministically(
+            currentExercise.options,
+            `${lesson.id}:${currentExercise.id}`
+          )
+        : [],
+    [currentExercise, lesson.id]
+  );
 
   // Progress steps: Intro (1) + Examples (1) + Exercises (N)
   const totalSteps = 2 + totalExercises;
@@ -537,7 +548,7 @@ export const LessonRunnerView: React.FC<LessonRunnerViewProps> = ({
               </div>
             ) : (
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {(currentExercise.options ?? []).map((opt) => {
+                {displayedOptions.map((opt) => {
                   const isSelected = selectedOptionId === opt.id;
                   const showCorrect =
                     feedback?.correct && opt.id === currentExercise.correctOptionId;

@@ -62,6 +62,7 @@ export interface VocabEntry {
   exampleSentence: string;
   exampleRomaji: string;
   exampleEnglish: string;
+  exampleNote?: string;
   audioText: string;
 }
 
@@ -83,6 +84,7 @@ export interface GrammarEntry {
   explanation: string;
   examples: {
     japanese: string;
+    furigana?: string;
     romaji: string;
     english: string;
   }[];
@@ -225,6 +227,7 @@ export interface WritingPrompt {
   requiredKeywords: string[];
   checklist: string[];
   modelJapanese: string;
+  modelFurigana?: string;
   modelRomaji: string;
   modelEnglish: string;
 }

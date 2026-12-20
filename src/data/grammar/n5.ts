@@ -12,11 +12,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '図書館で日本語を勉強します。',
+        furigana: 'としょかんで にほんごを べんきょうします。',
         romaji: 'Toshokan de Nihongo o benkyō shimasu.',
         english: 'I study Japanese at the library.',
       },
       {
         japanese: '駅のとなりに銀行があります。',
+        furigana: 'えきのとなりに ぎんこうが あります。',
         romaji: 'Eki no tonari ni ginkō ga arimasu.',
         english: 'There is a bank next to the station.',
       },
@@ -64,11 +66,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'つくえの上に本があります。',
+        furigana: 'つくえのうえに ほんが あります。',
         romaji: 'Tsukue no ue ni hon ga arimasu.',
         english: 'There is a book on the desk.',
       },
       {
         japanese: '公園にねこがいます。',
+        furigana: 'こうえんに ねこが います。',
         romaji: 'Kōen ni neko ga imasu.',
         english: 'There is a cat in the park.',
       },
@@ -116,11 +120,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'きのうはさむくなかったです。',
+        furigana: 'きのうは さむくなかったです。',
         romaji: 'Kinō wa samukunakatta desu.',
         english: 'Yesterday was not cold.',
       },
       {
         japanese: 'この町は静かでした。',
+        furigana: 'このまちは しずかでした。',
         romaji: 'Kono machi wa shizuka deshita.',
         english: 'This town was quiet.',
       },
@@ -169,11 +175,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'ゆっくり話してください。',
+        furigana: 'ゆっくり はなしてください。',
         romaji: 'Yukkuri hanashite kudasai.',
         english: 'Please speak slowly.',
       },
       {
         japanese: 'ここに名前を書いてください。',
+        furigana: 'ここに なまえを かいてください。',
         romaji: 'Koko ni namae o kaite kudasai.',
         english: 'Please write your name here.',
       },
@@ -221,11 +229,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '今、音楽を聞いています。',
+        furigana: 'いま、おんがくを きいています。',
         romaji: 'Ima, ongaku o kiite imasu.',
         english: 'I am listening to music right now.',
       },
       {
         japanese: '京都に住んでいます。',
+        furigana: 'きょうとに すんでいます。',
         romaji: 'Kyōto ni sunde imasu.',
         english: 'I live in Kyoto.',
       },
@@ -273,11 +283,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '日本へ行きたいです。',
+        furigana: 'にほんへ いきたいです。',
         romaji: 'Nihon e ikitai desu.',
         english: 'I want to go to Japan.',
       },
       {
         japanese: '京都で抹茶を飲みたいです。',
+        furigana: 'きょうとで まっちゃを のみたいです。',
         romaji: 'Kyōto de matcha o nomitai desu.',
         english: 'I want to drink matcha in Kyoto.',
       },
@@ -326,11 +338,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '毎日コーヒーを飲みます。',
+        furigana: 'まいにち こーひーを のみます。',
         romaji: 'Mainichi kōhī o nomimasu.',
         english: 'I drink coffee every day.',
       },
       {
         japanese: '週末、友達と京都へ行きます。私も写真を撮りたいです。',
+        furigana: 'しゅうまつ、ともだちと きょうとへ いきます。わたしも しゃしんを とりたいです。',
         romaji: 'Shūmatsu, tomodachi to Kyōto e ikimasu. Watashi mo shashin o toritai desu.',
         english: 'This weekend I am going to Kyoto with a friend. I also want to take photos.',
       },
@@ -379,11 +393,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '授業は午前九時から十二時までです。',
+        furigana: 'じゅぎょうは ごぜん くじから じゅうにじまでです。',
         romaji: 'Jugyō wa gozen kuji kara jūniji made desu.',
         english: 'Class is from 9:00 A.M. to 12:00 P.M.',
       },
       {
         japanese: '家から駅まで自転車で十分かかります。',
+        furigana: 'いえから えきまで じてんしゃで じゅっぷん かかります。',
         romaji: 'Ie kara eki made jitensha de juppun kakarimasu.',
         english: 'It takes ten minutes by bicycle from home to the station.',
       },
@@ -431,11 +447,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'スーパーで肉や野菜などを買いました。',
+        furigana: 'すーぱーで にくや やさいなどを かいました。',
         romaji: 'Sūpā de niku ya yasai nado o kaimashita.',
         english: 'I bought meat, vegetables, and so on at the supermarket.',
       },
       {
         japanese: 'かばんの中に財布や鍵が入っています。',
+        furigana: 'かばんのなかに さいふや かぎが はいっています。',
         romaji: 'Kaban no naka ni saifu ya kagi ga haitte imasu.',
         english: 'Items like a wallet and keys are inside my bag.',
       },
@@ -483,11 +501,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '今朝は六時に起きました。',
+        furigana: 'けさは ろくじに おきました。',
         romaji: 'Kesa wa rokuji ni okimashita.',
         english: 'This morning I woke up at six o’clock.',
       },
       {
         japanese: '昨日はテレビを見ませんでした。',
+        furigana: 'きのうは てれびを みませんでした。',
         romaji: 'Kinō wa terebi o mimasen deshita.',
         english: 'Yesterday I did not watch television.',
       },
@@ -535,11 +555,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '一緒に昼ごはんを食べませんか。',
+        furigana: 'いっしょに ひるごはんを たべませんか。',
         romaji: 'Issho ni hirugohan o tabemasen ka.',
         english: 'Won’t you eat lunch together with me?',
       },
       {
         japanese: 'ええ、食べましょう！荷物も持ちましょうか。',
+        furigana: 'ええ、たべましょう！にもつも もちましょうか。',
         romaji: 'Ee, tabemashō! Nimotsu mo mochimashō ka.',
         english: 'Yes, let’s eat! Shall I carry your bag too?',
       },
@@ -587,11 +609,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '電車の中で携帯電話を使わないでください。',
+        furigana: 'でんしゃのなかで けいたいでんわを つかわないでください。',
         romaji: 'Densha no naka de keitai denwa o tsukawanaide kudasai.',
         english: 'Please do not use mobile phones inside the train.',
       },
       {
         japanese: '美術館では写真を撮らないでください。',
+        furigana: 'びじゅつかんでは しゃしんを とらないでください。',
         romaji: 'Bijutsukan de wa shashin o toranaide kudasai.',
         english: 'Please do not take photos in the art museum.',
       },
@@ -639,11 +663,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '昨日は雨じゃありませんでした。晴れでした。',
+        furigana: 'きのうは あめじゃありませんでした。はれでした。',
         romaji: 'Kinō wa ame ja arimasen deshita. Hare deshita.',
         english: 'Yesterday was not rainy. It was sunny.',
       },
       {
         japanese: '高橋さんは学生ではありません。先生です。',
+        furigana: 'たかはしさんは がくせいではありません。せんせいです。',
         romaji: 'Takahashi-san wa gakusei dewa arimasen. Sensei desu.',
         english: 'Takahashi-san is not a student. They are a teacher.',
       },
@@ -691,11 +717,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'この店の料理は安くておいしいです。',
+        furigana: 'このみせの りょうりは やすくて おいしいです。',
         romaji: 'Kono mise no ryōri wa yasukute oishii desu.',
         english: 'The food at this shop is cheap and delicious.',
       },
       {
         japanese: 'ここは静かで便利な町です。',
+        furigana: 'ここは しずかで べんりな まちです。',
         romaji: 'Koko wa shizuka de benri na machi desu.',
         english: 'This is a quiet and convenient town.',
       },
@@ -743,11 +771,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'その黒い傘はいくらですか。',
+        furigana: 'その くろい かさは いくらですか。',
         romaji: 'Sono kuroi kasa wa ikura desu ka.',
         english: 'How much is that black umbrella?',
       },
       {
         japanese: 'あなたの自転車はどれですか。',
+        furigana: 'あなたの じてんしゃは どれですか。',
         romaji: 'Anata no jitensha wa dore desu ka.',
         english: 'Which one is your bicycle?',
       },
@@ -796,11 +826,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'かばんの中に財布と鍵があります。',
+        furigana: 'かばんのなかに さいふと かぎが あります。',
         romaji: 'Kaban no naka ni saifu to kagi ga arimasu.',
         english: 'Inside the bag there are a wallet and keys.',
       },
       {
-        japanese: '郵便局は銀行の隣にあります。',
+        japanese: '郵便局は銀行のとなりにあります。',
+        furigana: 'ゆうびんきょくは ぎんこうのとなりに あります。',
         romaji: 'Yūbinkyoku wa ginkō no tonari ni arimasu.',
         english: 'The post office is next to the bank.',
       },
@@ -848,11 +880,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '切符を二枚と傘を一本買いました。',
+        furigana: 'きっぷを にまいと かさを いっぽん かいました。',
         romaji: 'Kippu o nimai to kasa o ippon kaimashita.',
         english: 'I bought two tickets and one umbrella.',
       },
       {
         japanese: '毎日二時間日本語を勉強します。',
+        furigana: 'まいにち にじかん にほんごを べんきょうします。',
         romaji: 'Mainichi nijikan Nihongo o benkyō shimasu.',
         english: 'I study Japanese for two hours every day.',
       },
@@ -900,11 +934,13 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '私は日本の音楽が好きです。でも、漢字がまだ少し苦手です。',
+        furigana: 'わたしは にほんの おんがくが すきです。でも、かんじが まだ すこし にがてです。',
         romaji: 'Watashi wa Nihon no ongaku ga suki desu. Demo, kanji ga mada sukoshi nigate desu.',
         english: 'I like Japanese music. However, Kanji is still a little tough for me.',
       },
       {
         japanese: '新しい時計がほしいです。',
+        furigana: 'あたらしい とけいが ほしいです。',
         romaji: 'Atarashii tokei ga hoshii desu.',
         english: 'I want a new watch.',
       },
@@ -953,16 +989,19 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: '図書館へ行って、本を借ります。',
+        furigana: 'としょかんへ いって、ほんを かります。',
         romaji: 'Toshokan e itte, hon o karimasu.',
         english: 'I go to the library and borrow a book.',
       },
       {
         japanese: '明日はテストがありますから、今晩勉強します。',
+        furigana: 'あしたは てすとが ありますから、こんばん べんきょうします。',
         romaji: 'Ashita wa tesuto ga arimasu kara, konban benkyō shimasu.',
         english: 'Because I have a test tomorrow, I will study tonight.',
       },
       {
         japanese: 'この靴は少し高いですが、とても軽いです。',
+        furigana: 'この くつは すこし たかいですが、とても かるいです。',
         romaji: 'Kono kutsu wa sukoshi takai desu ga, totemo karui desu.',
         english: 'These shoes are a little expensive, but they are very light.',
       },
@@ -1010,16 +1049,19 @@ export const N5_GRAMMAR: GrammarEntry[] = [
     examples: [
       {
         japanese: 'バスより地下鉄のほうが速くて便利です。',
+        furigana: 'ばすより ちかてつのほうが はやくて べんりです。',
         romaji: 'Basu yori chikatetsu no hō ga hayakute benri desu.',
         english: 'The subway is faster and more convenient than the bus.',
       },
       {
         japanese: '季節の中で秋が一番好きです。',
+        furigana: 'きせつのなかで あきが いちばん すきです。',
         romaji: 'Kisetsu no naka de aki ga ichiban suki desu.',
         english: 'Among the seasons, I like autumn the best.',
       },
       {
         japanese: '夜はあまりコーヒーを飲みません。',
+        furigana: 'よるは あまり こーひーを のみません。',
         romaji: 'Yoru wa amari kōhī o nomimasen.',
         english: 'I do not drink coffee very often at night.',
       },
@@ -1053,6 +1095,223 @@ export const N5_GRAMMAR: GrammarEntry[] = [
         ],
         correctOptionId: 'a',
         explanation: 'Use [Baseline] より to mean "more [adjective] than [Baseline]".',
+      },
+    ],
+  },
+  // --- Phase 5H: 4 Additional Core N5 Grammar Patterns ---
+  {
+    id: 'gram-n5-purpose-ni-iku',
+    track: 'N5',
+    pattern: '[Verb ます-stem] に 行く・来る・帰る',
+    meaning: 'Go / come / return to do ~ (purpose of movement)',
+    formation: '[Verb ます-stem / Event Noun] に 行きます・来ます・帰ります',
+    explanation:
+      'Attach に to a verb’s ます-stem (食べ → 食べに, 見 → 見に) or an activity noun (買い物に, 旅行に) before a motion verb to state the purpose of going or coming somewhere.',
+    examples: [
+      {
+        japanese: '土曜日、友達とラーメンを食べに行きます。',
+        furigana: 'どようび、ともだちと らーめんを たべに いきます。',
+        romaji: 'Doyōbi, tomodachi to rāmen o tabe ni ikimasu.',
+        english: 'On Saturday I am going to eat ramen with a friend.',
+      },
+      {
+        japanese: '週末は京都へ旅行に行きたいです。',
+        furigana: 'しゅうまつは きょうとへ りょこうに いきたいです。',
+        romaji: 'Shūmatsu wa Kyōto e ryokō ni ikitai desu.',
+        english: 'I want to go on a trip to Kyoto this weekend.',
+      },
+    ],
+    commonMistakes: [
+      'Using the dictionary form before に ("taberu ni ikimasu") instead of the ます-stem (食べに行きます).',
+    ],
+    practiceQuestions: [
+      {
+        id: 'gp-n5-pni-1',
+        prompt: 'Complete: "I went to the park to take photos" (撮る → 撮り):',
+        japaneseCue: '公園へ 写真を [ ？ ] 行きました。',
+        options: [
+          { id: 'a', label: '撮りに', sublabel: 'ます-stem + に (purpose)' },
+          { id: 'b', label: '撮るに', sublabel: 'dictionary form (incorrect)' },
+          { id: 'c', label: '撮ってに', sublabel: 'て-form + に (incorrect)' },
+          { id: 'd', label: '撮ったに', sublabel: 'past form (incorrect)' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Drop ます from 撮ります → 撮り, then add に before 行きました.',
+      },
+      {
+        id: 'gp-n5-pni-2',
+        prompt: 'Complete: "Won’t you go eat lunch with me?" (食べる → 食べ):',
+        japaneseCue: '一緒に 昼ごはんを [ ？ ] 行きませんか。',
+        options: [
+          { id: 'a', label: '食べに', sublabel: 'purpose of movement' },
+          { id: 'b', label: '食べて', sublabel: 'sequence ("eat and go")' },
+          { id: 'c', label: '食べるの', sublabel: 'nominalizer (wrong here)' },
+          { id: 'd', label: '食べます', sublabel: 'ends clause early' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Use [ます-stem] + に + 行きませんか to invite someone to go do something.',
+      },
+    ],
+  },
+  {
+    id: 'gram-n5-te-kara',
+    track: 'N5',
+    pattern: '〜てから',
+    meaning: 'After doing ~',
+    formation: '[Verb 1 て-form] + から、[Verb 2]',
+    explanation:
+      'Attaching から after a verb’s て-form emphasizes clear step-by-step order ("right after finishing A, do B"). Just like regular て-sequences, only the final verb carries past tense.',
+    examples: [
+      {
+        japanese: '朝起きてから、部屋の掃除をします。',
+        furigana: 'あさ おきてから、へやの そうじを します。',
+        romaji: 'Asa okite kara, heya no sōji o shimasu.',
+        english: 'After waking up in the morning, I clean my room.',
+      },
+      {
+        japanese: '五分ぐらい読んでから、となりの人と話してください。',
+        furigana: 'ごふん ぐらい よんでから、となりの ひとと はなしてください。',
+        romaji: 'Gofun gurai yonde kara, tonari no hito to hanashite kudasai.',
+        english: 'After reading for about five minutes, please talk with the person next to you.',
+      },
+    ],
+    commonMistakes: [
+      'Putting から after the past 〜た form ("okita kara" means "because I woke up", not "after waking up").',
+    ],
+    practiceQuestions: [
+      {
+        id: 'gp-n5-tk-1',
+        prompt: 'Say "Please eat after washing your hands" (洗う → 洗って):',
+        japaneseCue: '手を [ ？ ] 食べてください。',
+        options: [
+          { id: 'a', label: '洗ってから', sublabel: 'て-form + から (after)' },
+          { id: 'b', label: '洗うから', sublabel: 'reason ("because")' },
+          { id: 'c', label: '洗いますから', sublabel: 'polite reason ("because")' },
+          { id: 'd', label: '洗わないで', sublabel: 'without washing' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Verb て-form + から means "after doing ~": 洗ってから.',
+      },
+      {
+        id: 'gp-n5-tk-2',
+        prompt: 'Say "After finishing homework, I will watch a movie" (終わる → 終わって):',
+        japaneseCue: '宿題が [ ？ ] 映画を見ます。',
+        options: [
+          { id: 'a', label: '終わってから', sublabel: 'after finishing' },
+          { id: 'b', label: '終わった前', sublabel: 'ungrammatical' },
+          { id: 'c', label: '終わります', sublabel: 'breaks sentence' },
+          { id: 'd', label: '終わる前に', sublabel: 'means "before finishing"' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Use 終わってから to state that the movie comes after homework is done.',
+      },
+    ],
+  },
+  {
+    id: 'gram-n5-mae-ni-ato-de',
+    track: 'N5',
+    pattern: '〜前に / 〜後で',
+    meaning: 'Before ~ / After ~',
+    formation: '[Noun] の / [Verb dictionary] 前に  |  [Noun] の / [Verb た-form] 後で',
+    explanation:
+      'To place an event in time relative to another, link nouns with の (授業の前に, 仕事の後で). With verbs, 前に always takes the dictionary form—even for past sentences—while 後で takes the plain past た-form.',
+    examples: [
+      {
+        japanese: '寝る前に、少し本を読みます。',
+        furigana: 'ねる まえに、すこし ほんを よみます。',
+        romaji: 'Neru mae ni, sukoshi hon o yomimasu.',
+        english: 'Before sleeping, I read a book for a little while.',
+      },
+      {
+        japanese: '授業の後で、図書館へ行きました。',
+        furigana: 'じゅぎょうの あとで、としょかんへ いきました。',
+        romaji: 'Jugyō no ato de, toshokan e ikimashita.',
+        english: 'After class, I went to the library.',
+      },
+    ],
+    commonMistakes: [
+      'Forgetting の after a noun ("shigoto ato de" should be 仕事の後で) or using 〜た before 前に.',
+    ],
+    practiceQuestions: [
+      {
+        id: 'gp-n5-ma-1',
+        prompt: 'Complete: "I want to study before tomorrow’s test."',
+        japaneseCue: '明日のテスト [ ？ ] 前に勉強したいです。',
+        options: [
+          { id: 'a', label: 'の', sublabel: 'Noun + の + 前に' },
+          { id: 'b', label: 'を', sublabel: 'direct object' },
+          { id: 'c', label: 'で', sublabel: 'location' },
+          { id: 'd', label: 'に', sublabel: 'time point' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Always connect a noun to 前に or 後で with の: テストの前に.',
+      },
+      {
+        id: 'gp-n5-ma-2',
+        prompt: 'Complete: "After eating dinner, I watched TV" (食べる):',
+        japaneseCue: '晩ごはんを [ ？ ] 後で、テレビを見ました。',
+        options: [
+          { id: 'a', label: '食べた', sublabel: 'plain past + 後で' },
+          { id: 'b', label: '食べる', sublabel: 'dictionary form (used with 前に)' },
+          { id: 'c', label: '食べて', sublabel: 'て-form (used with から)' },
+          { id: 'd', label: '食べます', sublabel: 'polite non-past' },
+        ],
+        correctOptionId: 'a',
+        explanation: '後で takes the plain past た-form of a verb: 食べた後で.',
+      },
+    ],
+  },
+  {
+    id: 'gram-n5-ni-naru',
+    track: 'N5',
+    pattern: '〜になります / 〜くなります',
+    meaning: 'Become ~ / Change of state',
+    formation: '[Noun / な-adj] に なる  |  [い-adj drop い] く なる',
+    explanation:
+      'Use なる (polite: なります) to describe a natural change in age, time, season, or condition. Nouns and な-adjectives take に (八歳になりました, 静かになります), while い-adjectives replace い with く (寒くなりました).',
+    examples: [
+      {
+        japanese: '妹は今年八歳になりました。',
+        furigana: 'いもうとは ことし はっさいに なりました。',
+        romaji: 'Imōto wa kotoshi hassai ni narimashita.',
+        english: 'My younger sister turned eight this year.',
+      },
+      {
+        japanese: '夜になると、少し寒くなります。',
+        furigana: 'よるに なると、すこし さむく なります。',
+        romaji: 'Yoru ni naru to, sukoshi samuku narimasu.',
+        english: 'When night comes, it gets a little cold.',
+      },
+    ],
+    commonMistakes: [
+      'Using に with い-adjectives ("samui ni narimasu") instead of く (寒くなります).',
+    ],
+    practiceQuestions: [
+      {
+        id: 'gp-n5-naru-1',
+        prompt: 'Complete: "My room became quiet" (静か — な-adjective):',
+        japaneseCue: '部屋が [ ？ ] なりました。',
+        options: [
+          { id: 'a', label: '静かに', sublabel: 'な-adj + に + なる' },
+          { id: 'b', label: '静かく', sublabel: 'い-adj rule (incorrect)' },
+          { id: 'c', label: '静かな', sublabel: 'pre-noun form' },
+          { id: 'd', label: '静かで', sublabel: 'clause linker' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'Nouns and な-adjectives take に before なります: 静かになりました.',
+      },
+      {
+        id: 'gp-n5-naru-2',
+        prompt: 'Complete: "It is getting warm" (暖かい — い-adjective):',
+        japaneseCue: 'だんだん [ ？ ] なります。',
+        options: [
+          { id: 'a', label: '暖かく', sublabel: 'drop い + く + なる' },
+          { id: 'b', label: '暖かいに', sublabel: 'wrong particle' },
+          { id: 'c', label: '暖かで', sublabel: 'wrong な-adj form' },
+          { id: 'd', label: '暖かい', sublabel: 'missing く shift' },
+        ],
+        correctOptionId: 'a',
+        explanation: 'For い-adjectives, replace the final い with く before なります: 暖かくなります.',
       },
     ],
   },

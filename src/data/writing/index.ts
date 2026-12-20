@@ -58,6 +58,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'はじめまして。わたしはみどりです。カナダから来ました。毎日少し日本語を勉強しています。料理と音楽が好きです。よろしくお願いします。',
+    modelFurigana:
+      'はじめまして。わたしは みどりです。かなだから きました。まいにち すこし にほんごを べんきょうしています。りょうりと おんがくが すきです。よろしく おねがいします。',
     modelRomaji:
       'Hajimemashite. Watashi wa Midori desu. Kanada kara kimashita. Mainichi sukoshi Nihongo o benkyō shite imasu. Ryōri to ongaku ga suki desu. Yoroshiku onegaishimasu.',
     modelEnglish:
@@ -97,6 +99,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'わたしはラーメンと緑茶が好きです。毎日朝に温かいお茶を飲みます。でも、辛い食べ物はあまり好きじゃありません。週末はよく音楽を聞きます。',
+    modelFurigana:
+      'わたしは らーめんと りょくちゃが すきです。まいにち あさに あたたかい おちゃを のみます。でも、からい たべものは あまり すきじゃありません。しゅうまつは よく おんがくを ききます。',
     modelRomaji:
       'Watashi wa rāmen to ryokucha ga suki desu. Mainichi asa ni atatakai ocha o nomimasu. Demo, karai tabemono wa amari suki ja arimasen. Shūmatsu wa yoku ongaku o kikimasu.',
     modelEnglish:
@@ -134,7 +138,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Use present polite verbs (〜ます) consistently',
     ],
     modelJapanese:
-      '毎朝七時に起きます。パンとコーヒーの朝ご飯を食べて、八時に電車で学校へ行きます。夜は本を読んで、十一時ごろ寝ます。',
+      '毎朝七時に起きます。パンとコーヒーの朝ごはんを食べて、八時に電車で学校へ行きます。夜は本を読んで、十一時ごろ寝ます。',
+    modelFurigana:
+      'まいあさ しちじに おきます。ぱんと こーひーの あさごはんを たべて、はちじに でんしゃで がっこうへ いきます。よるは ほんを よんで、じゅういちじごろ ねます。',
     modelRomaji:
       'Maiasa shichiji ni okimasu. Pan to kōhī no asagohan o tabete, hachiji ni densha de gakkō e ikimasu. Yoru wa hon o yonde, jūichiji goro nemasu.',
     modelEnglish:
@@ -173,6 +179,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'わたしの家族は三人です。父と母とわたしです。父は音楽が好きで、ギターが上手です。母はとても優しくて、毎日花を育てています。',
+    modelFurigana:
+      'わたしの かぞくは さんにんです。ちちと ははと わたしです。ちちは おんがくが すきで、ぎたーが じょうずです。ははは とても やさしくて、まいにち はなを そだてています。',
     modelRomaji:
       'Watashi no kazoku wa sannin desu. Chichi to haha to watashi desu. Chichi wa ongaku ga suki de, gitā ga jōzu desu. Haha wa totemo yasashikute, mainichi hana o sodatete imasu.',
     modelEnglish:
@@ -211,6 +219,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       '駅の東口の近くに小さい図書館があります。中が明るくてとても静かです。私は毎週土曜日にそこで日本語の本を読みます。',
+    modelFurigana:
+      'えきの ひがしぐちの ちかくに ちいさい としょかんが あります。なかが あかるくて とても しずかです。わたしは まいしゅう どようびに そこで にほんごの ほんを よみます。',
     modelRomaji:
       'Eki no higashiguchi no chikaku ni chiisai toshokan ga arimasu. Naka ga akarukute totemo shizuka desu. Watashi wa maishū doyōbi ni soko de Nihongo no hon o yomimasu.',
     modelEnglish:
@@ -250,6 +260,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'そらさん、こんにちは！今度の日曜日の午後二時に、駅前のカフェで一緒にお茶を飲みませんか。都合がよかったら、返事をください。',
+    modelFurigana:
+      'そらさん、こんにちは！こんどの にちようびの ごご にじに、えきまえの かふぇで いっしょに おちゃを のみませんか。つごうが よかったら、へんじを ください。',
     modelRomaji:
       'Sora-san, konnichiwa! Kondo no nichiyōbi no gogo niji ni, ekimae no kafe de issho ni ocha o nomimasen ka. Tsugō ga yokattara, henji o kudasai.',
     modelEnglish:
@@ -288,6 +300,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'そらさん、こんにちは！さそってくれて、ありがとうございます。日曜日の午後二時に、駅前のカフェで会いましょう。楽しみにしています。',
+    modelFurigana:
+      'そらさん、こんにちは！さそってくれて、ありがとう ございます。にちようびの ごご にじに、えきまえの かふぇで あいましょう。たのしみに しています。',
     modelRomaji:
       'Sora-san, konnichiwa! Sasotte kurete, arigatō gozaimasu. Nichiyōbi no gogo niji ni, ekimae no kafe de aimashō. Tanoshimi ni shite imasu.',
     modelEnglish:
@@ -315,7 +329,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     expressionNotes: [
       { expression: '〜から', reading: 'から', level: 'Core N5', note: 'Follows a clause to give a straightforward reason ("because...").' },
-      { expression: 'ちょっとむずかしいです', reading: 'ちょっとむずかしいです', level: 'Beginner Extension', note: 'Everyday soft Japanese refusal; sounds much gentler than a blunt no.' },
+      { expression: 'ちょっとむずかしいです', reading: 'ちょっとむずかしいです', level: 'Beginner Extension', note: 'Everyday soft, indirect refusal (same pragmatic family as 〜はちょっと…); sounds gentler than a blunt no.' },
       { expression: '〜はどうですか', reading: 'はどうですか', level: 'Core N5', note: 'Polite way to ask "How about...?" when suggesting a new date.' },
     ],
     requiredKeywords: ['から', 'どうですか'],
@@ -326,6 +340,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'そらさん、おさそいありがとうございます。すみません、今週の土曜日は仕事があるから、ちょっとむずかしいです。来週の日曜日はどうですか。',
+    modelFurigana:
+      'そらさん、おさそい ありがとう ございます。すみません、こんしゅうの どようびは しごとが あるから、ちょっと むずかしいです。らいしゅうの にちようびは どうですか。',
     modelRomaji:
       'Sora-san, osasoi arigatō gozaimasu. Sumimasen, konshū no doyōbi wa shigoto ga aru kara, chotto muzukashii desu. Raishū no nichiyōbi wa dō desu ka.',
     modelEnglish:
@@ -364,7 +380,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Briefly explain why with 〜たいです and close politely',
     ],
     modelJapanese:
-      'れんさん、こんにちは。すみませんが、昨日の日本語のノートを写真で送ってください。明日のテストの前に勉強したいです。よろしくおねがいします。',
+      'れんさん、こんにちは。すみませんが、昨日の日本語のノートを写真で送ってください。明日のテストの前に勉強したいです。よろしくお願いします。',
+    modelFurigana:
+      'れんさん、こんにちは。すみませんが、きのうの にほんごの のーとを しゃしんで おくってください。あしたの てすとの まえに べんきょうしたいです。よろしく おねがいします。',
     modelRomaji:
       'Ren-san, konnichiwa. Sumimasen ga, kinō no Nihongo no nōto o shashin de okutte kudasai. Ashita no tesuto no mae ni benkyō shitai desu. Yoroshiku onegaishimasu.',
     modelEnglish:
@@ -403,6 +421,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'はなさん、昨日はありがとうございました。はなさんのカレーはとてもおいしかったです。日本語の本も貸してくれて、うれしかったです。また一緒に食べましょう。',
+    modelFurigana:
+      'はなさん、きのうは ありがとう ございました。はなさんの かれーは とても おいしかったです。にほんごの ほんも かしてくれて、うれしかったです。また いっしょに たべましょう。',
     modelRomaji:
       'Hana-san, kinō wa arigatō gozaimashita. Hana-san no karē wa totemo oishikatta desu. Nihongo no hon mo kashite kurete, ureshikatta desu. Mata issho ni tabemashō.',
     modelEnglish:
@@ -441,6 +461,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       '土曜日に友達とさくら公園へ行きました。公園で写真を撮って、お弁当を食べました。天気もよくて、とても楽しかったです。',
+    modelFurigana:
+      'どようびに ともだちと さくらこうえんへ いきました。こうえんで しゃしんを とって、おべんとうを たべました。てんきも よくて、とても たのしかったです。',
     modelRomaji:
       'Doyōbi ni tomodachi to Sakura Kōen e ikimashita. Kōen de shashin o totte, obentō o tabemashita. Tenki mo yokute, totemo tanoshikatta desu.',
     modelEnglish:
@@ -479,6 +501,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       '今度の週末は京都へ行きたいです。土曜日の朝に電車で出発します。お寺を見て、おいしいお茶を飲みたいです。来週テストがありますから、日曜日は家でゆっくり勉強します。',
+    modelFurigana:
+      'こんどの しゅうまつは きょうとへ いきたいです。どようびの あさに でんしゃで しゅっぱつします。おてらを みて、おいしい おちゃを のみたいです。らいしゅう てすとが ありますから、にちようびは いえで ゆっくり べんきょうします。',
     modelRomaji:
       'Kondo no shūmatsu wa Kyōto e ikitai desu. Doyōbi no asa ni densha de shuppatsu shimasu. Otera o mite, oishii ocha o nomitai desu. Raishū tesuto ga arimasu kara, nichiyōbi wa ie de yukkuri benkyō shimasu.',
     modelEnglish:

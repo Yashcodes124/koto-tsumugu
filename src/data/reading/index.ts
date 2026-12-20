@@ -121,7 +121,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     genre: 'Campus Journal',
     paragraphs: [
       'わたしは大学生です。月曜日から金曜日まで、毎日電車で大学へ通っています。',
-      '午前の授業は九時に始まります。教室で日本語と歴史を勉強します。十二時半に友達と食堂で昼ご飯を食べます。カレーライスが安くておいしいです。',
+      '午前の授業は九時に始まります。教室で日本語と歴史を勉強します。十二時半に友達と食堂で昼ごはんを食べます。カレーライスが安くておいしいです。',
       '午後は図書館で宿題をして、四時ごろ家に帰ります。毎日忙しいですが、大学生活はとても楽しいです。',
     ],
     furiganaParagraphs: [
@@ -187,7 +187,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     genre: 'Daily Routine',
     paragraphs: [
       'わたしは毎朝六時半に起きます。まず顔を洗って、冷たい水を飲みます。',
-      '七時ごろ朝ご飯を作ります。たいてい卵とパンと果物を食べます。それから、温かいコーヒーを飲みながら、少し日本のニュースを読みます。',
+      '七時ごろ朝ごはんを作ります。たいてい卵とパンと果物を食べます。それから、温かいコーヒーを飲みながら、少し日本のニュースを読みます。',
       '七時四十五分に家を出ます。駅まで歩いて八分かかりますから、急ぎません。',
     ],
     furiganaParagraphs: [
@@ -384,7 +384,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     genre: 'Simple Description',
     paragraphs: [
       'わたしの家族は四人です。父と母と、小さい妹とわたしです。みんな元気です。',
-      '父は東京の会社で働いています。料理が上手で、日曜日によく晩ご飯を作ります。母は小学校の先生です。優しくて、いつも本を読んでいます。',
+      '父は東京の会社で働いています。料理が上手で、日曜日によく晩ごはんを作ります。母は小学校の先生です。優しくて、いつも本を読んでいます。',
       '妹は今十歳で、絵をかくのが大好きです。家族みんなで時々海へ出かけます。',
     ],
     furiganaParagraphs: [
@@ -413,7 +413,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
           { id: 'd', label: 'Cleaning the car' },
         ],
         correctOptionId: 'b',
-        explanation: '料理が上手で、日曜日によく晩ご飯を作ります notes he cooks well on Sundays.',
+        explanation: '料理が上手で、日曜日によく晩ごはんを作ります notes he cooks well on Sundays.',
       },
       {
         id: 'rq-n5-family-2',
@@ -580,7 +580,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     genre: 'Personal Message & Reply',
     paragraphs: [
       'れんさんへ：メッセージありがとうございます。土曜日に一緒に勉強したいです。',
-      'でも、その日は一時まで父と昼ご飯を食べますから、二時ちょうどは少し難しいです。二時半に北口のカフェの前で会ってもいいですか。',
+      'でも、その日は一時まで父と昼ごはんを食べますから、二時ちょうどは少し難しいです。二時半に北口のカフェの前で会ってもいいですか。',
       '漢字のノートと小さい辞書を持って行きます。抹茶ケーキも楽しみですね。　―― さくらより',
     ],
     furiganaParagraphs: [
@@ -609,7 +609,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
           { id: 'd', label: 'She is going to the library with Hana' },
         ],
         correctOptionId: 'a',
-        explanation: '一時まで父と昼ご飯を食べますから explains why 2:00 sharp is tight.',
+        explanation: '一時まで父と昼ごはんを食べますから explains why 2:00 sharp is tight.',
       },
       {
         id: 'rq-n5-reply-2',

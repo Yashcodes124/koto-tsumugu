@@ -143,6 +143,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [writingStageFilter, setWritingStageFilter] = useState<'All' | 1 | 2 | 3 | 4>('All');
   const [draftsByPromptId, setDraftsByPromptId] = useState<Record<string, string>>({});
   const [showModelAnswer, setShowModelAnswer] = useState(false);
+  const [showWritingModelKana, setShowWritingModelKana] = useState(true);
+  const [showGrammarKana, setShowGrammarKana] = useState(true);
   const [checkedChecklistItems, setCheckedChecklistItems] = useState<Record<string, boolean>>({});
   const [completedPromptIds, setCompletedPromptIds] = useState<string[]>([]);
 
@@ -586,6 +588,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         {item.exampleSentence}
                       </p>
                       <p className="mt-0.5 text-[#64748B]">{item.exampleEnglish}</p>
+                      {item.exampleNote && (
+                        <p className="mt-1 text-[11px] font-medium text-[#2563EB]">
+                          Note: {item.exampleNote}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -595,6 +602,21 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
           {category === 'grammar' && (
             <div className="space-y-4">
+              {filteredStudyGrammar.some((g) => g.examples.some((ex) => ex.furigana)) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowGrammarKana((v) => !v)}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      showGrammarKana
+                        ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]'
+                        : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB]'
+                    }`}
+                  >
+                    <span>{showGrammarKana ? 'Hide Kana' : 'Show Kana'}</span>
+                  </button>
+                </div>
+              )}
               {filteredStudyGrammar.map((g) => (
                 <article
                   key={g.id}
@@ -622,11 +644,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         key={i}
                         className="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3"
                       >
-                        <div>
+                        <div className="min-w-0">
+                          {showGrammarKana && ex.furigana && (
+                            <p className="font-sans text-[11px] font-medium leading-relaxed text-[#2563EB]">
+                              {ex.furigana}
+                            </p>
+                          )}
                           <p className="font-sans text-sm font-bold text-[#172033]">
                             {ex.japanese}
                           </p>
-                          <p className="font-mono text-[11px] text-[#2563EB]">
+                          <p className="font-mono text-[11px] text-[#64748B]">
                             {ex.romaji}
                           </p>
                           <p className="mt-0.5 text-xs text-[#475569]">
@@ -1430,25 +1457,45 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
                 {showModelAnswer && (
                   <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-bold text-[#1D4ED8]">
                         Natural Model Response
                       </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          speakJapanese(activeWritingPrompt.modelJapanese)
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#BFDBFE] px-2.5 py-1 text-xs font-bold text-[#1D4ED8]"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Hear Model
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeWritingPrompt.modelFurigana && (
+                          <button
+                            type="button"
+                            onClick={() => setShowWritingModelKana((v) => !v)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
+                              showWritingModelKana
+                                ? 'border-[#2563EB] bg-[#DBEAFE] text-[#1D4ED8]'
+                                : 'border-[#BFDBFE] bg-white text-[#475569]'
+                            }`}
+                          >
+                            {showWritingModelKana ? 'Hide Kana' : 'Show Kana'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakJapanese(activeWritingPrompt.modelJapanese)
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#BFDBFE] px-2.5 py-1 text-xs font-bold text-[#1D4ED8]"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Hear Model
+                        </button>
+                      </div>
                     </div>
+                    {showWritingModelKana && activeWritingPrompt.modelFurigana && (
+                      <p className="font-sans text-xs font-medium leading-relaxed text-[#2563EB]">
+                        {activeWritingPrompt.modelFurigana}
+                      </p>
+                    )}
                     <p className="font-sans text-base font-bold text-[#172033]">
                       {activeWritingPrompt.modelJapanese}
                     </p>
-                    <p className="font-mono text-xs text-[#2563EB]">
+                    <p className="font-mono text-xs text-[#64748B]">
                       {activeWritingPrompt.modelRomaji}
                     </p>
                     <p className="text-xs text-[#475569]">

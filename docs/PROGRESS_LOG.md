@@ -4,6 +4,21 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 5H — N5 Curriculum Corrections & Assessment Integrity (`Completed`)
+
+**Date:** 2026-12-20  
+**Goal:** Resolve verified Phase 5G audit findings—eliminating systematic index-0 answer bias across Grammar, Lessons, and JLPT Mock Exams; correcting Japanese phrasing & Sakura Library continuity; adding pure-kana reading accessibility for Grammar examples and Writing models; classifying borderline grammar honestly without N4 duplication; and documenting N5 house orthography—while preserving all existing IDs, Supabase schema, auth, FSRS scheduling, and Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **Deterministic Answer Option Ordering (`src/utils/optionOrder.ts`, `src/data/practiceData.ts`, `src/components/lesson/LessonRunnerView.tsx`, `src/components/assessment/JlptExamCenter.tsx`):** Added pure FNV-1a + Mulberry32 Fisher-Yates helper keyed by stable IDs (`q.id` / `lessonId:exerciseId` / `examId:q.id`). Eliminated 100% index-0 bias across **48 N5 grammar drills** (`[6, 15, 16, 11]`), **17 N5 lesson MCQs** (`[3, 6, 4, 4]`), and **18 JLPT mock exam questions** across N5/N4/N3 (`[2, 7, 4, 5]`) without mutating IDs, option meanings, or saved answers.
+- **Vocabulary & Language Fixes (`src/data/vocabulary/n5.ts`, `src/types/curriculum.ts`):** Fixed `voc-n5-sanpo` (`川のそばを散歩します`), simplified `voc-n5-kagi` (`忘れないでくださいね`) and `voc-n5-souji` (`起きてから`), added explicit N4 extension `exampleNote` labels on `voc-n5-kasa` and `voc-n5-itadakimasu`, and added `voc-n5-yasashii-kind` (`優しい` = kind / gentle) alongside preserved `voc-n5-yasashii` (`易しい` = easy / simple). **`N5_VOCABULARY`: 124 → 125 (`ALL_VOCABULARY`: 176 → 177).**
+- **Sakura Library Continuity & Pragmatic Alignment (`src/data/listening/index.ts`, `src/data/writing/index.ts`):** Updated `ld-n5-15` opening time from `朝九時` (9:00 AM) to **`朝九時半` (9:30 AM)** across Japanese, romaji, `audioText`, and English to match `read-n5-notice`. Standardized `〜はちょっと…` / `ちょっとむずかしいです` as **`Beginner Extension`** in both `ld-n5-13` and `wr-n5-reply-decline`, and updated `ld-n5-6` (`八歳になりました`) to `Core N5`.
+- **N5 Grammar Additions (`src/data/grammar/n5.ts`):** Added 4 concise, non-duplicate Core N5 entries (`gram-n5-purpose-ni-iku`, `gram-n5-te-kara`, `gram-n5-mae-ni-ato-de`, `gram-n5-ni-naru`) with pure-kana `furigana`, `commonMistakes`, and 2 practice questions each (**`N5_GRAMMAR`: 20 → 24; `ALL_GRAMMAR`: 37 → 41; `PRACTICE_QUESTIONS`: 410 → 419**). Left `〜てもいいですか` in `N4_GRAMMAR` (`gram-n4-temoii-tewaikenai`) and `〜ことができます` as a `Beginner Extension` bridged to `gram-n4-potential`.
+- **Kana Reading Accessibility (`src/data/grammar/n5.ts`, `src/data/writing/index.ts`, `src/components/views/PracticeView.tsx`):** Added pure-kana `furigana` to all 24 N5 grammar entries' examples and `modelFurigana` to all 12 N5 writing prompts, surfaced with toggleable **`Hide Kana` / `Show Kana`** controls (default `true`).
+- **House Orthography (`src/data/reading/index.ts`, `src/data/writing/index.ts`, `src/data/grammar/n5.ts`, `docs/CURRICULUM.md`):** Standardized `ご飯` → `ごはん` in N5 Reading/Writing prose, `隣` → `となり` in `gram-n5-positions` prose example, `よろしくおねがいします` → `よろしくお願いします` in `wr-n5-request`, and documented the `私` (Unit 21) vs `わたし` progression policy.
+
+---
+
 ## Phase 5F — N5 Writing Curriculum Audit & Completion (`Completed`)
 
 **Date:** 2026-12-19  
@@ -102,7 +117,7 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 - **N5 Vocabulary Expansion (`src/data/vocabulary/n5.ts`):** Expanded from **18 → 124** (+106) curated N5-oriented entries across all 12 thematic groups (Greetings & Introductions, Family, Numbers/Dates & Time, Food & Drinks, Places & Transit, School & Study, Everyday Activities, Common Verbs, Adjectives, Shopping & Daily Necessities, Weather & Seasons, Question Words & Expressions), bringing `ALL_VOCABULARY` from **70 → 176**.
 - **N5 Grammar Expansion (`src/data/grammar/n5.ts`):** Expanded from **6 → 20** (+14) distinct N5-oriented patterns, each with formation notes, natural Japanese/romaji/English examples, common mistakes, and 2 unambiguous 4-option exercises (**6 → 40** N5 grammar drills; `ALL_GRAMMAR` **23 → 37**).
 - **Practice Studio, Learning Journey & FSRS Integration (`src/data/practiceData.ts`, `src/data/curriculum/n5/index.ts`, `src/components/views/PracticeView.tsx`, `src/utils/reviewCatalog.ts`):**
-  - Fixed a bug in `practiceData.ts` (`ALL_VOCABULARY.slice(0, 20)`) so all **124 N5**, **16 N4**, and **16 N3** vocabulary words now generate unambiguous 4-option Practice drills (total Practice drills expanded to **335**).
+  - Fixed a bug in `practiceData.ts` (`ALL_VOCABULARY.slice(0, 20)`) so all **124 N5**, **16 N4**, and **16 N3** vocabulary words now generate unambiguous 4-option Practice drills (total live Practice drills after Phase 5C Kanji expansion: **410**, corrected from stale `335` entry during Phase 5H; **419** after Phase 5H additions).
   - Added 5 N5 Sentence Construction drills (**2 → 7**), enriched N5 lessons (**16 → 21** exercises + examples/seeds), added lightweight search & topic filters in the Practice Study Bank, and ensured deduplicated FSRS enrollment for `rev-*` lesson seeds vs. domain cards.
 - **Validation & Transparency (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `README.md`):** Added automated checks verifying counts, legacy ID preservation, valid kana readings, zero duplicate headwords, unique non-ambiguous exercise options, and FSRS review enrollment. Explicitly framed entries as N5-oriented (Phase 5A batch).
 

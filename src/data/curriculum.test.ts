@@ -20,8 +20,9 @@ import {
   type KanaDrillMode,
 } from './kana/kanaExercises';
 import { LESSONS, WORLD_REGIONS } from './curriculum';
+import { N5_LESSONS } from './curriculum/n5';
 import { ALL_VOCABULARY, N5_VOCABULARY } from './vocabulary';
-import { ALL_GRAMMAR, N5_GRAMMAR } from './grammar';
+import { ALL_GRAMMAR, N4_GRAMMAR, N5_GRAMMAR } from './grammar';
 import { ALL_KANJI } from './kanji';
 import { PRACTICE_QUESTIONS } from './practiceData';
 import { READING_PASSAGES } from './reading';
@@ -29,6 +30,7 @@ import { LISTENING_DIALOGUES } from './listening';
 import { PRACTICAL_SPEAKING_SCENARIOS } from './speaking';
 import { WRITING_PROMPTS } from './writing';
 import { JLPT_MOCK_EXAMS } from './jlpt/mockExams';
+import { orderOptionsDeterministically } from '../utils/optionOrder';
 import { getCatalogItemsByDomain, REVIEW_CATALOG_MAP } from '../utils/reviewCatalog';
 import {
   computeSkillMasterySummary,
@@ -665,3 +667,203 @@ test('Phase 5B/5D/5E/5F N5 reading, listening, and writing expansions preserve l
   assert.equal(afterWrite.skillMastery?.skillStats.writing.attempts, 1);
   assert.equal(afterWrite.skillMastery?.skillStats.writing.correct, 1);
 });
+
+test('Phase 5H deterministic option ordering removes index-0 answer bias across grammar, lessons, and JLPT mocks', () => {
+  // Pure helper stability, immutability, completeness, and label preservation
+  const sample = [
+    { id: 'a', label: 'alpha' },
+    { id: 'b', label: 'beta' },
+    { id: 'c', label: 'gamma' },
+    { id: 'd', label: 'delta' },
+  ];
+  const run1 = orderOptionsDeterministically(sample, 'seed-key-1');
+  const run2 = orderOptionsDeterministically(sample, 'seed-key-1');
+  assert.deepEqual(run1, run2, 'Ordering must be deterministic across repeated calls');
+  assert.deepEqual(
+    sample.map((o) => o.id),
+    ['a', 'b', 'c', 'd'],
+    'Helper must not mutate the input array'
+  );
+  assert.deepEqual(
+    new Set(run1.map((o) => o.id)),
+    new Set(['a', 'b', 'c', 'd']),
+    'All option IDs must remain present'
+  );
+  assert.equal(run1.find((o) => o.id === 'a')?.label, 'alpha');
+
+  // Helper to verify unbiased displayed positions and exact correctOptionId label mapping
+  const checkSurface = (
+    items: {
+      seedKey: string;
+      rawOptions: { id: string; label: string }[];
+      displayedOptions: { id: string; label: string }[];
+      correctOptionId: string;
+    }[],
+    label: string
+  ) => {
+    const counts = [0, 0, 0, 0];
+    for (const item of items) {
+      assert.equal(item.displayedOptions.length, item.rawOptions.length, `Length mismatch in ${label}/${item.seedKey}`);
+      const optIds = new Set(item.displayedOptions.map((o) => o.id));
+      assert.equal(optIds.size, item.rawOptions.length, `Duplicate option ID in ${label}/${item.seedKey}`);
+
+      const rawCorrect = item.rawOptions.find((o) => o.id === item.correctOptionId);
+      const dispCorrect = item.displayedOptions.find((o) => o.id === item.correctOptionId);
+      assert.ok(rawCorrect && dispCorrect, `Missing correctOptionId in ${label}/${item.seedKey}`);
+      assert.equal(dispCorrect.label, rawCorrect.label, `Label mismatch after ordering in ${label}/${item.seedKey}`);
+
+      const pos = item.displayedOptions.findIndex((o) => o.id === item.correctOptionId);
+      assert.ok(pos >= 0 && pos < 4, `Unexpected position ${pos} in ${label}/${item.seedKey}`);
+      counts[pos] += 1;
+    }
+
+    assert.ok(counts[0] < items.length / 2, `${label} still biased toward index 0: ${JSON.stringify(counts)}`);
+    assert.ok(counts.every((c) => c >= 1), `${label} leaves a position unused: ${JSON.stringify(counts)}`);
+  };
+
+  // 1) N5 Grammar Practice Drills (48 questions — already ordered in PRACTICE_QUESTIONS)
+  const rawN5GrammarById = new Map(
+    N5_GRAMMAR.flatMap((g) => g.practiceQuestions.map((q) => [`prac-${q.id}`, q]))
+  );
+  const n5GrammarDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'grammar' && q.track === 'N5'
+  );
+  assert.equal(n5GrammarDrills.length, 48);
+  checkSurface(
+    n5GrammarDrills.map((pq) => {
+      const raw = rawN5GrammarById.get(pq.id)!;
+      return {
+        seedKey: pq.id,
+        rawOptions: raw.options,
+        displayedOptions: pq.options ?? [],
+        correctOptionId: pq.correctOptionId ?? '',
+      };
+    }),
+    'N5 Grammar Practice'
+  );
+
+  // 2) N5 Lesson MCQs (17 questions)
+  const n5LessonMcqs = N5_LESSONS.flatMap((lesson) =>
+    lesson.exercises
+      .filter((ex) => ex.options && ex.options.length >= 2 && ex.correctOptionId)
+      .map((ex) => ({
+        seedKey: `${lesson.id}:${ex.id}`,
+        rawOptions: ex.options!,
+        displayedOptions: orderOptionsDeterministically(ex.options!, `${lesson.id}:${ex.id}`),
+        correctOptionId: ex.correctOptionId!,
+      }))
+  );
+  assert.equal(n5LessonMcqs.length, 17);
+  checkSurface(n5LessonMcqs, 'N5 Lesson MCQs');
+
+  // 3) JLPT Mock Exams (18 questions across N5, N4, N3)
+  const mockItems = JLPT_MOCK_EXAMS.flatMap((exam) =>
+    exam.questions.map((q) => ({
+      seedKey: `${exam.id}:${q.id}`,
+      rawOptions: q.options,
+      displayedOptions: orderOptionsDeterministically(q.options, `${exam.id}:${q.id}`),
+      correctOptionId: q.correctOptionId,
+    }))
+  );
+  assert.equal(mockItems.length, 18);
+  checkSurface(mockItems, 'JLPT Mock Exams');
+});
+
+test('Phase 5H N5 curriculum corrections, continuity, reading accessibility, and house orthography hold', () => {
+  const kanjiPattern = /[\u4E00-\u9FAF]/;
+
+  // Vocabulary corrections & 優しい vs 易しい
+  assert.equal(N5_VOCABULARY.length, 125);
+  assert.equal(ALL_VOCABULARY.length, 177);
+  const sanpo = N5_VOCABULARY.find((v) => v.id === 'voc-n5-sanpo');
+  assert.ok(sanpo && sanpo.exampleSentence.includes('川のそばを') && !sanpo.exampleSentence.includes('川の前を'));
+  assert.ok(sanpo.exampleRomaji.includes('kawa no soba o'));
+
+  const kagi = N5_VOCABULARY.find((v) => v.id === 'voc-n5-kagi');
+  assert.ok(kagi && kagi.exampleSentence.includes('忘れないでください'));
+
+  const souji = N5_VOCABULARY.find((v) => v.id === 'voc-n5-souji');
+  assert.ok(souji && souji.exampleSentence.includes('起きてから'));
+
+  const kasa = N5_VOCABULARY.find((v) => v.id === 'voc-n5-kasa');
+  const itadakimasu = N5_VOCABULARY.find((v) => v.id === 'voc-n5-itadakimasu');
+  assert.ok(kasa?.exampleNote?.includes('N4'));
+  assert.ok(itadakimasu?.exampleNote?.includes('N4'));
+
+  const yasashiiEasy = N5_VOCABULARY.find((v) => v.id === 'voc-n5-yasashii');
+  const yasashiiKind = N5_VOCABULARY.find((v) => v.id === 'voc-n5-yasashii-kind');
+  assert.ok(yasashiiEasy && yasashiiEasy.japanese === '易しい');
+  assert.ok(yasashiiKind && yasashiiKind.japanese === '優しい');
+  assert.ok(REVIEW_CATALOG_MAP.has('vocab:voc-n5-yasashii'));
+  assert.ok(REVIEW_CATALOG_MAP.has('vocab:voc-n5-yasashii-kind'));
+
+  // Sakura Library continuity: ld-n5-15 matches read-n5-notice (9:30 AM)
+  const libListen = LISTENING_DIALOGUES.find((d) => d.id === 'ld-n5-15');
+  assert.ok(libListen);
+  assert.ok(libListen.lines.some((l) => l.japanese.includes('朝九時半')));
+  assert.ok(libListen.lines.some((l) => l.romaji.includes('asa kujihan')));
+  assert.ok(libListen.lines.some((l) => l.english.includes('9:30 AM')));
+  assert.ok(libListen.audioText.includes('朝九時半'));
+
+  // Standardized 〜はちょっと… / ちょっとむずかしいです pragmatic tag
+  const declineListen = LISTENING_DIALOGUES.find((d) => d.id === 'ld-n5-13');
+  const declineWrite = WRITING_PROMPTS.find((w) => w.id === 'wr-n5-reply-decline');
+  assert.equal(
+    declineListen?.expressionNotes?.find((n) => n.expression.includes('ちょっと'))?.level,
+    'Beginner Extension'
+  );
+  assert.equal(
+    declineWrite?.expressionNotes?.find((n) => n.expression.includes('ちょっと'))?.level,
+    'Beginner Extension'
+  );
+
+  // N5 Grammar expansion (20 -> 24) with zero overlap with N4_GRAMMAR & updated ld-n5-6 tag
+  assert.equal(N5_GRAMMAR.length, 24);
+  assert.equal(ALL_GRAMMAR.length, 41);
+  const newGrammarIds = [
+    'gram-n5-purpose-ni-iku',
+    'gram-n5-te-kara',
+    'gram-n5-mae-ni-ato-de',
+    'gram-n5-ni-naru',
+  ];
+  const n4Ids = new Set(N4_GRAMMAR.map((g) => g.id));
+  for (const id of newGrammarIds) {
+    assert.ok(N5_GRAMMAR.some((g) => g.id === id), `Missing new N5 grammar ID ${id}`);
+    assert.ok(!n4Ids.has(id), `Duplicate ID across N5/N4: ${id}`);
+    assert.ok(REVIEW_CATALOG_MAP.has(`grammar:${id}`), `Missing grammar:${id} in REVIEW_CATALOG`);
+  }
+  const familyListen = LISTENING_DIALOGUES.find((d) => d.id === 'ld-n5-6');
+  assert.equal(
+    familyListen?.expressionNotes?.find((n) => n.expression.includes('なりました'))?.level,
+    'Core N5'
+  );
+
+  // Reading accessibility: pure-kana furigana on all N5 grammar examples and N5 writing models
+  for (const g of N5_GRAMMAR) {
+    for (const ex of g.examples) {
+      assert.ok(ex.furigana && ex.furigana.trim().length > 0, `Missing furigana on ${g.id}: ${ex.japanese}`);
+      assert.equal(kanjiPattern.test(ex.furigana), false, `Kanji leaked into grammar furigana on ${g.id}: ${ex.furigana}`);
+    }
+  }
+  for (const w of WRITING_PROMPTS.filter((p) => p.track === 'N5')) {
+    assert.ok(w.modelFurigana && w.modelFurigana.trim().length > 0, `Missing modelFurigana on ${w.id}`);
+    assert.equal(kanjiPattern.test(w.modelFurigana), false, `Kanji leaked into writing modelFurigana on ${w.id}: ${w.modelFurigana}`);
+  }
+
+  // House orthography: ごはん (kana) across N5 Reading & Writing; よろしくお願いします in wr-n5-request
+  for (const p of READING_PASSAGES.filter((r) => r.track === 'N5')) {
+    assert.equal(p.paragraphs.join(' ').includes('ご飯'), false, `Found ご飯 instead of ごはん in ${p.id}`);
+    for (const q of p.questions) {
+      assert.equal(q.explanation.includes('ご飯'), false, `Found ご飯 instead of ごはん in ${q.id} explanation`);
+    }
+  }
+  for (const w of WRITING_PROMPTS.filter((p) => p.track === 'N5')) {
+    assert.equal(w.modelJapanese.includes('ご飯'), false, `Found ご飯 instead of ごはん in ${w.id}`);
+  }
+  const reqWrite = WRITING_PROMPTS.find((w) => w.id === 'wr-n5-request');
+  assert.ok(reqWrite?.modelJapanese.includes('よろしくお願いします'));
+
+  // Exact updated live Practice drill count
+  assert.equal(PRACTICE_QUESTIONS.length, 419);
+});
+

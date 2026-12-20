@@ -3,6 +3,7 @@ import type { VocabEntry } from '../types/curriculum';
 import { ALL_VOCABULARY } from './vocabulary';
 import { ALL_GRAMMAR } from './grammar';
 import { ALL_KANJI } from './kanji';
+import { orderOptionsDeterministically } from '../utils/optionOrder';
 
 /**
  * Generates level-tagged practice drills from the modular Vocabulary, Grammar, Kanji,
@@ -80,7 +81,7 @@ const GRAMMAR_PRACTICE_QUESTIONS: PracticeQuestion[] = ALL_GRAMMAR.flatMap(
       japaneseCue: q.japaneseCue,
       romajiHint: `${entry.pattern} — ${entry.meaning}`,
       kind: 'choice' as const,
-      options: q.options,
+      options: orderOptionsDeterministically(q.options, q.id),
       correctOptionId: q.correctOptionId,
       explanation: `${q.explanation} Formation: ${entry.formation}`,
       xpReward: entry.track === 'N3' ? 25 : entry.track === 'N4' ? 20 : 15,
