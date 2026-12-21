@@ -24,16 +24,16 @@ import {
   sanitizeProgressPayload,
 } from '../utils/progressMigration';
 
-test('N5, N4, and N3 Kanji curriculum contains 165 unique verified characters across 33 units', () => {
+test('N5, N4, and N3 Kanji curriculum contains 235 unique verified characters across 47 units', () => {
   assert.equal(N5_KANJI.length, 105);
-  assert.equal(N4_KANJI.length, 30);
+  assert.equal(N4_KANJI.length, 100);
   assert.equal(N3_KANJI.length, 30);
-  assert.equal(ALL_KANJI.length, 165);
+  assert.equal(ALL_KANJI.length, 235);
 
   const ids = new Set(ALL_KANJI.map((k) => k.id));
   const chars = new Set(ALL_KANJI.map((k) => k.character));
-  assert.equal(ids.size, 165, 'All Kanji IDs must be unique');
-  assert.equal(chars.size, 165, 'All 165 Kanji characters must be distinct');
+  assert.equal(ids.size, 235, 'All Kanji IDs must be unique');
+  assert.equal(chars.size, 235, 'All 235 Kanji characters must be distinct');
 
   const n5Units = getKanjiUnits('N5');
   assert.equal(n5Units.length, 21, 'N5 must have 21 units of 5 Kanji each');
@@ -42,13 +42,18 @@ test('N5, N4, and N3 Kanji curriculum contains 165 unique verified characters ac
     assert.equal(n5Units[u].kanji.length, 5, `N5 Unit ${u + 1} must have 5 Kanji`);
   }
 
-  for (const level of ['N4', 'N3'] as const) {
-    const units = getKanjiUnits(level);
-    assert.equal(units.length, 6, `${level} must have 6 units`);
-    for (let u = 0; u < 6; u++) {
-      assert.equal(units[u].unitNumber, u + 1);
-      assert.equal(units[u].kanji.length, 5, `${level} Unit ${u + 1} must have 5 Kanji`);
-    }
+  const n4Units = getKanjiUnits('N4');
+  assert.equal(n4Units.length, 20, 'N4 must have 20 units of 5 Kanji each');
+  for (let u = 0; u < 20; u++) {
+    assert.equal(n4Units[u].unitNumber, u + 1);
+    assert.equal(n4Units[u].kanji.length, 5, `N4 Unit ${u + 1} must have 5 Kanji`);
+  }
+
+  const n3Units = getKanjiUnits('N3');
+  assert.equal(n3Units.length, 6, 'N3 must have 6 units');
+  for (let u = 0; u < 6; u++) {
+    assert.equal(n3Units[u].unitNumber, u + 1);
+    assert.equal(n3Units[u].kanji.length, 5, `N3 Unit ${u + 1} must have 5 Kanji`);
   }
 
   // Verify original Unit 1-6 Kanji IDs are preserved
@@ -238,3 +243,104 @@ test('Kanji progression unlocks units after 3 studied Kanji, tracks weak/due que
     'Existing FSRS schedule must be preserved on repeated practice'
   );
 });
+
+test('Phase 6C N4 Kanji expansion preserves legacy entries, applies factual fixes, enforces quality invariants, and unlocks Units 7-20 cleanly', () => {
+  const original30Ids = [
+    'kanji-n4-kyou', 'kanji-n4-to', 'kanji-n4-eki', 'kanji-n4-tabi', 'kanji-n4-kan',
+    'kanji-n4-oshieru', 'kanji-n4-ben', 'kanji-n4-tsuyoi', 'kanji-n4-narau', 'kanji-n4-tamesu',
+    'kanji-n4-i', 'kanji-n4-aji', 'kanji-n4-omou', 'kanji-n4-kangaeru', 'kanji-n4-kokoro',
+    'kanji-n4-mise', 'kanji-n4-kau', 'kanji-n4-uru', 'kanji-n4-gin', 'kanji-n4-yamai',
+    'kanji-n4-hakobu', 'kanji-n4-ugoku', 'kanji-n4-haru', 'kanji-n4-natsu', 'kanji-n4-aki',
+    'kanji-n4-hanasu', 'kanji-n4-go', 'kanji-n4-okuru', 'kanji-n4-todoku', 'kanji-n4-yaku',
+  ];
+  const n4ById = new Map(N4_KANJI.map((k) => [k.id, k]));
+  for (const oid of original30Ids) {
+    assert.ok(n4ById.has(oid), `Missing preserved N4 Kanji ID ${oid}`);
+  }
+
+  // Verify the 2 minimal factual corrections applied in Phase 6C
+  const uru = n4ById.get('kanji-n4-uru');
+  assert.equal(uru?.radical.name, 'さむらい (Scholar/Samurai)');
+  assert.equal(uru?.radical.meaning, 'scholar / person');
+  const todoku = n4ById.get('kanji-n4-todoku');
+  assert.deepEqual(todoku?.onyomi, []);
+  assert.deepEqual(todoku?.kunyomi, ['とど']);
+
+  // Quality invariants across all 100 N4 Kanji
+  const kanjiCharRegex = /[\u4e00-\u9faf]/;
+  const katakanaRe = /^[\u30A0-\u30FF\u30FC]+$/;
+  const hiraganaReadingRe = /^[\u3040-\u309F\u30FC]+$/;
+  const n4VectorChars: string[] = [];
+  for (const k of N4_KANJI) {
+    assert.equal(k.track, 'N4');
+    assert.equal(kanjiCharRegex.test(k.audioText), false, `N4 audioText has kanji: ${k.id}`);
+    assert.equal(kanjiCharRegex.test(k.exampleSentence.furigana), false, `N4 furigana has kanji: ${k.id}`);
+    assert.ok(k.exampleSentence.japanese.includes(k.character), `Example missing ${k.character}`);
+    assert.ok(k.compounds.length >= 2, `Need >= 2 compounds for ${k.id}`);
+    for (const c of k.compounds) {
+      assert.ok(c.word.includes(k.character), `Compound ${c.word} missing ${k.character}`);
+      assert.equal(kanjiCharRegex.test(c.reading), false, `Compound reading has kanji: ${c.word}`);
+      assert.equal(c.word.includes('ご飯'), false, `Found ご飯 in ${k.id}`);
+    }
+    assert.equal(k.exampleSentence.japanese.includes('ご飯'), false, `Found ご飯 in ${k.id} example`);
+    for (const on of k.onyomi) assert.ok(katakanaRe.test(on), `Invalid onyomi ${on} in ${k.id}`);
+    for (const kun of k.kunyomi) assert.ok(hiraganaReadingRe.test(kun), `Invalid kunyomi ${kun} in ${k.id}`);
+    if (KANJI_STROKE_PATHS[k.character]) n4VectorChars.push(k.character);
+  }
+
+  // Exact honest KanjiVG vector count for N4 (4 verified, 96 Guided Sequence fallback)
+  assert.deepEqual(n4VectorChars.sort(), ['京', '味', '心', '考']);
+  assert.equal(Object.keys(KANJI_STROKE_PATHS).length, 36);
+
+  // All 9 quiz/assessment modes generate valid 4-option N4 questions
+  const modes: KanjiActivityMode[] = [
+    'char_recognition',
+    'meaning_recognition',
+    'reading_recognition',
+    'onyomi_kunyomi',
+    'compound_matching',
+    'sentence_completion',
+    'stroke_practice',
+    'timed_challenge',
+    'level_assessment',
+  ];
+  for (const mode of modes) {
+    const qs = buildKanjiQuizQuestions(mode, N4_KANJI, 12, 99);
+    assert.equal(qs.length, 12);
+    for (const q of qs) {
+      assert.equal(q.options.length, 4, `Expected 4 options for N4 ${mode}/${q.id}`);
+      assert.ok(q.options.some((o) => o.id === q.correctOptionId));
+      assert.equal(new Set(q.options.map((o) => o.label.trim().toLowerCase())).size, 4, `Duplicate label in N4 ${mode}/${q.id}`);
+    }
+  }
+
+  // Sequential Unit 6 -> Unit 7 unlocking and duplicate-free FSRS enrollment on new N4 Kanji
+  let n4State = createInitialProgress('2026-12-21');
+  const n4Units = getKanjiUnits('N4');
+  assert.equal(n4Units.length, 20);
+  for (let u = 0; u < 6; u++) {
+    for (let k = 0; k < 3; k++) {
+      n4State = recordKanjiStudyAttempt(n4State, n4Units[u].kanji[k].id, true, {
+        nowIso: '2026-12-21T09:00:00.000Z',
+      }).progress;
+    }
+  }
+  const postU6 = computeKanjiUnitStatuses('N4', n4State.skillMastery?.kanjiProgress);
+  assert.equal(postU6[5].unlocked, true, 'N4 Unit 6 should be unlocked');
+  assert.equal(postU6[6].unlocked, true, 'N4 Unit 7 should unlock after 3/5 of Unit 6');
+  assert.equal(postU6[7].unlocked, false, 'N4 Unit 8 should remain locked before Unit 7 progress');
+
+  const fuyuId = 'kanji-n4-fuyu';
+  n4State = recordKanjiStudyAttempt(n4State, fuyuId, true, {
+    nowIso: '2026-12-21T09:15:00.000Z',
+  }).progress;
+  const fuyuDue = n4State.reviewEntries[`kanji:${fuyuId}`]?.fsrs?.due;
+  assert.ok(fuyuDue, 'New N4 Kanji should enroll into FSRS reviewEntries');
+  const countBefore = Object.keys(n4State.reviewEntries).length;
+  n4State = recordKanjiStudyAttempt(n4State, fuyuId, true, {
+    nowIso: '2026-12-21T09:20:00.000Z',
+  }).progress;
+  assert.equal(Object.keys(n4State.reviewEntries).length, countBefore);
+  assert.equal(n4State.reviewEntries[`kanji:${fuyuId}`]?.fsrs?.due, fuyuDue);
+});
+

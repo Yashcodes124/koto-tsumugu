@@ -4,6 +4,24 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 6C — N4 Kanji Audit & Curriculum Expansion (`Completed`)
+
+**Date:** 2026-12-21  
+**Goal:** Audit and expand KOTO's N4 Kanji bank exclusively—preserving all 30 existing N4 IDs and Units 1–6, N5 (`105`) and N3 (`30`) Kanji, all other domains, `KANJI_STROKE_PATHS`, Supabase schema, auth, FSRS scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Kanji Bank Expansion (`src/data/kanji/n4.ts`):** Expanded `N4_KANJI` from **30 → 100** (**+70** new characters across **Units 7–20**, 5 Kanji per unit; `ALL_KANJI`: **165 → 235** across **47 units**). Themes cover seasons/weather/nature, geography, boarding/lodging, transit/distance, time/planning, preparation/continuity, daily actions, work/society, rules/expression, health/body, family/relationships, communication/inquiry, culture/history, and safety/depth.
+- **Minimal Corrections to Existing 30 Entries:** Fixed `kanji-n4-uru` (`売`) radical label (`さむらい (Scholar/Samurai)`, meaning `scholar / person`) and removed non-Jōyō On'yomi `カイ` from `kanji-n4-todoku` (`届` → `onyomi: []`, `kunyomi: ['とど']`).
+- **Quality & Honesty Standards:** Zero duplicate IDs or characters across all `235` Kanji; pure-kana `audioText`, `furigana`, and compound readings across all `100` N4 entries; head character present in every compound and example sentence; house orthography (`ごはん`) respected. Cleaned draft editorial note on `kanji-n4-gyou` (`業`). `KANJI_STROKE_PATHS` remains unchanged at **36** verified KanjiVG vectors (`N4: 4 [京, 味, 考, 心]`); all **70** new N4 Kanji use the `Guided Sequence` instructional fallback + Canvas tracing.
+- **N4 Vocabulary Alignment:** Unique Kanji coverage across KOTO's 145-word `N4_VOCABULARY` (`174` unique Kanji) increased from **45 / 174 (25.9%; 129 uncovered)** → **113 / 174 (64.9%; 61 uncovered)** (`N5: 24`, `N4: 81`, `N3: 8`).
+- **Automatic Practice & Review Integration:** `PRACTICE_QUESTIONS`: **588 → 658** (`kanji: 235`); `REVIEW_CATALOG`: **816 → 886** (`kanji: 241` = `N5: 107`, `N4: 101`, `N3: 33`). Zero UI modifications needed.
+- **Tests & Docs (`src/data/kanji.test.ts`, `src/data/curriculum.test.ts`, `docs/KANJI_CURRICULUM.md`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated exact assertions and added Phase 6C regression test covering preserved IDs, corrections, pure-kana invariants, vector path count, all 9 N4 quiz modes, Unit 6 → Unit 7+ sequential unlocking, and duplicate-free FSRS enrollment.
+- **Deferred Observations:**
+  - From Phase 6A (carried forward): `pickUniqueVocabDistractors` in `src/data/practiceData.ts` steps `+1` from one offset and can occasionally draw same-topic distractors in N4 vocabulary drills.
+  - Phase 6C minor note: 9 canonical jukugo pairs share `compounds[0].meaning` across two paired N4 Kanji (`意味`, `地図`, `最近`, `予定`, `準備`, `卒業`, `文法`, `結婚`, `美術館`); `compound_matching` guards against matching the target's meaning, though rare draws could pick both members of a different pair as distractors.
+
+---
+
 ## Phase 6B — N4 Grammar Audit & Curriculum Expansion (`Completed`)
 
 **Date:** 2026-12-21  

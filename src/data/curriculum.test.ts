@@ -166,7 +166,7 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.ok(N5_GRAMMAR.length >= 18, `Expected >= 18 N5 grammar patterns, got ${N5_GRAMMAR.length}`);
   assert.ok(ALL_VOCABULARY.length >= 150);
   assert.ok(ALL_GRAMMAR.length >= 35);
-  assert.equal(ALL_KANJI.length, 165);
+  assert.equal(ALL_KANJI.length, 235);
   assert.equal(READING_PASSAGES.length, 17);
   assert.equal(READING_PASSAGES.filter((p) => p.track === 'Foundation').length, 1);
   assert.equal(READING_PASSAGES.filter((p) => p.track === 'N5').length, 14);
@@ -864,7 +864,7 @@ test('Phase 5H N5 curriculum corrections, continuity, reading accessibility, and
   assert.ok(reqWrite?.modelJapanese.includes('よろしくお願いします'));
 
   // Exact updated live Practice drill count
-  assert.equal(PRACTICE_QUESTIONS.length, 588);
+  assert.equal(PRACTICE_QUESTIONS.length, 658);
 });
 
 test('Phase 6A N4 vocabulary expansion preserves all legacy IDs, integrates with Practice and Review Catalog, and schedules cleanly with FSRS', () => {
@@ -1070,7 +1070,7 @@ test('Phase 6B N4 grammar expansion preserves legacy IDs, refines formation note
   );
   assert.equal(n4GrammarDrills.length, 46);
   assert.equal(PRACTICE_QUESTIONS.filter((q) => q.category === 'grammar').length, 105);
-  assert.equal(PRACTICE_QUESTIONS.length, 588);
+  assert.equal(PRACTICE_QUESTIONS.length, 658);
 
   const renderedPositions = [0, 0, 0, 0];
   for (const drill of n4GrammarDrills) {

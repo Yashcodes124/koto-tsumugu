@@ -321,3 +321,18 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 - **Category Coverage & Kyoto Alignment:** Covers obligation/permission (`〜なければならない`, `〜なくてもいい`), experience/aspect (`〜たことがある`, `〜ことがある`, `〜たばかり / 〜たところ`, `〜てしまう`), intention/decisions (`〜つもりです` matching `rev-tsumori`, `〜予定です`, `〜ようと思う / 〜ようとする`, `〜ことにする / 〜ことになる`), causative-passive (`〜させられる`), advice/desires (`〜たほうがいい` matching `rev-hougaii`, `〜たらどうですか`, `〜てほしい`), reasons/contrast (`〜ので`, `〜のに`, `〜し`, `〜んです`), appearance/hearsay/inference (`〜そうです` appearance vs. hearsay clearly separated, `〜みたいだ / 〜ようだ`, `〜かもしれない`, `〜でしょう / 〜はず`), states/prep/direction (`〜てある / 〜ておく`, `〜ていく / 〜てくる`, `〜ながら`, `〜たり〜たりする`), change/purpose (`〜ようになる / 〜ようにする`, `〜ために / 〜ように`), time windows/deadlines (`〜間 / 〜間に / 〜うちに`, `〜までに`), nominalization/clauses (`〜こと / 〜の`, `Plain Form + Noun`), restriction/compound suffixes (`〜しか〜ない / 〜だけ / 〜ばかり`, `〜てみる`, `〜やすい / 〜にくい / 〜すぎる`, `〜始める / 〜終わる / 〜続ける`, `〜方 / 〜さ`, `〜ずつ / 〜ほど`), and **Keigo Intro** (`お〜になる / いらっしゃる・いただく`, aligning with `n4-comparisons-keigo`).
 - **N3 Cross-References:** Foundational N4 entries for `〜ことにする / 〜ことになる`, `〜ようになる / 〜ようにする`, `〜はず`, and `〜ようだ` focus on core sentence formation and basic meaning without duplicating or contradicting N3 nuance entries (`gram-n3-youninaru-kotonisuru`, `gram-n3-wakeda-hazuda`, `gram-n3-rashii-youda-bekida`).
 - **Deferred Observation (from Phase 6A):** `pickUniqueVocabDistractors` in `src/data/practiceData.ts` steps `+1` from a single offset, so vocabulary drill distractors can occasionally come from the same topic (e.g., `予約` drawing 3 `Feelings` distractors). Intentionally left untouched in Phase 6B to preserve strict single-domain scope; tracked for a future assessment polish pass.
+
+---
+
+## 15. Phase 6C N4 Kanji Expansion (100 Core Characters · 20 Units)
+
+- **Expansion Scope:** `N4_KANJI` (`src/data/kanji/n4.ts`) expanded from **30 → 100** (+70 new characters across **Units 7–20**, 5 Kanji per unit; `ALL_KANJI`: **165 → 235** across **47 units**, `PRACTICE_QUESTIONS`: **588 → 658**, `REVIEW_CATALOG`: **816 → 886**, `REVIEW_CATALOG` Kanji items: **171 → 241** [`N5: 107`, `N4: 101`, `N3: 33`]). All **30 original N4 IDs and characters** and Units 1–6 assignments were preserved verbatim; N5 (`105`) and N3 (`30`) were untouched.
+- **Minimal Factual Corrections:**
+  - `kanji-n4-uru` (`売`): `radical.name` `'さむらい (Merchant/Samurai)'` → `'さむらい (Scholar/Samurai)'`, `radical.meaning` `'person'` → `'scholar / person'`.
+  - `kanji-n4-todoku` (`届`): removed non-Jōyō On'yomi `['カイ']` → `[]` (`kunyomi: ['とど']` covers standard usage).
+- **N4 Vocabulary Alignment:** Coverage of the **174** unique Kanji inside `N4_VOCABULARY` increased from **45 / 174 (25.9%; 129 uncovered)** to **113 / 174 (64.9%; 61 uncovered)** (`N5: 24`, `N4: 81`, `N3: 8`). Not claimed as an official or exhaustive JLPT Kanji list.
+- **Stroke-Vector Integrity:** `KANJI_STROKE_PATHS` remains unchanged at **36** verified KanjiVG vectors (`N5: 24`, `N4: 4 [京, 味, 考, 心]`, `N3: 8`). All **70** new N4 Kanji render the **`Guided Sequence`** instructional fallback alongside interactive HTML5 Canvas tracing — zero fabricated SVG paths.
+- **Deferred / Minor Observations:**
+  - Carried forward from Phase 6A: `pickUniqueVocabDistractors` in `src/data/practiceData.ts` can occasionally select same-topic distractors in N4 vocabulary drills.
+  - Nine canonical jukugo pairs share `compounds[0].meaning` across paired N4 Kanji (`意味`, `地図`, `最近`, `予定`, `準備`, `卒業`, `文法`, `結婚`, `美術館`). `compound_matching` filters matches against the target's meaning, though rare random draws could select both entries of a different pair as distractors.
+
