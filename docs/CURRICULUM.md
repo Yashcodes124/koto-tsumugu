@@ -266,3 +266,58 @@ KOTO separates five distinct study modes so learners always know what kind of sk
 - **`お願い` (standardized Kanji with kana support):** High-frequency polite closing formulas standardize on `お願いします` in N5 writing models (`wr-n5-request` updated; Foundation `wr-f-msg-1` stays kana-friendly), paired with pure-kana `modelFurigana`.
 - **`私` vs `わたし` (intentional progression):** Foundation, Stage 1 introductions, and kana-friendly Reading prose retain `わたし`, while N5 Kanji-supported contexts may use `私` (taught in **N5 Kanji Unit 21**).
 - **Reading Accessibility:** All 24 N5 grammar entries' examples (`furigana`) and all 12 N5 writing model responses (`modelFurigana`) ship with pure-kana reading support (toggleable via `Hide Kana` / `Show Kana`, default ON).
+
+---
+
+## 13. Phase 6A — N4 Vocabulary Curriculum Audit & Expansion
+
+**Phase 6A** is strictly limited to auditing and expanding KOTO's **N4 Vocabulary bank** (`src/data/vocabulary/n4.ts`) while preserving all 16 original N4 IDs, all Foundation/N5/N3 entries, all other domains (Grammar, Kanji, Reading, Listening, Writing, Speaking), Supabase schemas, auth, FSRS scheduling, and the Daylight Adventure UI.
+
+### Scope & Target Rationale
+- **Official JLPT Note:** The official JLPT does not publish an exhaustive N4 vocabulary list. Commonly cited learner references (*Genki II*, *Minna no Nihongo II*, and Japan Foundation *Irodori* Elementary 1/2) typically span roughly ~700–1,500 cumulative elementary words.
+- **KOTO Progression Target:** Expanding from a thin **16** words to **145** curated, high-yield N4 words (**+129 new entries**) establishes an actionable elementary step above KOTO's **125**-word N5 bank without inflating into an unfocused dictionary. All entries directly support the 8 playable N4 Kyoto lessons and future Phase 6B–6F N4 modules.
+- **Verb Form & Accessibility Conventions:** N4 verbs are listed in **dictionary form** (`普通形 / 辞書形`) to match existing N4 entries (`紹介する`, `見つかる`, `続ける`) and N4 grammar (`〜つもり`, `〜たら`, `〜られる`, `〜と思います`). Natural Kanji are preserved even outside the current 30-character N4 Kanji bank; learners receive kana readings, romaji, pure-kana `audioText` playback, `exampleRomaji` (now surfaced on Vocabulary Study Bank cards in `PracticeView.tsx`), and concise `exampleNote` entries covering transitive/intransitive pairs, godan/ichidan groups, register (`試験` vs `テスト`, `領収書` vs `レシート`, humble own-family terms `祖父/祖母/夫/妻`), and homophones (`風邪` vs `風`, `変える` vs `帰る`, `泊まる` vs `止まる`, `怒る` vs `起こる`).
+
+### Before vs. After Counts
+| Metric | Pre-Phase 6A Baseline | Post-Phase 6A | Delta |
+| :--- | :---: | :---: | :---: |
+| **Foundation Vocabulary** | 20 | 20 | 0 |
+| **N5 Vocabulary** | 125 | 125 | 0 |
+| **N4 Vocabulary** | 16 | **145** | **+129** |
+| **N3 Vocabulary** | 16 | 16 | 0 |
+| **Total Vocabulary (`ALL_VOCABULARY`)** | 177 | **306** | **+129** |
+| **Practice Drills (`PRACTICE_QUESTIONS`)** | 419 | **548** | **+129** |
+| **Review Catalog (`REVIEW_CATALOG`)** | 647 | **776** | **+129** |
+
+### Topic-Wise N4 Distribution (18 Cohesive Topics, 5–15 Words Each)
+| Topic | Before | Added | After |
+| :--- | :---: | :---: | :---: |
+| Travel & Services | 1 | +10 | **11** |
+| Planning | 2 | +6 | **8** |
+| Daily Life | 1 | +7 | **8** |
+| Family & Relationships *(new)* | 0 | +7 | **7** |
+| School & Work *(new)* | 0 | +9 | **9** |
+| Shopping & Money *(new)* | 0 | +8 | **8** |
+| Food & Cooking *(new)* | 0 | +8 | **8** |
+| Health & Body *(new)* | 0 | +7 | **7** |
+| Nature & Travel | 1 | +6 | **7** |
+| Hobbies | 1 | +6 | **7** |
+| Culture | 1 | +4 | **5** |
+| Life & Growth | 1 | +4 | **5** |
+| Feelings | 1 | +6 | **7** |
+| Communication | 3 | +5 | **8** |
+| Technology & Objects *(new)* | 0 | +7 | **7** |
+| Verbs | 2 | +13 | **15** |
+| Adjectives | 2 | +8 | **10** |
+| Expressions & Adverbs *(new)* | 0 | +8 | **8** |
+| **Total** | **16** | **+129** | **145** |
+
+---
+
+## 14. Phase 6B N4 Grammar Expansion (46 Core Patterns)
+
+- **Expansion Scope:** `N4_GRAMMAR` (`src/data/grammar/n4.ts`) expanded from **6 → 46** (+40 new entries, **+1 question each = 46 N4 grammar drills**; `ALL_GRAMMAR`: **41 → 81**, `PRACTICE_QUESTIONS`: **548 → 588**, `REVIEW_CATALOG`: **776 → 816**). All **6 original N4 IDs and question IDs** were preserved verbatim (`gram-n4-temoii-tewaikenai`, `gram-n4-tara-conditionals`, `gram-n4-potential`, `gram-n4-giving-receiving`, `gram-n4-passive-causative`, `gram-n4-quotation-to-omou`).
+- **Minimal Refinements to Existing Entries:** Added **`〜ば`** conjugation rules and `ば`/`なら` examples to `gram-n4-tara-conditionals`; added **`来る → こられる`** and Ichidan passive/potential ambiguity note to `gram-n4-potential`; added **Ichidan and irregular (`する` / `来る`)** forms to `gram-n4-passive-causative`; clarified `に`/`が` particle roles in `gram-n4-giving-receiving`; added a **`と言いました`** example to `gram-n4-quotation-to-omou`; and added pure-kana `furigana` to **all 96 examples** across all 46 N4 grammar entries so the existing `Hide Kana` / `Show Kana` toggle works uniformly.
+- **Category Coverage & Kyoto Alignment:** Covers obligation/permission (`〜なければならない`, `〜なくてもいい`), experience/aspect (`〜たことがある`, `〜ことがある`, `〜たばかり / 〜たところ`, `〜てしまう`), intention/decisions (`〜つもりです` matching `rev-tsumori`, `〜予定です`, `〜ようと思う / 〜ようとする`, `〜ことにする / 〜ことになる`), causative-passive (`〜させられる`), advice/desires (`〜たほうがいい` matching `rev-hougaii`, `〜たらどうですか`, `〜てほしい`), reasons/contrast (`〜ので`, `〜のに`, `〜し`, `〜んです`), appearance/hearsay/inference (`〜そうです` appearance vs. hearsay clearly separated, `〜みたいだ / 〜ようだ`, `〜かもしれない`, `〜でしょう / 〜はず`), states/prep/direction (`〜てある / 〜ておく`, `〜ていく / 〜てくる`, `〜ながら`, `〜たり〜たりする`), change/purpose (`〜ようになる / 〜ようにする`, `〜ために / 〜ように`), time windows/deadlines (`〜間 / 〜間に / 〜うちに`, `〜までに`), nominalization/clauses (`〜こと / 〜の`, `Plain Form + Noun`), restriction/compound suffixes (`〜しか〜ない / 〜だけ / 〜ばかり`, `〜てみる`, `〜やすい / 〜にくい / 〜すぎる`, `〜始める / 〜終わる / 〜続ける`, `〜方 / 〜さ`, `〜ずつ / 〜ほど`), and **Keigo Intro** (`お〜になる / いらっしゃる・いただく`, aligning with `n4-comparisons-keigo`).
+- **N3 Cross-References:** Foundational N4 entries for `〜ことにする / 〜ことになる`, `〜ようになる / 〜ようにする`, `〜はず`, and `〜ようだ` focus on core sentence formation and basic meaning without duplicating or contradicting N3 nuance entries (`gram-n3-youninaru-kotonisuru`, `gram-n3-wakeda-hazuda`, `gram-n3-rashii-youda-bekida`).
+- **Deferred Observation (from Phase 6A):** `pickUniqueVocabDistractors` in `src/data/practiceData.ts` steps `+1` from a single offset, so vocabulary drill distractors can occasionally come from the same topic (e.g., `予約` drawing 3 `Feelings` distractors). Intentionally left untouched in Phase 6B to preserve strict single-domain scope; tracked for a future assessment polish pass.

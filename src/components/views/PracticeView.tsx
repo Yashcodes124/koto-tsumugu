@@ -587,6 +587,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <p className="font-sans font-bold text-[#172033]">
                         {item.exampleSentence}
                       </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
+                        {item.exampleRomaji}
+                      </p>
                       <p className="mt-0.5 text-[#64748B]">{item.exampleEnglish}</p>
                       {item.exampleNote && (
                         <p className="mt-1 text-[11px] font-medium text-[#2563EB]">

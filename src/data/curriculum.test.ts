@@ -21,7 +21,7 @@ import {
 } from './kana/kanaExercises';
 import { LESSONS, WORLD_REGIONS } from './curriculum';
 import { N5_LESSONS } from './curriculum/n5';
-import { ALL_VOCABULARY, N5_VOCABULARY } from './vocabulary';
+import { ALL_VOCABULARY, N4_VOCABULARY, N5_VOCABULARY } from './vocabulary';
 import { ALL_GRAMMAR, N4_GRAMMAR, N5_GRAMMAR } from './grammar';
 import { ALL_KANJI } from './kanji';
 import { PRACTICE_QUESTIONS } from './practiceData';
@@ -774,7 +774,7 @@ test('Phase 5H N5 curriculum corrections, continuity, reading accessibility, and
 
   // Vocabulary corrections & 優しい vs 易しい
   assert.equal(N5_VOCABULARY.length, 125);
-  assert.equal(ALL_VOCABULARY.length, 177);
+  assert.equal(ALL_VOCABULARY.length, 306);
   const sanpo = N5_VOCABULARY.find((v) => v.id === 'voc-n5-sanpo');
   assert.ok(sanpo && sanpo.exampleSentence.includes('川のそばを') && !sanpo.exampleSentence.includes('川の前を'));
   assert.ok(sanpo.exampleRomaji.includes('kawa no soba o'));
@@ -819,7 +819,7 @@ test('Phase 5H N5 curriculum corrections, continuity, reading accessibility, and
 
   // N5 Grammar expansion (20 -> 24) with zero overlap with N4_GRAMMAR & updated ld-n5-6 tag
   assert.equal(N5_GRAMMAR.length, 24);
-  assert.equal(ALL_GRAMMAR.length, 41);
+  assert.equal(ALL_GRAMMAR.length, 81);
   const newGrammarIds = [
     'gram-n5-purpose-ni-iku',
     'gram-n5-te-kara',
@@ -864,6 +864,266 @@ test('Phase 5H N5 curriculum corrections, continuity, reading accessibility, and
   assert.ok(reqWrite?.modelJapanese.includes('よろしくお願いします'));
 
   // Exact updated live Practice drill count
-  assert.equal(PRACTICE_QUESTIONS.length, 419);
+  assert.equal(PRACTICE_QUESTIONS.length, 588);
 });
 
+test('Phase 6A N4 vocabulary expansion preserves all legacy IDs, integrates with Practice and Review Catalog, and schedules cleanly with FSRS', () => {
+  const kanjiPattern = /[\u4E00-\u9FAF]/;
+  const kanaReadingPattern = /^[\u3040-\u309F\u30A0-\u30FFー・\s]+$/;
+
+  // Exact counts across tracks
+  assert.equal(N4_VOCABULARY.length, 145);
+  assert.equal(ALL_VOCABULARY.filter((v) => v.track === 'Foundation').length, 20);
+  assert.equal(ALL_VOCABULARY.filter((v) => v.track === 'N5').length, 125);
+  assert.equal(ALL_VOCABULARY.filter((v) => v.track === 'N4').length, 145);
+  assert.equal(ALL_VOCABULARY.filter((v) => v.track === 'N3').length, 16);
+  assert.equal(ALL_VOCABULARY.length, 306);
+
+  // All 16 original N4 vocabulary IDs preserved verbatim
+  const preservedN4Ids = [
+    'voc-n4-yoyaku',
+    'voc-n4-junbi',
+    'voc-n4-keiken',
+    'voc-n4-shumi',
+    'voc-n4-yotei',
+    'voc-n4-chui',
+    'voc-n4-setsumei',
+    'voc-n4-renraku',
+    'voc-n4-shinpai',
+    'voc-n4-keshiki',
+    'voc-n4-bunka',
+    'voc-n4-shoukaisuru',
+    'voc-n4-mitsukaru',
+    'voc-n4-tsuzukeru',
+    'voc-n4-teinei',
+    'voc-n4-fukuzatsu',
+  ];
+  const n4IdSet = new Set(N4_VOCABULARY.map((v) => v.id));
+  assert.equal(n4IdSet.size, N4_VOCABULARY.length, 'Duplicate N4 vocabulary ID detected');
+  for (const id of preservedN4Ids) {
+    assert.ok(n4IdSet.has(id), `Missing preserved N4 vocabulary ID ${id}`);
+  }
+
+  // Quality, kana-only reading/audioText, orthography, and homophone checks
+  const n4EnglishSet = new Set<string>();
+  const topicCounts: Record<string, number> = {};
+  for (const entry of N4_VOCABULARY) {
+    assert.equal(entry.track, 'N4');
+    assert.ok(entry.id.startsWith('voc-n4-'), `Expected voc-n4- prefix on ${entry.id}`);
+    assert.ok(kanaReadingPattern.test(entry.reading.trim()), `Invalid kana reading "${entry.reading}" on ${entry.id}`);
+    assert.equal(kanjiPattern.test(entry.audioText), false, `Kanji leaked into audioText on ${entry.id}: ${entry.audioText}`);
+    assert.equal(entry.exampleSentence.includes('ご飯'), false, `Found ご飯 instead of ごはん in ${entry.id}`);
+    assert.equal(entry.exampleSentence.includes('隣'), false, `Found 隣 instead of となり in ${entry.id}`);
+
+    const enKey = entry.english.trim().toLowerCase();
+    assert.ok(!n4EnglishSet.has(enKey), `Duplicate N4 English meaning "${entry.english}" on ${entry.id}`);
+    n4EnglishSet.add(enKey);
+    topicCounts[entry.topic] = (topicCounts[entry.topic] ?? 0) + 1;
+  }
+
+  // Every N4 topic has at least 5 cohesive entries (zero orphan 1-word topics)
+  assert.equal(Object.keys(topicCounts).length, 18);
+  for (const [topic, count] of Object.entries(topicCounts)) {
+    assert.ok(count >= 5, `Topic "${topic}" has too few N4 entries (${count})`);
+  }
+
+  // Verify homophone contrast & transitive/intransitive pair notes
+  const kazeCold = N4_VOCABULARY.find((v) => v.id === 'voc-n4-kaze-cold');
+  const kaeruChange = N4_VOCABULARY.find((v) => v.id === 'voc-n4-kaeru-change');
+  const mitsukeru = N4_VOCABULARY.find((v) => v.id === 'voc-n4-mitsukeru');
+  const tsuzuku = N4_VOCABULARY.find((v) => v.id === 'voc-n4-tsuzuku');
+  assert.ok(kazeCold?.exampleNote?.includes('風'));
+  assert.ok(kaeruChange?.exampleNote?.includes('帰る'));
+  assert.ok(mitsukeru?.exampleNote?.includes('見つかる'));
+  assert.ok(tsuzuku?.exampleNote?.includes('続ける'));
+
+  // Practice drill integration & balanced answer distribution
+  const n4VocabDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'vocabulary' && q.track === 'N4'
+  );
+  assert.equal(n4VocabDrills.length, N4_VOCABULARY.length);
+  const posCounts: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+  for (const q of n4VocabDrills) {
+    assert.equal(q.options?.length, 4);
+    assert.ok(q.options?.some((o) => o.id === q.correctOptionId));
+    posCounts[q.correctOptionId ?? ''] = (posCounts[q.correctOptionId ?? ''] ?? 0) + 1;
+  }
+  assert.ok(['a', 'b', 'c', 'd'].every((k) => posCounts[k] >= 30), `Unbalanced N4 vocab drill positions: ${JSON.stringify(posCounts)}`);
+
+  // Verify deterministic option ordering compatibility on N4 drills
+  for (const sample of n4VocabDrills.slice(0, 12)) {
+    const ordered = orderOptionsDeterministically(sample.options ?? [], sample.id);
+    const rawCorrect = sample.options?.find((o) => o.id === sample.correctOptionId);
+    const dispCorrect = ordered.find((o) => o.id === sample.correctOptionId);
+    assert.equal(dispCorrect?.label, rawCorrect?.label);
+  }
+
+  // Review catalog completeness & duplicate-free FSRS enrollment
+  const n4VocabCatalog = getCatalogItemsByDomain('vocabulary', 'N4');
+  assert.equal(n4VocabCatalog.length, N4_VOCABULARY.length);
+  for (const v of N4_VOCABULARY) {
+    assert.ok(REVIEW_CATALOG_MAP.has(`vocab:${v.id}`), `Missing vocab:${v.id} in REVIEW_CATALOG`);
+  }
+
+  let state = createInitialProgress();
+  const n4KyotoLesson = LESSONS.find((l) => l.id === 'n4-kyoto-conversations');
+  assert.ok(n4KyotoLesson);
+  state = recordLessonCompletion(state, n4KyotoLesson, 2, 2).progress;
+  state = enrollDomainItems(state, 'vocabulary', 'N4', 200).progress;
+
+  const enrolledKeys = new Set<string>();
+  for (const cardId of Object.keys(state.reviewEntries)) {
+    const item = REVIEW_CATALOG_MAP.get(cardId);
+    assert.ok(item, `Missing catalog item for ${cardId}`);
+    const key = `${item.contentType}:${item.japanese.replace(/[\s〜~・。、「」]/g, '')}`;
+    assert.ok(!enrolledKeys.has(key), `Duplicate enrolled review card detected: ${key} (${cardId})`);
+    enrolledKeys.add(key);
+  }
+  // Lesson seed rev-ryokan (category: 'kanji') and vocab:voc-n4-ryokan share meaning; ensure no duplicate card enrolled
+  assert.ok(!state.reviewEntries['rev-ryokan'] || !state.reviewEntries['vocab:voc-n4-ryokan']);
+
+  const sampleNewId = 'vocab:voc-n4-annaisuru';
+  assert.ok(state.reviewEntries[sampleNewId], 'Expected new N4 vocabulary card to be enrolled');
+  const reviewed = recordReviewResult(state, sampleNewId, 3);
+  assert.equal(reviewed.reviewEntries[sampleNewId].fsrs?.reps, 1);
+  assert.ok(reviewed.reviewEntries[sampleNewId].fsrs);
+});
+
+test('Phase 6B N4 grammar expansion preserves legacy IDs, refines formation notes, balances drills, and integrates with Review Catalog and FSRS', () => {
+  const kanjiPattern = /[\u4E00-\u9FAF]/;
+
+  // Exact track counts
+  assert.equal(ALL_GRAMMAR.filter((g) => g.track === 'Foundation').length, 5);
+  assert.equal(ALL_GRAMMAR.filter((g) => g.track === 'N5').length, 24);
+  assert.equal(N4_GRAMMAR.length, 46);
+  assert.equal(ALL_GRAMMAR.filter((g) => g.track === 'N3').length, 6);
+  assert.equal(ALL_GRAMMAR.length, 81);
+
+  // Preserve all 6 original N4 grammar IDs and their original practice question IDs
+  const preservedIds = [
+    ['gram-n4-temoii-tewaikenai', 'gp-n4-perm-1'],
+    ['gram-n4-tara-conditionals', 'gp-n4-cond-1'],
+    ['gram-n4-potential', 'gp-n4-pot-1'],
+    ['gram-n4-giving-receiving', 'gp-n4-fav-1'],
+    ['gram-n4-passive-causative', 'gp-n4-pass-1'],
+    ['gram-n4-quotation-to-omou', 'gp-n4-quot-1'],
+  ] as const;
+  const n4Map = new Map(N4_GRAMMAR.map((g) => [g.id, g]));
+  assert.equal(n4Map.size, N4_GRAMMAR.length, 'Duplicate N4 grammar ID detected');
+  for (const [gId, qId] of preservedIds) {
+    const entry = n4Map.get(gId);
+    assert.ok(entry, `Missing preserved N4 grammar ID ${gId}`);
+    assert.ok(entry.practiceQuestions.some((q) => q.id === qId), `Missing preserved N4 question ID ${qId}`);
+  }
+
+  // Verify targeted accuracy refinements on original entries
+  assert.ok(n4Map.get('gram-n4-tara-conditionals')?.formation.includes('ば:'));
+  assert.ok(n4Map.get('gram-n4-potential')?.formation.includes('こられる'));
+  assert.ok(n4Map.get('gram-n4-passive-causative')?.formation.includes('Ichidan'));
+  assert.ok(n4Map.get('gram-n4-passive-causative')?.formation.includes('こられる'));
+  assert.ok(n4Map.get('gram-n4-quotation-to-omou')?.examples.some((e) => e.japanese.includes('と言いました')));
+
+  // Verify coverage for previously missing Kyoto lesson grammar seeds
+  assert.ok(n4Map.has('gram-n4-tsumori'));
+  assert.ok(n4Map.has('gram-n4-hou-ga-ii'));
+  assert.ok(n4Map.has('gram-n4-keigo-intro'));
+
+  // Zero duplicate IDs across ALL_GRAMMAR & full N4 structural/orthography/furigana checks
+  const allGrammarIds = new Set(ALL_GRAMMAR.map((g) => g.id));
+  assert.equal(allGrammarIds.size, ALL_GRAMMAR.length, 'Duplicate grammar ID across ALL_GRAMMAR');
+
+  const n4QIds = new Set<string>();
+  for (const g of N4_GRAMMAR) {
+    assert.equal(g.track, 'N4');
+    assert.ok(g.id.startsWith('gram-n4-'), `Expected gram-n4- prefix on ${g.id}`);
+    assert.ok(g.pattern.trim().length > 0);
+    assert.ok(g.meaning.trim().length > 0);
+    assert.ok(g.formation.trim().length > 0);
+    assert.ok(g.explanation.trim().length > 0);
+    assert.ok(g.commonMistakes.length >= 1, `Missing commonMistakes on ${g.id}`);
+    assert.ok(g.examples.length >= 2, `Expected >= 2 examples on ${g.id}`);
+
+    for (const ex of g.examples) {
+      assert.ok(ex.japanese.trim().length > 0);
+      assert.ok(ex.romaji.trim().length > 0);
+      assert.ok(ex.english.trim().length > 0);
+      assert.ok(ex.furigana && ex.furigana.trim().length > 0, `Missing furigana on ${g.id}`);
+      assert.equal(kanjiPattern.test(ex.furigana), false, `Kanji leaked into furigana on ${g.id}: ${ex.furigana}`);
+      assert.equal(ex.japanese.includes('ご飯'), false, `Found ご飯 instead of ごはん in ${g.id}`);
+      assert.equal(ex.japanese.includes('隣'), false, `Found 隣 instead of となり in ${g.id}`);
+    }
+
+    assert.ok(g.practiceQuestions.length >= 1, `Missing practice question on ${g.id}`);
+    for (const q of g.practiceQuestions) {
+      assert.ok(!n4QIds.has(q.id), `Duplicate N4 grammar question ID ${q.id}`);
+      n4QIds.add(q.id);
+      assert.equal(q.options.length, 4);
+      const labelSet = new Set(q.options.map((o) => o.label));
+      assert.equal(labelSet.size, 4, `Duplicate option label in ${q.id}`);
+      assert.ok(q.options.some((o) => o.id === q.correctOptionId));
+    }
+  }
+
+  // Practice Bank integration & deterministic rendered option balance
+  const n4GrammarDrills = PRACTICE_QUESTIONS.filter(
+    (q) => q.category === 'grammar' && q.track === 'N4'
+  );
+  assert.equal(n4GrammarDrills.length, 46);
+  assert.equal(PRACTICE_QUESTIONS.filter((q) => q.category === 'grammar').length, 105);
+  assert.equal(PRACTICE_QUESTIONS.length, 588);
+
+  const renderedPositions = [0, 0, 0, 0];
+  for (const drill of n4GrammarDrills) {
+    const idx = (drill.options ?? []).findIndex((o) => o.id === drill.correctOptionId);
+    assert.ok(idx >= 0 && idx <= 3, `Invalid correct option index on ${drill.id}`);
+    renderedPositions[idx] += 1;
+
+    const rawQ = N4_GRAMMAR.flatMap((g) => g.practiceQuestions).find(
+      (q) => `prac-${q.id}` === drill.id
+    );
+    assert.ok(rawQ, `Missing raw question ${drill.id}`);
+    const expectedOrder = orderOptionsDeterministically(rawQ.options, rawQ.id);
+    assert.deepEqual(
+      drill.options?.map((o) => o.id),
+      expectedOrder.map((o) => o.id)
+    );
+    assert.equal(
+      drill.options?.[idx]?.label,
+      rawQ.options.find((o) => o.id === rawQ.correctOptionId)?.label
+    );
+  }
+  assert.ok(
+    renderedPositions.every((n) => n >= 8),
+    `Unbalanced rendered N4 grammar positions: ${JSON.stringify(renderedPositions)}`
+  );
+
+  // Review Catalog integration & FSRS enrollment
+  const n4GrammarCatalog = getCatalogItemsByDomain('grammar', 'N4');
+  assert.equal(n4GrammarCatalog.length, 53); // 7 N4 lesson grammar seeds + 46 N4_GRAMMAR entries
+  for (const g of N4_GRAMMAR) {
+    assert.ok(REVIEW_CATALOG_MAP.has(`grammar:${g.id}`), `Missing grammar:${g.id} in REVIEW_CATALOG`);
+  }
+
+  let state = createInitialProgress();
+  state = enrollDomainItems(state, 'grammar', 'N4', 100).progress;
+
+  // Deduplication: lesson seed rev-tsumori and grammar:gram-n4-tsumori share normalized key 〜つもりです
+  assert.ok(state.reviewEntries['rev-tsumori'], 'Expected rev-tsumori lesson seed to be enrolled');
+  assert.ok(!state.reviewEntries['grammar:gram-n4-tsumori'], 'Expected duplicate grammar:gram-n4-tsumori to be skipped');
+
+  // Verify zero duplicate normalized keys across all enrolled N4 grammar cards
+  const enrolledKeys = new Set<string>();
+  for (const cardId of Object.keys(state.reviewEntries)) {
+    const item = REVIEW_CATALOG_MAP.get(cardId);
+    assert.ok(item, `Missing catalog item for ${cardId}`);
+    const key = `${item.contentType}:${item.japanese.replace(/[\s〜~・。、「」]/g, '')}`;
+    assert.ok(!enrolledKeys.has(key), `Duplicate enrolled grammar card detected: ${key} (${cardId})`);
+    enrolledKeys.add(key);
+  }
+
+  const sampleNewId = 'grammar:gram-n4-nakutemoii';
+  assert.ok(state.reviewEntries[sampleNewId], 'Expected new N4 grammar card to be enrolled');
+  const reviewed = recordReviewResult(state, sampleNewId, 3);
+  assert.equal(reviewed.reviewEntries[sampleNewId].fsrs?.reps, 1);
+  assert.ok(reviewed.reviewEntries[sampleNewId].fsrs);
+});

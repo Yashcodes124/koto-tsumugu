@@ -4,6 +4,35 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 6B — N4 Grammar Audit & Curriculum Expansion (`Completed`)
+
+**Date:** 2026-12-21  
+**Goal:** Audit and expand KOTO's N4 Grammar bank exclusively—preserving all 6 existing N4 grammar IDs and question IDs, Foundation/N5/N3 grammar, all other curriculum domains, Supabase schema, auth, FSRS scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Grammar Bank Expansion (`src/data/grammar/n4.ts`):** Expanded `N4_GRAMMAR` from **6 → 46** (+40 structured, non-overlapping N4 entries; `ALL_GRAMMAR`: **41 → 81**). Aligned directly with Kyoto N4 lessons including previously unrepresented seeds **`〜つもりです`** (`rev-tsumori`), **`〜たほうがいい`** (`rev-hougaii`), and **`敬語入門`** (`n4-comparisons-keigo`).
+- **Minimal Refinements to Existing 6 Entries:** Preserved all 6 original IDs and `gp-n4-*-1` question IDs verbatim while adding `〜ば` formation & `ば`/`なら` examples (`gram-n4-tara-conditionals`), `来る → こられる` & Ichidan passive/potential note (`gram-n4-potential`), Ichidan/irregular forms (`gram-n4-passive-causative`), particle clarity (`gram-n4-giving-receiving`), and a `と言いました` example (`gram-n4-quotation-to-omou`).
+- **Reading Accessibility & Linguistic Checks:** Added pure-kana `furigana` to all 96 examples across all 46 N4 entries (0 kanji leaks), enforced house orthography (`ごはん`, `となり`), separated appearance vs. hearsay `〜そうです`, contrasted `〜たことがある` vs. `〜ことがある`, and cross-referenced N3 nuance patterns (`〜ことにする`, `〜ようになる`, `〜はず`, `〜ようだ`) cleanly. Fixed `gram-n4-yotei` draft typo (`終わる` / `撮る`) and clarified `gram-n4-yasui-nikui-sugiru` (`しょっぱいです`).
+- **Practice & Review Catalog Integration:** Automatic expansion of `PRACTICE_QUESTIONS` (**548 → 588**, N4 grammar drills **6 → 46**, deterministically balanced **`[10, 13, 10, 13]`**) and `REVIEW_CATALOG` (**776 → 816**, N4 grammar catalog items **13 → 53** = 7 lesson seeds + 46 bank entries). Zero UI edits required — `PracticeView.tsx` already renders `pattern`, `meaning`, `formation`, `explanation`, `examples`, `furigana` toggle, `romaji`, `english`, audio buttons, and `commonMistakes`.
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated exact assertions (`81` grammar, `588` practice drills) and added Phase 6B regression tests covering ID preservation, formation refinements, pure-kana furigana, orthography, deterministic option balance, Review Catalog completeness, and FSRS enrollment/reviewing.
+- **Deferred Observation (Phase 6A):** `pickUniqueVocabDistractors` in `src/data/practiceData.ts` steps `+1` from one offset and can occasionally draw same-topic distractors for N4 vocabulary drills. Explicitly deferred — untouched in Phase 6B.
+
+---
+
+## Phase 6A — N4 Vocabulary Curriculum Audit & Expansion (`Completed`)
+
+**Date:** 2026-12-21  
+**Goal:** Audit and expand KOTO's N4 Vocabulary bank exclusively—preserving all 16 existing N4 IDs, Foundation/N5/N3 entries, all other domains (Grammar, Kanji, Reading, Listening, Writing, Speaking), Supabase schema, auth, FSRS scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Vocabulary Bank Expansion (`src/data/vocabulary/n4.ts`):** Expanded from **16 → 145** (+129 curated, high-frequency N4 entries) across **18 cohesive topics** (`5–15` words per topic, zero orphan 1-word topics), aligned with KOTO's 8 N4 Kyoto lessons and future Phase 6B–6F N4 modules (`ALL_VOCABULARY`: **177 → 306**).
+- **Linguistic & Accessibility Quality:** Standardized N4 verbs in dictionary form (`普通形 / 辞書形`), added pure-kana `reading` and `audioText` (zero Kanji leaks), synchronized romaji/English, applied N5 house orthography (`ごはん`, `となり`), and authored `exampleNote` guidance for transitive/intransitive pairs (`見つける/見つかる`, `続く/続ける`, `集める/集まる`, `直す/治る`, `沸かす`, `焼く`, `片付ける`, `決める`, `落とす`, `届ける`, `伝える`), register distinctions (`試験`, `領収書`, humble own-family terms `祖父/祖母/夫/妻`), and homophones (`風邪` vs `風`, `変える` vs `帰る`, `泊まる` vs `止まる`, `怒る` vs `起こる`).
+- **Example Reading Support (`src/components/views/PracticeView.tsx`):** Surfaced the existing required `item.exampleRomaji` field subtly inside Vocabulary Study Bank cards so learners transitioning from N5 have full reading support on every example sentence without schema changes or UI redesign.
+- **Practice & Review Catalog Integration:** Automatic expansion of `PRACTICE_QUESTIONS` (**419 → 548**, N4 vocab drills **16 → 145** balanced `{ a: 36, b: 37, c: 36, d: 36 }`) and `REVIEW_CATALOG` (**647 → 776**, all unique IDs, duplicate-free FSRS enrollment verified).
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated exact total assertions (`306` vocab, `548` practice drills) and added Phase 6A regression tests covering legacy ID preservation, uniqueness, kana-only readings/audioText, orthography, homophone/pair notes, option distribution, Review Catalog mapping, and FSRS enrollment.
+
+---
+
 ## Phase 5H — N5 Curriculum Corrections & Assessment Integrity (`Completed`)
 
 **Date:** 2026-12-20  
