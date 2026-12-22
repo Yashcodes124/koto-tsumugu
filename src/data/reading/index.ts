@@ -1,5 +1,6 @@
 import type { JlptTrack } from '../../types/adventure';
 import type { ReadingPassage } from '../../types/curriculum';
+import { N4_NEW_READING_PASSAGES } from './n4';
 
 export const READING_PASSAGES: ReadingPassage[] = [
   {
@@ -974,8 +975,15 @@ export const READING_PASSAGES: ReadingPassage[] = [
       '大浴場は夜十一時までご利用になれます。なお、館内では大きな声で話したり、走ったりしないようにご協力をお願いいたします。',
       '明日の朝ごはんは七時半から九時まで一階の食堂で用意しております。和食か洋食かを今夜八時までにフロントへお知らせください。',
     ],
+    furiganaParagraphs: [
+      'ほんじつ は「もみじ りょかん」を ごりよう いただき、 ありがとうございます。 チェックイン は ごご さんじ から です が、 はやく ついた ばあい は、 フロント で おにもつ を おあずかり する こと が できます。',
+      'だいよくじょう は よる じゅういちじ まで ごりよう に なれます。 なお、 かんない で は おおきな こえ で はなしたり、 はしったり しない よう に ごきょうりょく を おねがい いたします。',
+      'あした の あさごはん は しちじはん から くじ まで いっかい の しょくどう で ようい して おります。 わしょく か ようしょく か を こんや はちじ まで に フロント へ おしらせ ください。',
+    ],
     romajiSummary:
-      'Check-in begins at 3:00 PM, though early guests can leave luggage at the front desk. The communal bath is open until 11:00 PM. Breakfast is served from 7:30 to 9:00 AM on the first floor; please inform the desk by 8:00 PM tonight whether you prefer Japanese or Western style.',
+      'Honjitsu wa “Momiji Ryokan” o go-riyō itadaki, arigatō gozaimasu. Chekkuin wa gogo sanji kara desu ga, hayaku tsuita baai wa, furonto de o-nimotsu o o-azukari suru koto ga dekimasu. Daiyokujō wa yoru jūichiji made go-riyō ni naremasu. Nao, kannai de wa ōkina koe de hanashitari, hashittari shinai yō ni go-kyōryoku o onegai itashimasu. Ashita no asagohan wa shichijihan kara kuji made ikkai no shokudō de yōi shite orimasu. Washoku ka yōshoku ka o kon’ya hachiji made ni furonto e o-shirase kudasai.',
+    englishTranslation:
+      'Thank you for staying at Momiji Ryokan today. Check-in begins at 3:00 PM, though if you arrive early, we can hold your luggage at the front desk. The large communal bath is open until 11:00 PM. We also kindly ask for your cooperation in refraining from speaking loudly or running inside the inn. Tomorrow’s breakfast will be served from 7:30 to 9:00 AM in the first-floor dining hall. Please inform the front desk by 8:00 PM tonight whether you prefer Japanese-style or Western-style.',
     glossary: [
       { term: 'お預かりする', reading: 'おあずかりする', meaning: 'to keep/hold (humble polite)' },
       { term: '大浴場', reading: 'だいよくじょう', meaning: 'large communal bath' },
@@ -1008,6 +1016,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
       },
     ],
   },
+  ...N4_NEW_READING_PASSAGES,
   {
     id: 'read-n3-remote-work',
     track: 'N3',

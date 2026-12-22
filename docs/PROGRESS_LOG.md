@@ -4,6 +4,49 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 6F — N4 Writing Audit & Curriculum Expansion (`Completed`)
+
+**Date:** 2026-12-22  
+**Goal:** Audit and expand KOTO's N4 Writing curriculum exclusively—preserving `wr-n4-msg-1` and `wr-n4-para-1`, Foundation/N5/N3 Writing, all unrelated curriculum domains, `PRACTICE_QUESTIONS` (`658`), `REVIEW_CATALOG` (`886`), Supabase schema, auth, FSRS scheduling, `src/types/curriculum.ts`, `PracticeView.tsx`, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Writing Expansion (`src/data/writing/n4.ts`, `src/data/writing/index.ts`):** Expanded N4 Writing from **2 → 24 prompts** (**+22** new; `WRITING_PROMPTS`: **17 → 39** [`F: 1, N5: 12, N4: 24, N3: 2`]). Balanced across **4 progressive stages** (`6` prompts each): Stage 1 Functional Messages (`58–95` chars), Stage 2 Connected Paragraphs (`84–119` chars), Stage 3 Situational Communication (`91–117` chars), and Stage 4 Explanations & Reflection (`129–165` chars). Formats: **`message: 11 · paragraph: 12 · diary: 1`**.
+- **Existing Prompt Audit & Fix (`wr-n4-msg-1`, `wr-n4-para-1`):** Preserved both IDs and learning objectives; added full optional scaffolding (`stage`, `stageLabel`, `audience`, `learningObjective`, `instructions`, `usefulVocabulary`, `expressionNotes`, pure-kana `modelFurigana`) to both. Fixed genuine tense/aspect defect in `wr-n4-para-1` (`去年京都へ行ったことがありますが` → `何度か京都へ行ったことがありますが、去年見たもみじの景色が最高でした。`) and updated its `modelRomaji` and `modelEnglish` to match.
+- **Quality & Accessibility:** Confirmed **`0`** duplicate IDs across all 39 prompts, **`0`** Kanji leaks in `modelFurigana` / `usefulVocabulary[].reading` / `expressionNotes[].reading`, **`0`** `ご飯`/`隣` violations (hiragana `ごはん`/`となり` house orthography), all `48` required keywords present verbatim in `modelJapanese`, and valid `'Core N5' | 'Beyond N5'` note levels.
+- **Evaluation Honesty & Tests (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated `WRITING_PROMPTS` (`39`) and `N4` (`24`) assertions (including Phase 6E line 1240) and added Phase 6F regression test covering preserved prompts, `wr-n4-para-1` fix, pure-kana invariants, stage/kind distribution, Stage 4 comparisons, and unchanged unrelated domains. Explicitly documented that UI keyword checks are substring self-practice indicators, not AI semantic grading.
+- **Deferred Issues Carried Forward:** Phase 6A vocabulary distractor diversity, Phase 6C Kanji `compound_matching` note / tile truncation, Phase 6D multi-paragraph Reading layout & per-question persistence, Phase 6E per-clip Listening persistence & physical audio check, and live authenticated Supabase cloud sync testing.
+
+---
+
+## Phase 6E — N4 Listening Audit & Curriculum Expansion (`Completed`)
+
+**Date:** 2026-12-22  
+**Goal:** Audit and expand KOTO's N4 Listening curriculum exclusively—preserving `ld-n4-1..3`, Foundation/N5/N3 Listening, all other curriculum domains, `PRACTICE_QUESTIONS` (`658`), `REVIEW_CATALOG` (`886`), Supabase schema, auth, FSRS scheduling, audio architecture, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Listening Expansion (`src/data/listening/n4.ts`, `src/data/listening/index.ts`):** Expanded N4 Listening from **3 → 21 dialogues** (**+18** new; `LISTENING_DIALOGUES`: **25 → 43** [`F: 3, N5: 16, N4: 21, N3: 3`]). Ordered progressively across 5 stages: Stage 1 (4 short everyday exchanges, `Beginner`), Stage 2 (5 plans/changes/decisions, `Core`), Stage 3 (5 instructions/practical communication, `Core`), Stage 4 (3 single-speaker announcements/voicemail), and Stage 5 (4 multi-condition inference dialogues, `Challenge`).
+- **Existing Dialogue Audit (`ld-n4-1`, `ld-n4-2`, `ld-n4-3`):** Verified accurate Japanese, Hepburn romaji, English, `audioText`, questions, options, and explanations with **0** linguistic/factual defects. Preserved verbatim and added `difficulty: 'Core'` plus pure-kana `expressionNotes` (`Beyond N5`).
+- **Quality & Assessment Integrity:** Confirmed exact `audioText === lines.map(l => l.japanese).join('')` across all **21** N4 dialogues (59–186 chars, avg **119**), zero speaker labels/English in audio, pure-kana `expressionNotes` readings, **`0`** `ご飯`/`隣` violations, exact source-order answer-key balance **`{ a: 5, b: 6, c: 5, d: 5 }`**, and verified arithmetic on discounts (`¥1,800 → ¥1,440`), refunds (`¥1,200 − ¥1,000 = ¥200`), transit arrival times (`1:45 PM` vs `2:15 PM`), clinic constraints (Fri `10:30 AM`), restaurant conditions (Shop C `¥1,800`), and gift budgets (`¥3,200 + ¥300 = ¥3,500`).
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated `LISTENING_DIALOGUES` (`43`) and `N4` (`21`) assertions and added dedicated Phase 6E regression test covering preserved IDs, `audioText` integrity, pure-kana notes, balanced answers, Stage 5 facts, and unchanged counts across all unrelated domains.
+- **Deferred Issues Carried Forward:** Phase 6A vocabulary distractor diversity, Phase 6C Kanji `compound_matching` paired-meaning note / minor tile label truncation, Phase 6D multi-paragraph Reading translation/romaji layout & per-question persistence, and live authenticated Supabase cloud sync testing.
+
+---
+
+## Phase 6D — N4 Reading Audit & Curriculum Expansion (`Completed`)
+
+**Date:** 2026-12-22  
+**Goal:** Audit and expand KOTO's N4 Reading curriculum exclusively—preserving `read-n4-kyoto-notice` and its question IDs, Foundation/N5/N3 Reading, all other curriculum domains, `PRACTICE_QUESTIONS` (`658`), `REVIEW_CATALOG` (`886`), Supabase schema, auth, FSRS scheduling, and the Daylight Adventure UI.
+
+### Key Deliverables Implemented
+- **N4 Reading Expansion (`src/data/reading/n4.ts`, `src/data/reading/index.ts`):** Expanded N4 Reading from **1 → 21 passages** (**+20** new passages, **+63** new comprehension questions; **65** total N4 questions; `READING_PASSAGES`: **17 → 37**). Organized across 5 progressive stages (short notices/emails/messages, everyday narratives/instructions, personal diaries/written conversations, informational/opinion passages, and multi-condition schedules/comparisons) spanning **126–320 Japanese characters** (avg **197**).
+- **Existing Passage Refinement (`read-n4-kyoto-notice`):** Preserved ID, Japanese title, Japanese paragraphs, glossary, and question IDs (`rq-n4-1`, `rq-n4-2`) verbatim while adding pure-kana `furiganaParagraphs`, full Hepburn `romajiSummary` transcription, and accurate `englishTranslation`.
+- **Quality & Assessment Integrity:** Fixed `read-n4-absence-msg` glossary reading string (`のど`), `read-n4-morning-opinion` polite-form romaji (`koto ni shimashita`), and `read-n4-compare-rooms` English pronoun (`we wouldn’t make it`). Confirmed **0** Kanji leaks in furigana/glossary readings, **0** `ご飯`/`隣` violations, **0** duplicate passage/question IDs across all 37 passages, and exact source-order answer-key balance **`{ a: 16, b: 16, c: 16, d: 17 }`** across all 65 N4 questions.
+- **Kanji Alignment:** Of **375** unique Kanji in the 21 N4 passages, **174 (46%)** belong to KOTO's 235-char bank (`N5: 83 / 105`, `N4: 81 / 100`, `N3: 10 / 30`); **201** additional Kanji are fully scaffolded by pure-kana furigana and glossary entries.
+- **Tests & Docs (`src/data/curriculum.test.ts`, `docs/CURRICULUM.md`, `docs/PROGRESS_LOG.md`):** Updated `READING_PASSAGES` (`37`) and `N4` (`21`) assertions and added dedicated Phase 6D regression test validating structure, preserved IDs, helpers, pure-kana invariants, exact answer balance, Stage 5 facts, and unchanged `PRACTICE_QUESTIONS` (`658`) / `REVIEW_CATALOG` (`886`).
+- **Deferred Observations Carried Forward:** Phase 6A `pickUniqueVocabDistractors` topic clustering and Phase 6C Kanji `compound_matching` paired-meaning note / minor tile label truncation / live Supabase cloud sync check remain deferred to Phase 6H.
+
+---
+
 ## Phase 6C — N4 Kanji Audit & Curriculum Expansion (`Completed`)
 
 **Date:** 2026-12-21  

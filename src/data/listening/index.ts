@@ -1,5 +1,12 @@
 import type { JlptTrack } from '../../types/adventure';
 import type { ListeningDialogue } from '../../types/curriculum';
+import {
+  N4_LISTENING_STAGE_1,
+  N4_LISTENING_STAGE_2_NEW,
+  N4_LISTENING_STAGE_3_NEW,
+  N4_LISTENING_STAGE_4_NEW,
+  N4_LISTENING_STAGE_5_NEW,
+} from './n4';
 
 export const LISTENING_DIALOGUES: ListeningDialogue[] = [
   {
@@ -508,17 +515,23 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     correctOptionId: 'a',
     explanation: '一人千円ぐらいですよ and 十二時半に駅の東口で会いましょう confirm 12:30 PM, East Exit, and about 1,000 yen per person.',
   },
+  ...N4_LISTENING_STAGE_1,
   {
     id: 'ld-n4-1',
     track: 'N4',
     title: 'Changing a Dinner Reservation',
     setting: 'Kyoto Restaurant Phone Call',
+    difficulty: 'Core',
     speakers: ['Guest', 'Staff'],
     lines: [
       { speaker: 'Guest', japanese: '今夜七時に四人で予約している田中ですが、一人増えて五人になっても大丈夫でしょうか。', romaji: 'Kon’ya shichiji ni yonin de yoyaku shite iru Tanaka desu ga, hitori fuete gonin ni natte mo daijōbu deshō ka.', english: 'This is Tanaka with a 7 PM reservation for four—would it be alright if one more joins, making five?' },
       { speaker: 'Staff', japanese: '少々お待ちください。はい、五名様でお席をご用意できます。七時にお待ちしております。', romaji: 'Shōshō omachi kudasai. Hai, gomei-sama de oseki o go-yōi dekimasu. Shichiji ni omachi shite orimasu.', english: 'One moment please. Yes, we can prepare a table for five. We look forward to seeing you at seven.' },
     ],
     audioText: '今夜七時に四人で予約している田中ですが、一人増えて五人になっても大丈夫でしょうか。少々お待ちください。はい、五名様でお席をご用意できます。七時にお待ちしております。',
+    expressionNotes: [
+      { expression: '〜になっても大丈夫でしょうか', reading: '〜になってもだいじょうぶでしょうか', level: 'Beyond N5', note: 'Polite request asking whether a change is acceptable.' },
+      { expression: 'ご用意できます', reading: 'ごよういできます', level: 'Beyond N5', note: 'Polite service phrasing meaning “we can prepare / arrange.”' },
+    ],
     question: 'How did the reservation change?',
     options: [
       { id: 'a', label: 'Party size increased from 4 to 5, still at 7:00 PM' },
@@ -534,12 +547,17 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     track: 'N4',
     title: 'Preparing for a Rainy Hike',
     setting: 'Kyoto Guest House',
+    difficulty: 'Core',
     speakers: ['Ren', 'Sora'],
     lines: [
       { speaker: 'Ren', japanese: '明日は山へ行く予定だけど、天気予報によると午後から雨が降るらしいよ。', romaji: 'Ashita wa yama e iku yotei da kedo, tenki yohō ni yoru to gogo kara ame ga furu rashii yo.', english: 'We plan to hike tomorrow, but according to the forecast it’ll apparently rain from the afternoon.' },
       { speaker: 'Sora', japanese: 'それなら、朝早く出発してお昼前には下りた方がいいですね。', romaji: 'Sore nara, asa hayaku shuppatsu shite ohiru mae ni wa orita hō ga ii desu ne.', english: 'In that case, we’d better depart early and come down before noon.' },
     ],
     audioText: '明日は山へ行く予定だけど、天気予報によると午後から雨が降るらしいよ。それなら、朝早く出発してお昼前には下りた方がいいですね。',
+    expressionNotes: [
+      { expression: '〜によると…らしい', reading: '〜によると…らしい', level: 'Beyond N5', note: '“According to ~, apparently …” (quoting a forecast/source).' },
+      { expression: '下りた方がいい', reading: 'おりたほうがいい', level: 'Beyond N5', note: 'Advice form 〜たほうがいい (“it would be better to descend”).' },
+    ],
     question: 'What does Sora suggest doing?',
     options: [
       { id: 'a', label: 'Leave early in the morning and finish before noon' },
@@ -550,17 +568,23 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     correctOptionId: 'a',
     explanation: '朝早く出発してお昼前には下りた方がいい proposes an early start and descending before noon.',
   },
+  ...N4_LISTENING_STAGE_2_NEW,
   {
     id: 'ld-n4-3',
     track: 'N4',
     title: 'University Seminar Presentation',
     setting: 'Kyoto Campus Lounge',
+    difficulty: 'Core',
     speakers: ['Student A', 'Student B'],
     lines: [
       { speaker: 'Student A', japanese: '来週の発表、スライドはもう作り終わりましたか。', romaji: 'Raishū no happyō, suraido wa mō tsukuriowarimashita ka.', english: 'Have you finished making the slides for next week’s presentation?' },
       { speaker: 'Student B', japanese: 'だいたいできましたが、グラフの説明を先輩にチェックしてもらうつもりです。', romaji: 'Daitai dekimashita ga, gurafu no setsumei o senpai ni chekku shite morau tsumori desu.', english: 'Mostly done, but I plan to have a senior student check my graph explanations.' },
     ],
     audioText: '来週の発表、スライドはもう作り終わりましたか。だいたいできましたが、グラフの説明を先輩にチェックしてもらうつもりです。',
+    expressionNotes: [
+      { expression: '作り終わりましたか', reading: 'つくりおわりましたか', level: 'Beyond N5', note: 'Compound verb 〜終わる (“finished making”).' },
+      { expression: 'チェックしてもらうつもりです', reading: 'ちぇっくしてもらうつもりです', level: 'Beyond N5', note: '“I plan to have someone check it” (〜てもらう + つもり).' },
+    ],
     question: 'What does Student B plan to do next?',
     options: [
       { id: 'a', label: 'Ask a senior student to check the graph explanations' },
@@ -571,6 +595,9 @@ export const LISTENING_DIALOGUES: ListeningDialogue[] = [
     correctOptionId: 'a',
     explanation: '先輩にチェックしてもらうつもりです expresses the plan to get feedback from a senpai.',
   },
+  ...N4_LISTENING_STAGE_3_NEW,
+  ...N4_LISTENING_STAGE_4_NEW,
+  ...N4_LISTENING_STAGE_5_NEW,
   {
     id: 'ld-n3-1',
     track: 'N3',

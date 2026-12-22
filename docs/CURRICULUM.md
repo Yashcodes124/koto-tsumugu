@@ -336,3 +336,59 @@ KOTO separates five distinct study modes so learners always know what kind of sk
   - Carried forward from Phase 6A: `pickUniqueVocabDistractors` in `src/data/practiceData.ts` can occasionally select same-topic distractors in N4 vocabulary drills.
   - Nine canonical jukugo pairs share `compounds[0].meaning` across paired N4 Kanji (`意味`, `地図`, `最近`, `予定`, `準備`, `卒業`, `文法`, `結婚`, `美術館`). `compound_matching` filters matches against the target's meaning, though rare random draws could select both entries of a different pair as distractors.
 
+---
+
+## 16. Phase 6D N4 Reading Expansion (21 Graded Passages · 65 Questions)
+
+- **Expansion Scope:** `N4_NEW_READING_PASSAGES` (`src/data/reading/n4.ts`), aggregated into `READING_PASSAGES` (`src/data/reading/index.ts`), expanded N4 Reading from **1 → 21 passages** (**+20 new passages**, **+63 new comprehension questions**; **65 total N4 Reading questions**; `READING_PASSAGES`: **17 → 37** [`Foundation: 1`, `N5: 14`, `N4: 21`, `N3: 1`]). Reading is rendered directly in `PracticeView.tsx` (`category === 'reading'`) and is **not** enrolled in `PRACTICE_QUESTIONS` (**658**) or `REVIEW_CATALOG` (**886**).
+- **Preserved Existing Passage & Refinements:** `read-n4-kyoto-notice` keeps its ID, Japanese title, Japanese paragraphs, glossary, and question IDs (`rq-n4-1`, `rq-n4-2`) verbatim while adding pure-kana `furiganaParagraphs`, full Hepburn `romajiSummary` (replacing the prior English summary that conflicted with the `Romaji Guide:` UI label), and accurate `englishTranslation`.
+- **5-Stage Progression & Genre Mix:**
+  - **Stage 1 — Short Notices, Emails & Messages (6 passages):** `read-n4-kyoto-notice` *(existing, 2 Qs)*, `read-n4-museum-notice`, `read-n4-station-notice`, `read-n4-invite-email`, `read-n4-absence-msg`, `read-n4-time-change` *(3 Qs each)*.
+  - **Stage 2 — Everyday Narratives & Instructions (5 passages, 3 Qs each):** `read-n4-kyoto-trip`, `read-n4-parttime-job`, `read-n4-shopping-fix`, `read-n4-cooking-guide`, `read-n4-library-guide`.
+  - **Stage 3 — Personal Diaries & Written Conversations (4 passages, 3 Qs each):** `read-n4-exam-diary`, `read-n4-moving-diary`, `read-n4-conv-trip`, `read-n4-conv-lost`.
+  - **Stage 4 — Informational & Opinion Passages (3 passages, 3 Qs each):** `read-n4-health-habits`, `read-n4-festival-info`, `read-n4-morning-opinion`.
+  - **Stage 5 — Multi-Condition Schedules & Comparisons (3 passages, 4 Qs each):** `read-n4-clinic-schedule`, `read-n4-compare-routes`, `read-n4-compare-rooms`.
+- **Length, Accessibility & Option Balance:** Passage lengths span **126–320 Japanese characters** (average **197**). All **21** N4 passages include 1-to-1 pure-kana `furiganaParagraphs`, full Hepburn `romajiSummary`, `englishTranslation`, and pure-kana `glossary` readings (`0` Kanji leaks, `0` `ご飯`/`隣` orthography violations). Source-order answer keys across all **65** N4 questions are balanced **`{ a: 16, b: 16, c: 16, d: 17 }`**.
+- **Kanji Coverage & Honesty Note:** Across all 21 N4 passages, **375** unique Kanji appear; **174 / 375 (46%)** belong to KOTO's existing 235-character bank (`N5: 83`, `N4: 81`, `N3: 10`), and **201** outside-bank Kanji are scaffolded by pure-kana furigana and glossary entries. KOTO's Reading bank is a structured learning curriculum, not an official or exhaustive JLPT reading syllabus.
+- **Persistence & Limitations:** Aggregate Reading attempts, accuracy, and XP (`+20` correct / `+5` incorrect) persist via `onRecordSkillAttempt('reading', ...)`. Per-passage answered radio states live in local React component state during the session.
+- **Deferred Observations Carried Forward (to Phase 6H):**
+  - Phase 6A: `pickUniqueVocabDistractors` in `src/data/practiceData.ts` can draw same-topic distractors in vocabulary drills.
+  - Phase 6C: Kanji `compound_matching` can theoretically pick both members of a shared-meaning jukugo pair as distractors; minor desktop tile truncation on long English labels.
+  - Phase 6C: Remote authenticated Supabase cloud sync remains untested against a live production session.
+
+---
+
+## 17. Phase 6E N4 Listening Expansion (21 Graded Dialogues · 5 Stages)
+
+- **Expansion Scope:** Added `src/data/listening/n4.ts` exporting 5 stage arrays integrated into `LISTENING_DIALOGUES` (`src/data/listening/index.ts`). Expanded N4 Listening from **3 → 21 dialogues** (**+18** new; `LISTENING_DIALOGUES`: **25 → 43** [`Foundation: 3`, `N5: 16`, `N4: 21`, `N3: 3`]). Rendered in **`SpeakingView.tsx` → `Listening Lab` tab** (`Level: N4`) — **not** enrolled in `PRACTICE_QUESTIONS` (**658**) or `REVIEW_CATALOG` (**886**).
+- **Preserved Existing Dialogues (`ld-n4-1`, `ld-n4-2`, `ld-n4-3`):** Audited and found free of factual or grammatical defects. Preserved IDs, speakers, Japanese lines, romaji, English, `audioText`, questions, options, `correctOptionId`, and explanations verbatim; added `difficulty: 'Core'` and pure-kana `expressionNotes` so all three participate seamlessly in Tier filtering and Study Mode notes.
+- **5-Stage Progression (displayed in exact array order):**
+  - **Stage 1 — Short Everyday Exchanges (4 new, `Beginner`):** `ld-n4-4` *(Asking About Store Discounts)*, `ld-n4-5` *(Confirming a Dentist Appointment)*, `ld-n4-6` *(Asking Directions to the Museum)*, `ld-n4-7` *(Checking a Delivery Arrival Time)*.
+  - **Stage 2 — Plans, Changes & Decisions (5 total, `Core`):** `ld-n4-1` *(existing)*, `ld-n4-2` *(existing)*, `ld-n4-8` *(Rescheduling a Study Group)*, `ld-n4-9` *(Train Delay Backup Plan)*, `ld-n4-10` *(Choosing a Sunday Activity)*.
+  - **Stage 3 — Instructions & Practical Communication (5 total, `Core`):** `ld-n4-3` *(existing)*, `ld-n4-11` *(Exchanging a Damaged Cup)*, `ld-n4-12` *(First-Day Café Opening Checklist)*, `ld-n4-13` *(Using the Station Coin Locker)*, `ld-n4-14` *(Community Center Pool Rules)*.
+  - **Stage 4 — Announcements & Information (3 new, 1-speaker):** `ld-n4-15` *(Department Store Closing & Lost Item, `Challenge`)*, `ld-n4-16` *(Voicemail About a Library Book, `Core`)*, `ld-n4-17` *(Festival Shuttle Bus Announcement, `Challenge`)*.
+  - **Stage 5 — Multi-Condition Listening & Inference (4 new, `Challenge`):** `ld-n4-18` *(Comparing Two Ways to Osaka)*, `ld-n4-19` *(Picking a Clinic Appointment Slot)*, `ld-n4-20` *(Choosing a Dinner Restaurant)*, `ld-n4-21` *(Final Decision on a Birthday Gift)*.
+- **Audio, Balance & Accessibility Metrics:**
+  - Exact `audioText === lines.map((l) => l.japanese).join('')` across all **21** N4 dialogues (min **59**, avg **119**, max **186** characters); zero speaker labels, romaji, or English embedded in audio.
+  - Answer-key distribution (source order): **`{ a: 5, b: 6, c: 5, d: 5 }`** across 21 questions.
+  - Difficulty tiers: **`Beginner: 4 · Core: 11 · Challenge: 6`**. Speaker variety: **`1-speaker: 3 · 2-speaker: 18`**.
+  - Every N4 dialogue includes 2–3 pure-kana `expressionNotes` (`0` Kanji leaks, `0` `ご飯`/`隣` violations). Note: existing `ListeningExpressionNote.level` supports `'Core N5' | 'Beginner Extension' | 'Beyond N5'`; N4 items are tagged `'Beyond N5'` to avoid modifying `src/types/curriculum.ts`.
+- **Curriculum Honesty & Playback Limitations:** KOTO's Listening bank is a structured learning resource, **not** an official or exhaustive JLPT N4 syllabus. Audio uses the browser's `ja-JP` Web Speech API synthesizer rather than studio recordings. Aggregate listening attempts, accuracy, and XP (`+15` correct / `+5` incorrect) persist via `onRecordSkillAttempt('listening', ...)`; per-clip answer pills live in session-local state.
+- **Deferred Issues Carried Forward (to Phase 6H):** Phase 6A vocabulary distractor topic diversity, Phase 6C Kanji `compound_matching` paired-meaning note / minor tile label truncation, Phase 6D multi-paragraph Reading translation/romaji block layout & per-question persistence, and live authenticated Supabase cloud sync testing.
+
+---
+
+## 18. Phase 6F N4 Writing Expansion (24 Guided Prompts · 4 Stages)
+
+- **Expansion Scope:** Added `src/data/writing/n4.ts` exporting 4 stage arrays integrated into `WRITING_PROMPTS` (`src/data/writing/index.ts`). Expanded N4 Writing from **2 → 24 prompts** (**+22** new; `WRITING_PROMPTS`: **17 → 39** [`Foundation: 1`, `N5: 12`, `N4: 24`, `N3: 2`]). Rendered in **`PracticeView.tsx` → `Writing` → `Guided Composition`** (`Level: N4`) — **not** enrolled in `PRACTICE_QUESTIONS` (**658**) or `REVIEW_CATALOG` (**886**).
+- **Preserved Existing Prompts & Refinements (`wr-n4-msg-1`, `wr-n4-para-1`):**
+  - `wr-n4-msg-1` (*Rescheduling a Dinner Meetup*, Stage 1): Preserved ID, title, scenario, `modelJapanese`, `modelRomaji`, `modelEnglish`, `targetPatterns`, `requiredKeywords`, and `checklist`; added `stage`, `stageLabel`, `audience`, `learningObjective`, `instructions`, `usefulVocabulary` (4 items), `expressionNotes` (3 items), and pure-kana `modelFurigana`.
+  - `wr-n4-para-1` (*My Favorite Season in Japan*, Stage 2): Fixed the experiential tense pairing defect (`去年京都へ行ったことがありますが` → `何度か京都へ行ったことがありますが、去年見たもみじの景色が最高でした。`), updated `modelRomaji` and `modelEnglish` to match, and added full optional scaffolding fields (`stage`, `stageLabel`, `audience`, `learningObjective`, `instructions`, `usefulVocabulary`, `expressionNotes`, `modelFurigana`).
+- **4-Stage Balanced Progression (`6` prompts per stage = `24` total):**
+  - **Stage 1 — Functional Messages (`6`, `message`, 58–95 chars):** `wr-n4-msg-1` *(existing)*, `wr-n4-s1-confirm`, `wr-n4-s1-favor`, `wr-n4-s1-absence`, `wr-n4-s1-borrow`, `wr-n4-s1-change`.
+  - **Stage 2 — Connected Paragraphs (`6`, `paragraph`, 84–119 chars):** `wr-n4-para-1` *(existing, fixed)*, `wr-n4-s2-trip`, `wr-n4-s2-recommend`, `wr-n4-s2-skill`, `wr-n4-s2-routine`, `wr-n4-s2-meal`.
+  - **Stage 3 — Situational Communication (`6`, 5 `message` + 1 `paragraph`, 91–117 chars):** `wr-n4-s3-reserve`, `wr-n4-s3-damaged`, `wr-n4-s3-teacher`, `wr-n4-s3-deadline`, `wr-n4-s3-visitor`, `wr-n4-s3-invite-cond`.
+  - **Stage 4 — Explanations & Reflection (`6`, 5 `paragraph` + 1 `diary`, 129–165 chars):** `wr-n4-s4-travel-cmp`, `wr-n4-s4-study-cmp`, `wr-n4-s4-weekend-dec`, `wr-n4-s4-habit`, `wr-n4-s4-problem`, `wr-n4-s4-diary`.
+- **Format Distribution & Accessibility:** Formats cover **`message: 11 · paragraph: 12 · diary: 1`**. Every N4 prompt includes pure-kana `modelFurigana`, 4 `usefulVocabulary` entries (tap-to-insert into draft), 2–3 `expressionNotes` (`level`: `'Core N5' | 'Beyond N5'` to preserve `src/types/curriculum.ts`), 3–4 `checklist` items, Hepburn `modelRomaji`, faithful `modelEnglish`, **`0`** Kanji leaks in readings/furigana, **`0`** `ご飯`/`隣` violations (project house orthography uses hiragana `ごはん` and `となり`), and all `requiredKeywords` present verbatim in `modelJapanese`.
+- **Evaluation, Honesty & Persistence Limitations:** Keyword indicators in `PracticeView.tsx` perform simple substring checks (`compositionText.includes(kw)`) and are explicitly labeled as **self-practice structural form cues, not AI semantic or grammar grading**. KOTO's Writing bank is a structured guided composition curriculum, **not** an official or exhaustive JLPT syllabus. Submitting (`≥ 6` trimmed chars) records `+25 XP` and aggregate `writing` skill attempts through `onRecordSkillAttempt('writing', true, 25)`; individual draft text, checklist ticks, and completion badges live in session-local React state.
+- **Deferred Issues Carried Forward:** Phase 6A vocabulary distractor topic diversity, Phase 6C Kanji `compound_matching` paired-meaning note / minor tile label truncation, Phase 6D multi-paragraph Reading layout & per-question persistence, Phase 6E per-clip Listening persistence & physical audio check, and live authenticated Supabase cloud sync testing.

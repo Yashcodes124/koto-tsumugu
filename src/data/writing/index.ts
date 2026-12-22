@@ -1,5 +1,11 @@
 import type { JlptTrack } from '../../types/adventure';
 import type { WritingPrompt } from '../../types/curriculum';
+import {
+  N4_WRITING_STAGE_1,
+  N4_WRITING_STAGE_2,
+  N4_WRITING_STAGE_3,
+  N4_WRITING_STAGE_4,
+} from './n4';
 
 export const WRITING_PROMPTS: WritingPrompt[] = [
   {
@@ -512,11 +518,44 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     id: 'wr-n4-msg-1',
     track: 'N4',
     kind: 'message',
+    stage: 1,
+    stageLabel: 'Functional Messages',
+    audience: 'Friend you are meeting',
     title: 'Rescheduling a Dinner Meetup',
     japaneseTitle: '予定変更のメッセージ',
+    learningObjective:
+      'Apologize briefly and reschedule a meetup politely using 〜そうなので, 〜てもいいですか, and a follow-up with 〜たら.',
+    instructions:
+      'Write 3 short sentences apologizing for the change, explaining the reason with 〜ので (or 〜から), asking permission to move the time, and promising to message when you leave or arrive.',
     scenario:
       'Message Ren to politely ask if you can move tonight’s meetup from 6:00 PM to 7:00 PM because work ran late.',
     targetPatterns: ['〜ので (reason)', '〜てもいいですか (permission)', 'すみません'],
+    usefulVocabulary: [
+      { japanese: '仕事', reading: 'しごと', english: 'work' },
+      { japanese: '長引く', reading: 'ながびく', english: 'drag on / run late' },
+      { japanese: '変える', reading: 'かえる', english: 'change' },
+      { japanese: '連絡する', reading: 'れんらくする', english: 'contact / message' },
+    ],
+    expressionNotes: [
+      {
+        expression: '〜そうなので',
+        reading: 'そうなので',
+        level: 'Beyond N5',
+        note: 'Combines appearance 〜そう ("looks like it will...") with polite reason 〜ので.',
+      },
+      {
+        expression: '〜てもいいですか',
+        reading: 'てもいいですか',
+        level: 'Core N5',
+        note: 'Politely asks permission to adjust the agreed meeting time.',
+      },
+      {
+        expression: '〜着いたら',
+        reading: 'ついたら',
+        level: 'Beyond N5',
+        note: 'Time conditional meaning "once I arrive at the station."',
+      },
+    ],
     requiredKeywords: ['ので', 'いいですか'],
     checklist: [
       'Apologize briefly for the sudden change',
@@ -525,20 +564,56 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
     modelJapanese:
       'れんさん、すみません。今日の仕事が少し長引きそうなので、会う時間を七時に変えてもいいですか。駅に着いたら連絡します。',
+    modelFurigana:
+      'れんさん、すみません。きょうの しごとが すこし ながびきそうなので、あう じかんを しちじに かえても いいですか。えきに ついたら れんらくします。',
     modelRomaji:
       'Ren-san, sumimasen. Kyō no shigoto ga sukoshi nagabikisō na node, au jikan o shichiji ni kaete mo ii desu ka. Eki ni tsuitara renraku shimasu.',
     modelEnglish:
       'Ren, I’m sorry. Since work looks like it will run a bit late today, may we move our meeting time to seven? I’ll message you when I reach the station.',
   },
+  ...N4_WRITING_STAGE_1,
   {
     id: 'wr-n4-para-1',
     track: 'N4',
     kind: 'paragraph',
+    stage: 2,
+    stageLabel: 'Connected Paragraphs',
+    audience: 'Class journal or friend',
     title: 'My Favorite Season in Japan',
     japaneseTitle: '好きな季節についての段落',
+    learningObjective:
+      'Describe a favorite season using 〜になると for seasonal change, 〜ことがあります for life experience (paired cleanly with non-specific time), and 〜と思います for a personal conclusion.',
+    instructions:
+      'Write 4 connected sentences naming your favorite season, describing what changes when it arrives, sharing a relevant travel experience, and ending with your opinion.',
     scenario:
       'Write a short paragraph explaining which season you enjoy most, giving at least one conditional or experience example.',
     targetPatterns: ['〜になると', '〜ことがあります', '〜と思います'],
+    usefulVocabulary: [
+      { japanese: '季節', reading: 'きせつ', english: 'season' },
+      { japanese: '涼しい', reading: 'すずしい', english: 'cool (weather)' },
+      { japanese: 'もみじ', reading: 'もみじ', english: 'autumn leaves / maple' },
+      { japanese: '景色', reading: 'けしき', english: 'scenery / view' },
+    ],
+    expressionNotes: [
+      {
+        expression: '〜になると',
+        reading: 'になると',
+        level: 'Beyond N5',
+        note: 'Natural conditional for recurring seasonal changes ("when October comes...").',
+      },
+      {
+        expression: '〜たことがあります',
+        reading: 'たことがあります',
+        level: 'Beyond N5',
+        note: 'Expresses general life experience ("I have been several times"); avoid pairing directly with a single specific past time like 去年.',
+      },
+      {
+        expression: '〜のに (purpose)',
+        reading: 'のに',
+        level: 'Beyond N5',
+        note: 'Verb dictionary form + のに means "for doing ~" ("the best season for walking").',
+      },
+    ],
     requiredKeywords: ['と', '思います'],
     checklist: [
       'Name your favorite season clearly',
@@ -546,12 +621,17 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Conclude with a personal impression (〜と思います)',
     ],
     modelJapanese:
-      '私が一番好きな季節は秋です。十月になると、涼しくなって山の木がきれいに赤くなります。去年京都へ行ったことがありますが、もみじの景色が最高でした。散歩するのに一番いい季節だと思います。',
+      '私が一番好きな季節は秋です。十月になると、涼しくなって山の木がきれいに赤くなります。何度か京都へ行ったことがありますが、去年見たもみじの景色が最高でした。散歩するのに一番いい季節だと思います。',
+    modelFurigana:
+      'わたしが いちばん すきな きせつは あきです。じゅうがつに なると、すずしく なって やまの きが きれいに あかく なります。なんどか きょうとへ いった ことが ありますが、きょねん みた もみじの けしきが さいこうでした。さんぽ するのに いちばん いい きせつだと おもいます。',
     modelRomaji:
-      'Watashi ga ichiban suki na kisetsu wa aki desu. Jūgatsu ni naru to, suzushiku natte yama no ki ga kirei ni akaku narimasu. Kyonen Kyōto e itta koto ga arimasu ga, momiji no keshiki ga saikō deshita. Sanpo suru no ni ichiban ii kisetsu da to omoimasu.',
+      'Watashi ga ichiban suki na kisetsu wa aki desu. Jūgatsu ni naru to, suzushiku natte yama no ki ga kirei ni akaku narimasu. Nandoka Kyōto e itta koto ga arimasu ga, kyonen mita momiji no keshiki ga saikō deshita. Sanpo suru no ni ichiban ii kisetsu da to omoimasu.',
     modelEnglish:
-      'My favorite season is autumn. When October comes, it gets cool and the mountain trees turn a beautiful red. I visited Kyoto last year and the autumn leaves scenery was wonderful. I think it is the best season for walking.',
+      'My favorite season is autumn. When October comes, it gets cool and the mountain trees turn a beautiful red. I have been to Kyoto several times, and the autumn leaves scenery I saw last year was wonderful. I think it is the best season for walking.',
   },
+  ...N4_WRITING_STAGE_2,
+  ...N4_WRITING_STAGE_3,
+  ...N4_WRITING_STAGE_4,
   {
     id: 'wr-n3-para-1',
     track: 'N3',
