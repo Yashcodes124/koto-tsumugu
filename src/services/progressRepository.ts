@@ -13,6 +13,48 @@ import {
 } from '../utils/progressMigration';
 
 export const GUEST_STORAGE_KEY = 'koto_adventure_progress_v1';
+export const USER_CACHE_KEY_PREFIX = 'koto_adventure_progress_user_v1:';
+export const REVIEW_LOGS_LOAD_LIMIT = 500;
+
+export function getUserCacheStorageKey(userId: string): string {
+  const safeId = userId.trim();
+  if (!safeId) {
+    throw new Error('User ID is required to derive an isolated cache key.');
+  }
+  return `${USER_CACHE_KEY_PREFIX}${safeId}`;
+}
+
+export function saveUserCacheSync(userId: string, progress: LearnerProgress): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = getUserCacheStorageKey(userId);
+    window.localStorage.setItem(key, JSON.stringify(progress));
+  } catch {
+    // Ignore storage quota issues in restricted preview frames
+  }
+}
+
+export function loadUserCacheSync(userId: string): LearnerProgress | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const key = getUserCacheStorageKey(userId);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return sanitizeProgressPayload(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function clearUserCache(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = getUserCacheStorageKey(userId);
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export type RepositoryErrorCode =
   | 'SESSION_EXPIRED'
@@ -206,7 +248,9 @@ export class SupabaseProgressRepository implements ProgressRepository {
       client
         .from('review_logs')
         .select('id, item_id, rating, reviewed_at')
-        .eq('user_id', this.userId),
+        .eq('user_id', this.userId)
+        .order('reviewed_at', { ascending: false })
+        .limit(REVIEW_LOGS_LOAD_LIMIT),
     ]);
 
     if (progressRes.error) {
@@ -299,7 +343,12 @@ export class SupabaseProgressRepository implements ProgressRepository {
     return fresh;
   }
 
-  async save(progress: LearnerProgress): Promise<void> {
+  /**
+   * Persists ONLY the `learner_progress` JSONB snapshot without bulk-upserting
+   * every `review_cards` row. Use for ordinary XP, lesson/skill, reading,
+   * listening, writing, and post-RPC progress updates.
+   */
+  async saveSnapshot(progress: LearnerProgress): Promise<void> {
     const client = await this.requireAuthorizedClient();
     const sanitized = sanitizeProgressPayload(progress, this.displayName);
 
@@ -316,23 +365,45 @@ export class SupabaseProgressRepository implements ProgressRepository {
     if (progressError) {
       throw classifySupabaseError(progressError);
     }
+  }
 
-    // Sync review_cards rows in batch
-    const cardRows = Object.values(sanitized.reviewEntries).map((entry) => ({
+  /**
+   * Upserts only the explicitly supplied `review_cards` rows (e.g., newly
+   * enrolled cards from lessons, Kana mastery, Kanji study, or domain enroll).
+   */
+  async upsertReviewCards(entries: ReviewProgressEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    const client = await this.requireAuthorizedClient();
+    const deduped = new Map<string, ReviewProgressEntry>();
+    for (const entry of entries) {
+      if (entry && typeof entry.itemId === 'string' && entry.itemId.trim().length > 0) {
+        deduped.set(entry.itemId, entry);
+      }
+    }
+    const cardRows = Array.from(deduped.values()).map((entry) => ({
       user_id: this.userId,
       item_id: entry.itemId,
       review_data: entry,
     }));
 
-    if (cardRows.length > 0) {
-      const { error: cardsError } = await client
-        .from('review_cards')
-        .upsert(cardRows, { onConflict: 'user_id,item_id' });
+    if (cardRows.length === 0) return;
+    const { error: cardsError } = await client
+      .from('review_cards')
+      .upsert(cardRows, { onConflict: 'user_id,item_id' });
 
-      if (cardsError) {
-        throw classifySupabaseError(cardsError);
-      }
+    if (cardsError) {
+      throw classifySupabaseError(cardsError);
     }
+  }
+
+  /**
+   * Full sync used for initial account creation, explicit migration, or manual
+   * full reconciliation. Writes `learner_progress` and all `review_cards`.
+   */
+  async save(progress: LearnerProgress): Promise<void> {
+    const sanitized = sanitizeProgressPayload(progress, this.displayName);
+    await this.saveSnapshot(sanitized);
+    await this.upsertReviewCards(Object.values(sanitized.reviewEntries));
   }
 
   /**

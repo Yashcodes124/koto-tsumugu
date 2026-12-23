@@ -30,13 +30,13 @@ import {
   buildKanjiQuizQuestions,
   computeKanjiUnitStatuses,
   getDailyKanjiStatus,
-  getDueKanjiList,
   getLevelKanjiStats,
   getWeakKanjiList,
   type KanjiActivityMode,
   type KanjiLevel,
   type KanjiQuizQuestion,
 } from '../../utils/kanjiEngine';
+import { getFsrsDueKanjiCount } from '../../utils/progression';
 import { speakJapanese } from '../../utils/audio';
 import { KanjiStrokeAnimator } from '../kanji/KanjiStrokeAnimator';
 import { StrokeTracingPad } from '../practice/StrokeTracingPad';
@@ -49,10 +49,15 @@ interface KanjiCenterViewProps {
   onRecordKanjiAttempt: (
     kanjiId: string,
     isCorrect: boolean,
-    options?: { traced?: boolean; xpDelta?: number }
+    options?: {
+      traced?: boolean;
+      xpDelta?: number;
+      source?: 'study' | 'drill' | 'trace' | 'assessment';
+    }
   ) => void;
   onSetDailyTarget: (target: number) => void;
   onRecordAssessment: (level: KanjiLevel, scorePercent: number, xpDelta?: number) => void;
+  onOpenKanjiReview?: () => void;
 }
 
 const DRILL_MODE_META: {
@@ -134,6 +139,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
   onRecordKanjiAttempt,
   onSetDailyTarget,
   onRecordAssessment,
+  onOpenKanjiReview,
 }) => {
   const [activeLevel, setActiveLevel] = useState<KanjiLevel>('N5');
   const [subTab, setSubTab] = useState<CenterSubTab>('path');
@@ -192,9 +198,14 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
     [kanjiProgress, activeLevel]
   );
 
-  const dueKanji = useMemo(
-    () => getDueKanjiList(kanjiProgress),
-    [kanjiProgress]
+  const dueKanjiCount = useMemo(
+    () => getFsrsDueKanjiCount(progress),
+    [progress.reviewEntries, progress.completedLessons]
+  );
+
+  const studiedKanjiIdSet = useMemo(
+    () => new Set(progress.skillMastery?.kanjiStudiedIds ?? []),
+    [progress.skillMastery?.kanjiStudiedIds]
   );
 
   const dailyStatus = useMemo(() => getDailyKanjiStatus(progress), [progress]);
@@ -456,12 +467,22 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
               )}
             </div>
 
-            <div className="mt-2 flex items-center justify-between text-[11px] font-bold text-[#64748B]">
-              <span>Spaced queue ready: {dueKanji.length} due</span>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-bold text-[#64748B]">
+              {onOpenKanjiReview ? (
+                <button
+                  type="button"
+                  onClick={onOpenKanjiReview}
+                  className="text-[#0284C7] hover:underline cursor-pointer text-left"
+                >
+                  FSRS due: {dueKanjiCount} Kanji · Review →
+                </button>
+              ) : (
+                <span>FSRS due: {dueKanjiCount} Kanji</span>
+              )}
               <button
                 type="button"
                 onClick={() => setShowMethodology((m) => !m)}
-                className="text-[#0284C7] hover:underline cursor-pointer"
+                className="text-[#0284C7] hover:underline cursor-pointer shrink-0"
               >
                 {showMethodology ? 'Hide Sources' : 'JLPT Sources'}
               </button>
@@ -709,16 +730,31 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onRecordKanjiAttempt(selectedKanji.id, true, { xpDelta: 10 })
-                      }
-                      className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_3px_0_#15803D] active:translate-y-0.5 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      Mark Lesson Studied (+10 XP)
-                    </button>
+                    {(() => {
+                      const alreadyStudied = studiedKanjiIdSet.has(selectedKanji.id);
+                      return (
+                        <button
+                          type="button"
+                          disabled={alreadyStudied}
+                          onClick={() =>
+                            onRecordKanjiAttempt(selectedKanji.id, true, {
+                              xpDelta: 10,
+                              source: 'study',
+                            })
+                          }
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-extrabold ${
+                            alreadyStudied
+                              ? 'border-2 border-[#86EFAC] bg-[#ECFDF3] text-[#15803D] cursor-default'
+                              : 'bg-[#16A34A] text-white shadow-[0_3px_0_#15803D] active:translate-y-0.5 cursor-pointer'
+                          }`}
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          {alreadyStudied
+                            ? 'Lesson Studied ✓'
+                            : 'Mark Lesson Studied (+10 XP)'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
 

@@ -88,6 +88,13 @@ export function createDefaultSkillMastery(): SkillMasteryData {
     kanjiAssessmentsPassed: {},
     readingAnswers: {},
     listeningAnswers: {},
+    kanaAwardedIds: [],
+    kanjiStudiedIds: [],
+    speakingCompletedIds: [],
+    practiceAwardedIds: [],
+    writingCompletedIds: [],
+    writingDrafts: {},
+    writingChecklist: {},
   };
 }
 
@@ -129,6 +136,27 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
     listeningAnswers: {
       ...(progress.skillMastery.listeningAnswers ?? {}),
     },
+    kanaAwardedIds: Array.isArray(progress.skillMastery.kanaAwardedIds)
+      ? progress.skillMastery.kanaAwardedIds
+      : [],
+    kanjiStudiedIds: Array.isArray(progress.skillMastery.kanjiStudiedIds)
+      ? progress.skillMastery.kanjiStudiedIds
+      : [],
+    speakingCompletedIds: Array.isArray(progress.skillMastery.speakingCompletedIds)
+      ? progress.skillMastery.speakingCompletedIds
+      : [],
+    practiceAwardedIds: Array.isArray(progress.skillMastery.practiceAwardedIds)
+      ? progress.skillMastery.practiceAwardedIds
+      : [],
+    writingCompletedIds: Array.isArray(progress.skillMastery.writingCompletedIds)
+      ? progress.skillMastery.writingCompletedIds
+      : [],
+    writingDrafts: {
+      ...(progress.skillMastery.writingDrafts ?? {}),
+    },
+    writingChecklist: {
+      ...(progress.skillMastery.writingChecklist ?? {}),
+    },
   };
 }
 
@@ -163,11 +191,159 @@ export function createInitialProgress(todayIso = getTodayIsoDate()): LearnerProg
   };
 }
 
+const LOCAL_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function getTodayIsoDate(now = new Date()): string {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Resolves a Date, ISO timestamp string, or YYYY-MM-DD string to a consistent
+ * local calendar date (`YYYY-MM-DD`). Never mixes UTC string slicing with local dates.
+ */
+export function resolveLocalIsoDate(nowOrIso?: Date | string): string {
+  if (!nowOrIso) return getTodayIsoDate();
+  if (nowOrIso instanceof Date) {
+    return Number.isFinite(nowOrIso.getTime())
+      ? getTodayIsoDate(nowOrIso)
+      : getTodayIsoDate();
+  }
+  const trimmed = nowOrIso.trim();
+  if (LOCAL_ISO_DATE_RE.test(trimmed)) return trimmed;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isFinite(parsed)) return getTodayIsoDate();
+  return getTodayIsoDate(new Date(parsed));
+}
+
+function parseLocalIsoToDayNumber(isoDate: string): number | null {
+  if (!LOCAL_ISO_DATE_RE.test(isoDate)) return null;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return null;
+  }
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (
+    check.getUTCFullYear() !== y ||
+    check.getUTCMonth() !== m - 1 ||
+    check.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return Math.floor(check.getTime() / 86_400_000);
+}
+
+/**
+ * Computes signed whole calendar-day difference: `toIso - fromIso`.
+ * Returns `null` if either date is uninitialized or malformed.
+ */
+export function diffCalendarDays(
+  fromIso: string | undefined | null,
+  toIso: string
+): number | null {
+  if (!fromIso) return null;
+  const fromDay = parseLocalIsoToDayNumber(fromIso);
+  const toDay = parseLocalIsoToDayNumber(toIso);
+  if (fromDay === null || toDay === null) return null;
+  return toDay - fromDay;
+}
+
+/**
+ * Passive read/sanitization rollover: resets stale `dailyXp` when the local
+ * calendar date has advanced and resets `streakDays` to 1 after one or more
+ * missed calendar days. Preserves `lastActiveDate` when `diff === 1` so the
+ * learner's first real activity on the consecutive day still increments the streak.
+ */
+export function normalizeDailyStateForRead(
+  progress: LearnerProgress,
+  todayIso = getTodayIsoDate()
+): LearnerProgress {
+  const safeToday = resolveLocalIsoDate(todayIso);
+  const diff = diffCalendarDays(progress.lastActiveDate, safeToday);
+
+  if (diff === null) {
+    return {
+      ...progress,
+      dailyXp: 0,
+      streakDays: Math.max(1, progress.streakDays || 1),
+      lastActiveDate: safeToday,
+    };
+  }
+  if (diff <= 0) {
+    return {
+      ...progress,
+      streakDays: Math.max(1, progress.streakDays || 1),
+    };
+  }
+  if (diff === 1) {
+    return {
+      ...progress,
+      dailyXp: 0,
+      streakDays: Math.max(1, progress.streakDays || 1),
+    };
+  }
+  // diff > 1: missed at least one full calendar day
+  return {
+    ...progress,
+    dailyXp: 0,
+    streakDays: 1,
+  };
+}
+
+/**
+ * Central pure daily-rollover helper applied before every XP/activity mutator.
+ * - Uninitialized/invalid `lastActiveDate`: resets `dailyXp` to 0, keeps streak >= 1, sets today.
+ * - Same day (`diff === 0`): preserves `dailyXp` and `streakDays`.
+ * - Next consecutive day (`diff === 1`): resets `dailyXp` to 0, advances `streakDays` by +1, sets today.
+ * - Missed >= 1 calendar day (`diff > 1`): resets `dailyXp` to 0, resets `streakDays` to 1, sets today.
+ * - Clock skew (`diff < 0`): preserves `dailyXp` and `streakDays` safely.
+ */
+export function applyDailyRollover(
+  progress: LearnerProgress,
+  todayIso = getTodayIsoDate()
+): LearnerProgress {
+  const safeToday = resolveLocalIsoDate(todayIso);
+  const baseStreak = Math.max(1, progress.streakDays || 1);
+  const diff = diffCalendarDays(progress.lastActiveDate, safeToday);
+
+  if (diff === null) {
+    return {
+      ...progress,
+      dailyXp: 0,
+      streakDays: baseStreak,
+      lastActiveDate: safeToday,
+    };
+  }
+  if (diff === 0) {
+    return {
+      ...progress,
+      streakDays: baseStreak,
+      lastActiveDate: safeToday,
+    };
+  }
+  if (diff === 1) {
+    return {
+      ...progress,
+      dailyXp: 0,
+      streakDays: baseStreak + 1,
+      lastActiveDate: safeToday,
+    };
+  }
+  if (diff > 1) {
+    return {
+      ...progress,
+      dailyXp: 0,
+      streakDays: 1,
+      lastActiveDate: safeToday,
+    };
+  }
+  // diff < 0 (future stored date due to clock/timezone shift): do not wipe state
+  return {
+    ...progress,
+    streakDays: baseStreak,
+  };
 }
 
 export function computeLearnerRank(xp: number): LearnerRank {
@@ -390,20 +566,15 @@ export function recordLessonCompletion(
   const safeCorrect = Math.min(safeTotal, Math.max(0, correctCount));
   const prevDomain = mastery.skillStats[domain];
 
-  const today = nowIso.slice(0, 10);
-  const streakDays =
-    progress.dailyXp === 0 && progress.lastActiveDate !== today
-      ? progress.streakDays + 1
-      : Math.max(1, progress.streakDays);
+  const today = resolveLocalIsoDate(nowIso);
+  const rolled = applyDailyRollover(progress, today);
 
   const intermediate: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + xpEarned,
-    dailyXp: progress.dailyXp + xpEarned,
-    streakDays,
+    ...rolled,
+    xp: rolled.xp + xpEarned,
+    dailyXp: rolled.dailyXp + xpEarned,
     completedLessons: nextCompleted,
     reviewEntries: updatedReviewEntries,
-    lastActiveDate: today,
     skillMastery: {
       ...mastery,
       skillStats: {
@@ -436,17 +607,18 @@ export function recordSkillAttempt(
   progress: LearnerProgress,
   domain: SkillDomain,
   isCorrect: boolean,
-  xpDelta = 0
+  xpDelta = 0,
+  todayIso?: string
 ): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
   const safeXp = Math.max(0, Math.round(xpDelta));
-  const mastery = ensureSkillMastery(progress);
+  const rolled = applyDailyRollover(progress, todayIso);
+  const mastery = ensureSkillMastery(rolled);
   const prev = mastery.skillStats[domain];
 
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     skillMastery: {
       ...mastery,
       skillStats: {
@@ -472,7 +644,8 @@ export function recordReadingQuestionAnswer(
   questionId: string,
   optionId: string,
   isCorrect: boolean,
-  xpDelta = 0
+  xpDelta = 0,
+  todayIso?: string
 ): { progress: LearnerProgress; recorded: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
   const mastery = ensureSkillMastery(progress);
   const existing = mastery.readingAnswers ?? {};
@@ -480,12 +653,12 @@ export function recordReadingQuestionAnswer(
     return { progress, recorded: false, newlyUnlockedAchievements: [] };
   }
   const safeXp = Math.max(0, Math.round(xpDelta));
+  const rolled = applyDailyRollover(progress, todayIso);
   const prev = mastery.skillStats.reading;
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     skillMastery: {
       ...mastery,
       skillStats: {
@@ -514,7 +687,8 @@ export function recordListeningClipAnswer(
   clipId: string,
   optionId: string,
   isCorrect: boolean,
-  xpDelta = 0
+  xpDelta = 0,
+  todayIso?: string
 ): { progress: LearnerProgress; recorded: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
   const mastery = ensureSkillMastery(progress);
   const existing = mastery.listeningAnswers ?? {};
@@ -522,12 +696,12 @@ export function recordListeningClipAnswer(
     return { progress, recorded: false, newlyUnlockedAchievements: [] };
   }
   const safeXp = Math.max(0, Math.round(xpDelta));
+  const rolled = applyDailyRollover(progress, todayIso);
   const prev = mastery.skillStats.listening;
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     skillMastery: {
       ...mastery,
       skillStats: {
@@ -549,10 +723,17 @@ export function recordListeningClipAnswer(
 
 export function toggleKanaMastery(
   progress: LearnerProgress,
-  kanaId: string
-): { progress: LearnerProgress; mastered: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
+  kanaId: string,
+  todayIso?: string
+): {
+  progress: LearnerProgress;
+  mastered: boolean;
+  xpAwarded: number;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
   const mastery = ensureSkillMastery(progress);
   const set = new Set(mastery.kanaMasteredIds);
+  const awardedSet = new Set(mastery.kanaAwardedIds ?? []);
   let mastered = false;
   if (set.has(kanaId)) {
     set.delete(kanaId);
@@ -562,8 +743,13 @@ export function toggleKanaMastery(
     mastered = true;
   }
 
+  let xpAwarded = 0;
   let updatedReviewEntries = progress.reviewEntries;
   if (mastered) {
+    if (!awardedSet.has(kanaId)) {
+      awardedSet.add(kanaId);
+      xpAwarded = 5;
+    }
     const catalogId = `kana:${kanaId}`;
     const catalogItem = getCatalogItem(catalogId);
     if (catalogItem && !isCatalogItemAlreadyEnrolled(catalogItem, updatedReviewEntries)) {
@@ -577,28 +763,37 @@ export function toggleKanaMastery(
     }
   }
 
+  const rolled = mastered ? applyDailyRollover(progress, todayIso) : progress;
+
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + (mastered ? 5 : 0),
-    dailyXp: progress.dailyXp + (mastered ? 5 : 0),
+    ...rolled,
+    xp: rolled.xp + xpAwarded,
+    dailyXp: rolled.dailyXp + xpAwarded,
     reviewEntries: updatedReviewEntries,
-    lastActiveDate: getTodayIsoDate(),
     skillMastery: {
       ...mastery,
       kanaMasteredIds: Array.from(set),
+      kanaAwardedIds: Array.from(awardedSet),
     },
   };
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, mastered, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    mastered,
+    xpAwarded,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
 }
 
 export function recordJlptMockResult(
   progress: LearnerProgress,
   record: JlptMockRecord,
-  xpDelta = 60
+  xpDelta = 60,
+  todayIso?: string
 ): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
-  const mastery = ensureSkillMastery(progress);
+  const rolled = applyDailyRollover(progress, todayIso);
+  const mastery = ensureSkillMastery(rolled);
   const existing = mastery.jlptMockHistory[record.level];
   const mergedRecord: JlptMockRecord = existing
     ? {
@@ -615,10 +810,9 @@ export function recordJlptMockResult(
 
   const safeXp = Math.max(0, Math.round(xpDelta));
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     skillMastery: {
       ...mastery,
       jlptMockHistory: {
@@ -649,12 +843,25 @@ export function recordKanjiStudyAttempt(
     traced?: boolean;
     xpDelta?: number;
     nowIso?: string;
+    source?: 'study' | 'drill' | 'trace' | 'assessment';
   }
-): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
-  const nowIso = options?.nowIso ?? new Date().toISOString();
-  const today = nowIso.slice(0, 10);
-  const safeXp = Math.max(0, Math.round(options?.xpDelta ?? (isCorrect ? 10 : 4)));
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
   const mastery = ensureSkillMastery(progress);
+  const studiedSet = new Set(mastery.kanjiStudiedIds ?? []);
+
+  // Idempotent guard for the "Mark Lesson Studied" button: award once and never inflate mastery/attempts on repeat clicks
+  if (options?.source === 'study' && studiedSet.has(kanjiId)) {
+    return { progress, awarded: false, newlyUnlockedAchievements: [] };
+  }
+
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const today = resolveLocalIsoDate(nowIso);
+  const rolled = applyDailyRollover(progress, today);
+  const safeXp = Math.max(0, Math.round(options?.xpDelta ?? (isCorrect ? 10 : 4)));
   const existingMap = mastery.kanjiProgress ?? {};
   const prev: KanjiProgressRecord = existingMap[kanjiId] ?? {
     kanjiId,
@@ -682,6 +889,10 @@ export function recordKanjiStudyAttempt(
     nextReviewAt: computeNextKanjiReviewIso(nextMasteryLevel, nowIso),
   };
 
+  if (options?.source === 'study') {
+    studiedSet.add(kanjiId);
+  }
+
   const prevDailyIds =
     mastery.dailyKanjiDate === today && Array.isArray(mastery.dailyKanjiIds)
       ? mastery.dailyKanjiIds
@@ -691,7 +902,7 @@ export function recordKanjiStudyAttempt(
     : [...prevDailyIds, kanjiId];
 
   const prevKanjiStat = mastery.skillStats.kanji;
-  let updatedReviewEntries = progress.reviewEntries;
+  let updatedReviewEntries = rolled.reviewEntries;
   const kanjiCatalogId = `kanji:${kanjiId}`;
   const kanjiCatalogItem = getCatalogItem(kanjiCatalogId);
   if (kanjiCatalogItem && !isCatalogItemAlreadyEnrolled(kanjiCatalogItem, updatedReviewEntries)) {
@@ -709,17 +920,17 @@ export function recordKanjiStudyAttempt(
   }
 
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     reviewEntries: updatedReviewEntries,
-    lastActiveDate: today,
     skillMastery: {
       ...mastery,
       kanjiProgress: {
         ...existingMap,
         [kanjiId]: updatedRecord,
       },
+      kanjiStudiedIds: Array.from(studiedSet),
       dailyKanjiDate: today,
       dailyKanjiIds: nextDailyIds,
       skillStats: {
@@ -733,7 +944,11 @@ export function recordKanjiStudyAttempt(
   };
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    awarded: true,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
 }
 
 export function setDailyKanjiTarget(
@@ -755,18 +970,19 @@ export function recordKanjiAssessmentResult(
   progress: LearnerProgress,
   level: 'N5' | 'N4' | 'N3',
   scorePercent: number,
-  xpDelta = 45
+  xpDelta = 45,
+  todayIso?: string
 ): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
-  const mastery = ensureSkillMastery(progress);
+  const rolled = applyDailyRollover(progress, todayIso);
+  const mastery = ensureSkillMastery(rolled);
   const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
   const prevBest = mastery.kanjiAssessmentsPassed?.[level] ?? 0;
   const safeXp = Math.max(0, Math.round(xpDelta));
 
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     skillMastery: {
       ...mastery,
       kanjiAssessmentsPassed: {
@@ -798,7 +1014,7 @@ const DOMAIN_META: Record<SkillDomain, { label: string; japaneseLabel: string; t
   kanji: { label: 'Kanji', japaneseLabel: '漢字', targetReps: 30 },
   reading: { label: 'Reading', japaneseLabel: '読解', targetReps: 10 },
   listening: { label: 'Listening', japaneseLabel: '聴解', targetReps: 12 },
-  speaking: { label: 'Speaking', japaneseLabel: '会話', targetReps: 9 },
+  speaking: { label: 'Speaking', japaneseLabel: '会話', targetReps: 15 },
   writing: { label: 'Writing', japaneseLabel: '作文', targetReps: 10 },
 };
 
@@ -888,48 +1104,192 @@ export function computeSkillMasterySummary(
 export function recordPracticeReward(
   progress: LearnerProgress,
   xpDelta: number,
-  markSessionComplete = false
-): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
-  const safeXp = Math.max(0, Math.round(xpDelta));
+  markSessionComplete = false,
+  questionId?: string,
+  todayIso?: string
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
+  const mastery = ensureSkillMastery(progress);
+  const awardedSet = new Set(mastery.practiceAwardedIds ?? []);
+  const alreadyAwarded = Boolean(questionId && awardedSet.has(questionId));
+  const safeXp = alreadyAwarded ? 0 : Math.max(0, Math.round(xpDelta));
+
+  if (questionId && !alreadyAwarded) {
+    awardedSet.add(questionId);
+  }
+
+  const rolled =
+    safeXp > 0 || markSessionComplete
+      ? applyDailyRollover(progress, todayIso)
+      : progress;
+
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
     practiceSessionsCompleted:
-      progress.practiceSessionsCompleted + (markSessionComplete ? 1 : 0),
-    lastActiveDate: getTodayIsoDate(),
+      rolled.practiceSessionsCompleted + (markSessionComplete ? 1 : 0),
+    skillMastery: {
+      ...mastery,
+      practiceAwardedIds: Array.from(awardedSet),
+    },
   };
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    awarded: !alreadyAwarded,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
 }
 
 export function recordSpeakingCompletion(
   progress: LearnerProgress,
-  xpDelta: number
-): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
-  const safeXp = Math.max(0, Math.round(xpDelta));
+  xpDelta: number,
+  scenarioId?: string,
+  todayIso?: string
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
   const mastery = ensureSkillMastery(progress);
-  const prevSpeak = mastery.skillStats.speaking;
+  const completedSet = new Set(mastery.speakingCompletedIds ?? []);
 
+  // Idempotent per scenario: replays are allowed in the UI without farming XP or double-counting sessions/attempts
+  if (scenarioId && completedSet.has(scenarioId)) {
+    return { progress, awarded: false, newlyUnlockedAchievements: [] };
+  }
+
+  if (scenarioId) {
+    completedSet.add(scenarioId);
+  }
+
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const rolled = applyDailyRollover(progress, todayIso);
+
+  // When scenarioId is supplied, SpeakingView already recorded per-turn attempts — do not double-count skillStats.speaking
   const next: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + safeXp,
-    dailyXp: progress.dailyXp + safeXp,
-    speakingSessionsCompleted: progress.speakingSessionsCompleted + 1,
-    lastActiveDate: getTodayIsoDate(),
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
+    speakingSessionsCompleted: rolled.speakingSessionsCompleted + 1,
     skillMastery: {
       ...mastery,
+      speakingCompletedIds: Array.from(completedSet),
+    },
+  };
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return {
+    progress: updatedProgress,
+    awarded: true,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
+}
+
+/**
+ * Persists a Writing composition completion idempotently per prompt ID.
+ * Prevents duplicate XP and duplicate attempt inflation across reloads.
+ */
+export function recordWritingCompletion(
+  progress: LearnerProgress,
+  promptId: string,
+  xpDelta = 25,
+  todayIso?: string
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
+  const mastery = ensureSkillMastery(progress);
+  const completedSet = new Set(mastery.writingCompletedIds ?? []);
+  if (completedSet.has(promptId)) {
+    return { progress, awarded: false, newlyUnlockedAchievements: [] };
+  }
+  completedSet.add(promptId);
+
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const rolled = applyDailyRollover(progress, todayIso);
+  const prevWriting = mastery.skillStats.writing;
+
+  const next: LearnerProgress = {
+    ...rolled,
+    xp: rolled.xp + safeXp,
+    dailyXp: rolled.dailyXp + safeXp,
+    skillMastery: {
+      ...mastery,
+      writingCompletedIds: Array.from(completedSet),
       skillStats: {
         ...mastery.skillStats,
-        speaking: {
-          attempts: prevSpeak.attempts + 1,
-          correct: prevSpeak.correct + 1,
+        writing: {
+          attempts: prevWriting.attempts + 1,
+          correct: prevWriting.correct + 1,
         },
       },
     },
   };
+
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    awarded: true,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
+}
+
+export function updateWritingDraft(
+  progress: LearnerProgress,
+  promptId: string,
+  text: string
+): LearnerProgress {
+  const mastery = ensureSkillMastery(progress);
+  const nextDrafts: Record<string, string> = { ...(mastery.writingDrafts ?? {}) };
+  const clampedText = text.slice(0, 2000);
+  if (clampedText.length === 0) {
+    delete nextDrafts[promptId];
+  } else {
+    nextDrafts[promptId] = clampedText;
+    const keys = Object.keys(nextDrafts);
+    if (keys.length > 50) {
+      delete nextDrafts[keys[0]];
+    }
+  }
+  return {
+    ...progress,
+    skillMastery: {
+      ...mastery,
+      writingDrafts: nextDrafts,
+    },
+  };
+}
+
+export function updateWritingChecklist(
+  progress: LearnerProgress,
+  checkKey: string,
+  checked: boolean
+): LearnerProgress {
+  const mastery = ensureSkillMastery(progress);
+  const nextChecklist: Record<string, boolean> = {
+    ...(mastery.writingChecklist ?? {}),
+  };
+  if (!checked) {
+    delete nextChecklist[checkKey];
+  } else {
+    nextChecklist[checkKey] = true;
+    const keys = Object.keys(nextChecklist);
+    if (keys.length > 500) {
+      delete nextChecklist[keys[0]];
+    }
+  }
+  return {
+    ...progress,
+    skillMastery: {
+      ...mastery,
+      writingChecklist: nextChecklist,
+    },
+  };
 }
 
 const REVIEW_XP_BY_RATING: Record<ReviewRatingInt, number> = {
@@ -1043,16 +1403,18 @@ export function recordReviewResult(
     : [];
   const nextHistory = [historyEntry, ...prevHistory].slice(0, 500);
 
+  const today = resolveLocalIsoDate(nowIso);
+  const rolled = applyDailyRollover(progress, today);
+
   const updated: LearnerProgress = {
-    ...progress,
-    xp: progress.xp + xpDelta,
-    dailyXp: progress.dailyXp + xpDelta,
+    ...rolled,
+    xp: rolled.xp + xpDelta,
+    dailyXp: rolled.dailyXp + xpDelta,
     reviewEntries: {
-      ...progress.reviewEntries,
+      ...rolled.reviewEntries,
       [itemId]: updatedEntry,
     },
     reviewHistory: nextHistory,
-    lastActiveDate: nowIso.slice(0, 10),
   };
 
   return evaluateAchievements(updated).updatedProgress;
@@ -1148,6 +1510,19 @@ export function getReviewDeck(
     const dueB = Date.parse(b.entry.fsrs?.due ?? '') || 0;
     return dueA - dueB;
   });
+}
+
+/**
+ * Single source of truth for due Kanji count derived from the ts-fsrs review deck.
+ */
+export function getFsrsDueKanjiCount(
+  progress: LearnerProgress,
+  now = new Date(),
+  timeZoneOffsetMinutes?: number
+): number {
+  return getReviewDeck(progress, now, timeZoneOffsetMinutes).filter(
+    (item) => item.catalog.contentType === 'kanji' && item.isDueForSession
+  ).length;
 }
 
 export function checkSentenceSequence(

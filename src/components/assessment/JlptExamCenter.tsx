@@ -16,7 +16,7 @@ import type {
   JlptMockRecord,
 } from '../../types/curriculum';
 import { JLPT_MOCK_EXAMS } from '../../data/jlpt/mockExams';
-import { speakJapanese } from '../../utils/audio';
+import { speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { orderOptionsDeterministically } from '../../utils/optionOrder';
 
 interface JlptExamCenterProps {
@@ -43,7 +43,14 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [finished, setFinished] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      stopJapaneseSpeech();
+    };
+  }, []);
+
   const startExam = (exam: JlptMockExam) => {
+    stopJapaneseSpeech();
     setActiveExam(exam);
     setQuestionIdx(0);
     setAnswers({});
@@ -81,6 +88,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
       sectionScores,
     };
 
+    stopJapaneseSpeech();
     setFinished(true);
     onCompleteMock(record, passed ? 90 : 45);
   };

@@ -18,13 +18,14 @@ import {
 } from '../../data/speakingData';
 import { LISTENING_DIALOGUES } from '../../data/listening';
 import { buildPitchContour } from '../../utils/studyLogic';
+import { orderOptionsDeterministically } from '../../utils/optionOrder';
 import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
 
 interface SpeakingViewProps {
   progress?: LearnerProgress;
-  onCompleteSpeaking: (xp: number) => void;
+  onCompleteSpeaking: (xp: number, scenarioId?: string) => void;
   onRecordSkillAttempt: (
     domain: SkillDomain,
     isCorrect: boolean,
@@ -61,6 +62,12 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
     chosenJapanese: string;
   } | null>(null);
   const [scenarioDone, setScenarioDone] = useState(false);
+  const [scenarioAwardedXp, setScenarioAwardedXp] = useState(true);
+  const [scoredTurnKeys, setScoredTurnKeys] = useState<Record<string, boolean>>({});
+  const completedScenarioIds = useMemo(
+    () => new Set(progress?.skillMastery?.speakingCompletedIds ?? []),
+    [progress?.skillMastery?.speakingCompletedIds]
+  );
 
   // Pronunciation state
   const [pitchIdx, setPitchIdx] = useState(0);
@@ -92,6 +99,16 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
     SPEAKING_SCENARIOS[0];
   const turn = scenario.turns[turnIdx];
   const partner = CHARACTERS[scenario.partner];
+  const orderedTurnChoices = useMemo(
+    () =>
+      turn
+        ? orderOptionsDeterministically(
+            turn.choices,
+            `${scenario.id}:${turn.id}`
+          )
+        : [],
+    [scenario.id, turn]
+  );
 
   const baseFilteredListening = useMemo(() => {
     const byTrack =
@@ -125,6 +142,14 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   const safeListenIdx = listenIdx % Math.max(1, filteredListening.length);
   const listenDialogue =
     filteredListening[safeListenIdx] ?? LISTENING_DIALOGUES[0];
+  const orderedListeningOptions = useMemo(
+    () =>
+      orderOptionsDeterministically(
+        listenDialogue.options,
+        `listening:${listenDialogue.id}`
+      ),
+    [listenDialogue.id, listenDialogue.options]
+  );
   const listenSelected = listenAnswers[listenDialogue.id] ?? null;
   const listenRevealed =
     listenPracticeMode === 'study' ||
@@ -157,6 +182,14 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
     setTurnIdx(0);
     setChoiceFeedback(null);
     setScenarioDone(false);
+    setScoredTurnKeys((prev) => {
+      const next = { ...prev };
+      const prefix = `${nextId}:`;
+      for (const k of Object.keys(next)) {
+        if (k.startsWith(prefix)) delete next[k];
+      }
+      return next;
+    });
   };
 
   const handleSelectFilter = (nextLevel: LevelFilter) => {
@@ -184,11 +217,16 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
   };
 
   const handleChooseReply = (choiceId: string) => {
-    if (!turn) return;
+    if (!turn || choiceFeedback?.isNatural) return;
     const picked = turn.choices.find((c) => c.id === choiceId);
     if (!picked) return;
     speakJapanese(picked.japanese);
-    onRecordSkillAttempt('speaking', picked.isNatural, 0);
+    const turnKey = `${scenario.id}:${turn.id}`;
+    // Score only the first attempt per turn so retries/repeated clicks cannot inflate Speaking stats
+    if (!scoredTurnKeys[turnKey]) {
+      setScoredTurnKeys((prev) => ({ ...prev, [turnKey]: true }));
+      onRecordSkillAttempt('speaking', picked.isNatural, 0);
+    }
     if (picked.isNatural) {
       playFeedbackTone('correct');
     } else {
@@ -206,8 +244,10 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
       setTurnIdx((t) => t + 1);
       setChoiceFeedback(null);
     } else {
+      const alreadyDone = completedScenarioIds.has(scenario.id);
+      setScenarioAwardedXp(!alreadyDone);
       setScenarioDone(true);
-      onCompleteSpeaking(35);
+      onCompleteSpeaking(35, scenario.id);
       playFeedbackTone('celebrate');
     }
   };
@@ -322,6 +362,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredScenarios.map((sc) => {
                 const active = sc.id === scenario.id;
+                const isDone = completedScenarioIds.has(sc.id);
                 return (
                   <button
                     key={sc.id}
@@ -330,7 +371,9 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     className={`flex w-full min-w-0 items-center gap-3.5 rounded-2xl border-2 p-3.5 text-left transition-colors ${
                       active
                         ? 'border-[#16A34A] bg-[#ECFDF3]'
-                        : 'border-[#DCE4F0] bg-white hover:border-[#94A3B8]'
+                        : isDone
+                          ? 'border-[#BBF7D0] bg-[#F8FEF9] hover:border-[#16A34A]'
+                          : 'border-[#DCE4F0] bg-white hover:border-[#94A3B8]'
                     }`}
                   >
                     <CompanionAvatar
@@ -339,9 +382,17 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       size="sm"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[#64748B]">
-                        {sc.level} · {sc.japaneseTitle}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-xs font-semibold text-[#64748B]">
+                          {sc.level} · {sc.japaneseTitle}
+                        </p>
+                        {isDone ? (
+                          <CheckCircle2
+                            className="h-4 w-4 shrink-0 text-[#16A34A]"
+                            aria-label="Completed"
+                          />
+                        ) : null}
+                      </div>
                       <p className="line-clamp-2 font-display text-sm font-bold leading-snug text-[#172033]">
                         {sc.title}
                       </p>
@@ -361,7 +412,9 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     size="lg"
                   />
                   <p className="mt-4 text-xs font-bold text-[#16A34A]">
-                    Conversation Complete · +35 XP
+                    {scenarioAwardedXp
+                      ? 'Conversation Complete · +35 XP'
+                      : 'Replay Practice Complete · XP Already Earned'}
                   </p>
                   <h2 className="mt-1 font-display text-2xl font-extrabold text-[#172033]">
                     Great chat with {partner.name}!
@@ -450,24 +503,36 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       Tip: Say your choice aloud as you tap it to hear the model voice.
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {turn.choices.map((ch) => (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => handleChooseReply(ch.id)}
-                          className="tile-tactile flex flex-col items-start rounded-2xl p-4 text-left"
-                        >
-                          <span className="font-sans text-base font-bold text-[#172033]">
-                            {ch.japanese}
-                          </span>
-                          <span className="mt-0.5 font-mono text-xs text-[#2563EB]">
-                            {ch.romaji}
-                          </span>
-                          <span className="mt-1 text-xs text-[#64748B]">
-                            {ch.english}
-                          </span>
-                        </button>
-                      ))}
+                      {orderedTurnChoices.map((ch) => {
+                        const locked = Boolean(choiceFeedback?.isNatural);
+                        const isPickedCorrect =
+                          locked && choiceFeedback?.chosenJapanese === ch.japanese;
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => handleChooseReply(ch.id)}
+                            className={`flex flex-col items-start rounded-2xl p-4 text-left ${
+                              isPickedCorrect
+                                ? 'border-2 border-[#16A34A] border-b-4 bg-[#ECFDF3] text-[#14532D]'
+                                : locked
+                                  ? 'border-2 border-[#E2E8F0] bg-[#F8FAFD] opacity-65'
+                                  : 'tile-tactile'
+                            }`}
+                          >
+                            <span className="font-sans text-base font-bold text-[#172033]">
+                              {ch.japanese}
+                            </span>
+                            <span className="mt-0.5 font-mono text-xs text-[#2563EB]">
+                              {ch.romaji}
+                            </span>
+                            <span className="mt-1 text-xs text-[#64748B]">
+                              {ch.english}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -910,7 +975,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {listenDialogue.options.map((opt) => {
+              {orderedListeningOptions.map((opt) => {
                 const picked = listenSelected === opt.id;
                 const isRight = opt.id === listenDialogue.correctOptionId;
                 return (

@@ -13,11 +13,13 @@ import type {
   KanjiProgressRecord,
   SkillMasteryData,
 } from '../types/curriculum';
+import { ACHIEVEMENTS } from '../data/curriculum';
 import {
   createDefaultSkillMastery,
   createInitialProgress,
   evaluateAchievements,
   getTodayIsoDate,
+  normalizeDailyStateForRead,
   SKILL_DOMAINS,
 } from './progression';
 import {
@@ -133,6 +135,13 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
 
   const readingAnswers = sanitizeStringMap(data.readingAnswers);
   const listeningAnswers = sanitizeStringMap(data.listeningAnswers);
+  const kanaAwardedIds = sanitizeIdList(data.kanaAwardedIds, 500);
+  const kanjiStudiedIds = sanitizeIdList(data.kanjiStudiedIds, 1000);
+  const speakingCompletedIds = sanitizeIdList(data.speakingCompletedIds, 500);
+  const practiceAwardedIds = sanitizeIdList(data.practiceAwardedIds, 2000);
+  const writingCompletedIds = sanitizeIdList(data.writingCompletedIds, 500);
+  const writingDrafts = sanitizeDraftMap(data.writingDrafts, 50, 2000);
+  const writingChecklist = sanitizeBooleanMap(data.writingChecklist, 500);
 
   return {
     kanaMasteredIds,
@@ -145,7 +154,72 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     kanjiAssessmentsPassed,
     readingAnswers,
     listeningAnswers,
+    kanaAwardedIds,
+    kanjiStudiedIds,
+    speakingCompletedIds,
+    practiceAwardedIds,
+    writingCompletedIds,
+    writingDrafts,
+    writingChecklist,
   };
+}
+
+function sanitizeIdList(raw: unknown, maxLen: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(
+      raw.filter(
+        (id): id is string =>
+          typeof id === 'string' && id.trim().length > 0 && id.length <= 120
+      )
+    )
+  ).slice(0, maxLen);
+}
+
+function sanitizeDraftMap(
+  raw: unknown,
+  maxKeys: number,
+  maxChars: number
+): Record<string, string> {
+  const cleaned: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return cleaned;
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= maxKeys) break;
+    if (
+      typeof k === 'string' &&
+      k.trim().length > 0 &&
+      k.length <= 120 &&
+      typeof v === 'string' &&
+      v.length > 0
+    ) {
+      cleaned[k] = v.slice(0, maxChars);
+      count += 1;
+    }
+  }
+  return cleaned;
+}
+
+function sanitizeBooleanMap(
+  raw: unknown,
+  maxKeys: number
+): Record<string, boolean> {
+  const cleaned: Record<string, boolean> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return cleaned;
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= maxKeys) break;
+    if (
+      typeof k === 'string' &&
+      k.trim().length > 0 &&
+      k.length <= 140 &&
+      v === true
+    ) {
+      cleaned[k] = true;
+      count += 1;
+    }
+  }
+  return cleaned;
 }
 
 function sanitizeStringMap(raw: unknown): Record<string, string> {
@@ -271,6 +345,38 @@ function mergeSkillMastery(
     ...(local.listeningAnswers ?? {}),
     ...(cloud.listeningAnswers ?? {}),
   };
+  const kanaAwardedIds = Array.from(
+    new Set([...(cloud.kanaAwardedIds ?? []), ...(local.kanaAwardedIds ?? [])])
+  );
+  const kanjiStudiedIds = Array.from(
+    new Set([...(cloud.kanjiStudiedIds ?? []), ...(local.kanjiStudiedIds ?? [])])
+  );
+  const speakingCompletedIds = Array.from(
+    new Set([
+      ...(cloud.speakingCompletedIds ?? []),
+      ...(local.speakingCompletedIds ?? []),
+    ])
+  );
+  const practiceAwardedIds = Array.from(
+    new Set([
+      ...(cloud.practiceAwardedIds ?? []),
+      ...(local.practiceAwardedIds ?? []),
+    ])
+  );
+  const writingCompletedIds = Array.from(
+    new Set([
+      ...(cloud.writingCompletedIds ?? []),
+      ...(local.writingCompletedIds ?? []),
+    ])
+  );
+  const writingDrafts: Record<string, string> = {
+    ...(local.writingDrafts ?? {}),
+    ...(cloud.writingDrafts ?? {}),
+  };
+  const writingChecklist: Record<string, boolean> = {
+    ...(local.writingChecklist ?? {}),
+    ...(cloud.writingChecklist ?? {}),
+  };
 
   return {
     kanaMasteredIds,
@@ -283,6 +389,13 @@ function mergeSkillMastery(
     kanjiAssessmentsPassed,
     readingAnswers,
     listeningAnswers,
+    kanaAwardedIds,
+    kanjiStudiedIds,
+    speakingCompletedIds,
+    practiceAwardedIds,
+    writingCompletedIds,
+    writingDrafts,
+    writingChecklist,
   };
 }
 
@@ -429,9 +542,10 @@ function sanitizeReviewHistory(raw: unknown): ReviewHistoryEntry[] {
  */
 export function sanitizeProgressPayload(
   raw: unknown,
-  fallbackName = 'Traveler'
+  fallbackName = 'Traveler',
+  todayIso = getTodayIsoDate()
 ): LearnerProgress {
-  const base = createInitialProgress();
+  const base = createInitialProgress(todayIso);
   base.learnerName = fallbackName;
 
   if (!raw || typeof raw !== 'object') {
@@ -488,7 +602,7 @@ export function sanitizeProgressPayload(
       ? data.learnerName.trim().slice(0, 60)
       : fallbackName;
 
-  return {
+  const cleaned: LearnerProgress = {
     learnerName,
     xp: clampNumber(data.xp, 0, 10_000_000, 0),
     dailyXp: clampNumber(data.dailyXp, 0, 100_000, 0),
@@ -513,11 +627,13 @@ export function sanitizeProgressPayload(
       typeof data.lastActiveDate === 'string' &&
       /^\d{4}-\d{2}-\d{2}$/.test(data.lastActiveDate)
         ? data.lastActiveDate
-        : getTodayIsoDate(),
+        : todayIso,
     skillMastery: sanitizeSkillMastery(data.skillMastery),
     fsrsSettings: sanitizeFsrsSettings(data.fsrsSettings),
     reviewHistory: sanitizeReviewHistory(data.reviewHistory),
   };
+
+  return normalizeDailyStateForRead(cleaned, todayIso);
 }
 
 function clampNumber(
@@ -569,6 +685,18 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
     ) {
       return true;
     }
+    if ((progress.skillMastery.speakingCompletedIds?.length ?? 0) > 0) {
+      return true;
+    }
+    if ((progress.skillMastery.writingCompletedIds?.length ?? 0) > 0) {
+      return true;
+    }
+    if (
+      progress.skillMastery.writingDrafts &&
+      Object.keys(progress.skillMastery.writingDrafts).length > 0
+    ) {
+      return true;
+    }
     if (
       Object.values(progress.skillMastery.skillStats).some(
         (stat) => stat.attempts > 0
@@ -604,20 +732,11 @@ export function mergeLearnerProgress(
   const mergedLessons: Record<string, CompletedLessonRecord> = {
     ...cloud.completedLessons,
   };
-  let uniqueLocalLessonXp = 0;
-  let uniqueCloudLessonXp = 0;
-
-  for (const [lessonId, cloudRec] of Object.entries(cloud.completedLessons)) {
-    if (!local.completedLessons[lessonId]) {
-      uniqueCloudLessonXp += cloudRec.xpEarned;
-    }
-  }
 
   for (const [lessonId, localRec] of Object.entries(local.completedLessons)) {
     const existing = mergedLessons[lessonId];
     if (!existing) {
       mergedLessons[lessonId] = { ...localRec };
-      uniqueLocalLessonXp += localRec.xpEarned;
     } else {
       mergedLessons[lessonId] = {
         lessonId,
@@ -632,11 +751,44 @@ export function mergeLearnerProgress(
     }
   }
 
-  // 2. Anti-duplication XP merge
-  const mergedXp =
-    cloud.xp >= local.xp
-      ? cloud.xp + uniqueLocalLessonXp
-      : local.xp + uniqueCloudLessonXp;
+  // 2. Conservative, commutative, monotonic, idempotent XP merge.
+  // Historical non-lesson XP lacks an event-level ledger in existing snapshots,
+  // so exact cross-device non-lesson deduplication is impossible from aggregates alone.
+  // We compute:
+  //   mergedLessonXp = sum of deduplicated lesson union xpEarned
+  //   unionAchXp     = sum of known bonusXp for unioned unlockedAchievementIds
+  //   nonLessonXp    = max(nonLessonCloud, nonLessonLocal)  (no double-counting)
+  // and floor the result at max(cloud.xp, local.xp) so progress never regresses.
+  const achievementBonusMap = new Map<string, number>();
+  for (const badge of ACHIEVEMENTS) {
+    achievementBonusMap.set(badge.id, badge.xpBonus);
+  }
+  const sumLessonXp = (lessons: Record<string, CompletedLessonRecord>) =>
+    Object.values(lessons).reduce((acc, rec) => acc + rec.xpEarned, 0);
+  const sumAchXp = (ids: Iterable<string>) => {
+    let total = 0;
+    for (const id of new Set(ids)) {
+      total += achievementBonusMap.get(id) ?? 0;
+    }
+    return total;
+  };
+
+  const cloudLessonXpSum = sumLessonXp(cloud.completedLessons);
+  const localLessonXpSum = sumLessonXp(local.completedLessons);
+  const mergedLessonXpSum = sumLessonXp(mergedLessons);
+
+  const cloudAchXpSum = sumAchXp(cloud.unlockedAchievementIds);
+  const localAchXpSum = sumAchXp(local.unlockedAchievementIds);
+  const unionAchIds = Array.from(
+    new Set([...cloud.unlockedAchievementIds, ...local.unlockedAchievementIds])
+  );
+  const unionAchXpSum = sumAchXp(unionAchIds);
+
+  const nonLessonCloud = Math.max(0, cloud.xp - cloudLessonXpSum - cloudAchXpSum);
+  const nonLessonLocal = Math.max(0, local.xp - localLessonXpSum - localAchXpSum);
+  const conservativeCandidateXp =
+    mergedLessonXpSum + unionAchXpSum + Math.max(nonLessonCloud, nonLessonLocal);
+  const mergedXp = Math.max(cloud.xp, local.xp, conservativeCandidateXp);
 
   // 3. Daily XP merge based on most recent active date
   const latestDate =
@@ -719,12 +871,7 @@ export function mergeLearnerProgress(
       local.speakingSessionsCompleted
     ),
     reviewEntries: mergedReviews,
-    unlockedAchievementIds: Array.from(
-      new Set([
-        ...cloud.unlockedAchievementIds,
-        ...local.unlockedAchievementIds,
-      ])
-    ),
+    unlockedAchievementIds: unionAchIds,
     lastActiveDate: latestDate,
     skillMastery: mergeSkillMastery(cloud.skillMastery, local.skillMastery),
     fsrsSettings: sanitizeFsrsSettings(cloud.fsrsSettings ?? local.fsrsSettings),

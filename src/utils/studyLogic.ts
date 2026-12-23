@@ -237,3 +237,78 @@ export function splitReadableParagraphs(
   return grouped;
 }
 
+export interface WritingValidationResult {
+  valid: boolean;
+  japaneseCharCount: number;
+  minJapaneseChars: number;
+  nonWhitespaceLength: number;
+  reason?: string;
+}
+
+const JAPANESE_SCRIPT_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/g;
+
+/**
+ * Deterministic client-side input check for Japanese Writing submissions.
+ * Rejects empty, whitespace-only, ASCII/Latin-only, and trivial inputs while
+ * honestly clarifying that this checks Japanese script presence and length —
+ * not grammar or semantic quality.
+ */
+export function validateWritingSubmission(
+  text: string,
+  kind: 'message' | 'paragraph' | 'diary' = 'message'
+): WritingValidationResult {
+  const trimmed = text.trim();
+  const nonWhitespaceLength = trimmed.replace(/\s+/g, '').length;
+  const matches = trimmed.match(JAPANESE_SCRIPT_REGEX) ?? [];
+  const japaneseCharCount = matches.length;
+  const minJapaneseChars = kind === 'message' ? 6 : 10;
+
+  if (nonWhitespaceLength === 0) {
+    return {
+      valid: false,
+      japaneseCharCount,
+      minJapaneseChars,
+      nonWhitespaceLength,
+      reason: 'Write a Japanese response before logging this entry.',
+    };
+  }
+
+  if (japaneseCharCount === 0) {
+    return {
+      valid: false,
+      japaneseCharCount,
+      minJapaneseChars,
+      nonWhitespaceLength,
+      reason: 'Please write in Japanese script (Hiragana, Katakana, or Kanji) — Latin/ASCII text alone cannot be logged.',
+    };
+  }
+
+  if (japaneseCharCount < minJapaneseChars) {
+    return {
+      valid: false,
+      japaneseCharCount,
+      minJapaneseChars,
+      nonWhitespaceLength,
+      reason: `Include at least ${minJapaneseChars} Japanese characters (${japaneseCharCount}/${minJapaneseChars} entered).`,
+    };
+  }
+
+  if (japaneseCharCount / nonWhitespaceLength < 0.5) {
+    return {
+      valid: false,
+      japaneseCharCount,
+      minJapaneseChars,
+      nonWhitespaceLength,
+      reason: 'Most of your entry should be written in Japanese script (Hiragana, Katakana, or Kanji).',
+    };
+  }
+
+  return {
+    valid: true,
+    japaneseCharCount,
+    minJapaneseChars,
+    nonWhitespaceLength,
+  };
+}
+
+

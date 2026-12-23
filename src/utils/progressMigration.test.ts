@@ -4,7 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { LESSONS } from '../data/curriculum';
 import {
   createInitialProgress,
+  recordKanjiStudyAttempt,
   recordLessonCompletion,
+  recordReadingQuestionAnswer,
   recordReviewResult,
 } from './progression';
 import {
@@ -239,10 +241,24 @@ function createMockSupabaseClient(options: {
                 });
               }
               if (table === 'review_logs') {
-                return Promise.resolve({
-                  data: reviewLogs.filter((l) => l.user_id === val),
-                  error: null,
-                });
+                const baseRows = reviewLogs.filter((l) => l.user_id === val);
+                return {
+                  order(_orderCol: string, opts?: { ascending?: boolean }) {
+                    const sorted = baseRows.slice().sort((a, b) =>
+                      opts?.ascending
+                        ? a.reviewed_at.localeCompare(b.reviewed_at)
+                        : b.reviewed_at.localeCompare(a.reviewed_at)
+                    );
+                    return {
+                      limit(n: number) {
+                        return Promise.resolve({
+                          data: sorted.slice(0, n),
+                          error: null,
+                        });
+                      },
+                    };
+                  },
+                };
               }
               return Promise.resolve({ data: [], error: null });
             },
@@ -443,3 +459,108 @@ test('SupabaseProgressRepository restores lessons, XP, streaks, achievements, an
       err instanceof RepositoryError && err.code === 'NETWORK_ERROR'
   );
 });
+
+test('sanitizeProgressPayload normalizes stale daily state and clamps new bounded fields', () => {
+  const sameDay = sanitizeProgressPayload(
+    { dailyXp: 35, streakDays: 4, lastActiveDate: '2026-12-15' },
+    'Aoi',
+    '2026-12-15'
+  );
+  assert.equal(sameDay.dailyXp, 35);
+  assert.equal(sameDay.streakDays, 4);
+  assert.equal(sameDay.lastActiveDate, '2026-12-15');
+
+  // Next consecutive day resets stale dailyXp on read, preserves streak and lastActiveDate
+  // so the first activity on 2026-12-16 increments the streak from 4 -> 5.
+  const nextDay = sanitizeProgressPayload(
+    { dailyXp: 35, streakDays: 4, lastActiveDate: '2026-12-15' },
+    'Aoi',
+    '2026-12-16'
+  );
+  assert.equal(nextDay.dailyXp, 0);
+  assert.equal(nextDay.streakDays, 4);
+  assert.equal(nextDay.lastActiveDate, '2026-12-15');
+
+  // Gap of 2+ days resets both dailyXp and streakDays to 1 on read.
+  const afterGap = sanitizeProgressPayload(
+    { dailyXp: 35, streakDays: 4, lastActiveDate: '2026-12-15' },
+    'Aoi',
+    '2026-12-18'
+  );
+  assert.equal(afterGap.dailyXp, 0);
+  assert.equal(afterGap.streakDays, 1);
+
+  // Bounds on writingDrafts (50 keys × 2000 chars), writingChecklist (500 true-only), and ID lists
+  const rawDrafts: Record<string, string> = {};
+  for (let i = 0; i < 65; i += 1) {
+    rawDrafts[`p-${i}`] = '漢'.repeat(2300);
+  }
+  const rawChecklist: Record<string, unknown> = { 'false-entry': false, 'str-entry': 'yes' };
+  for (let i = 0; i < 520; i += 1) {
+    rawChecklist[`c-${i}`] = true;
+  }
+  const bounded = sanitizeProgressPayload(
+    {
+      skillMastery: {
+        speakingCompletedIds: ['s1', 's1', 42, 's2'],
+        writingCompletedIds: ['w1', 'w1', null],
+        kanaAwardedIds: ['hira-a', 'hira-a'],
+        kanjiStudiedIds: ['k1', 'k1'],
+        practiceAwardedIds: ['pq1', 'pq1'],
+        writingDrafts: rawDrafts,
+        writingChecklist: rawChecklist,
+      },
+    },
+    'Aoi',
+    '2026-12-15'
+  );
+  const m = bounded.skillMastery!;
+  assert.deepEqual(m.speakingCompletedIds, ['s1', 's2']);
+  assert.deepEqual(m.writingCompletedIds, ['w1']);
+  assert.deepEqual(m.kanaAwardedIds, ['hira-a']);
+  assert.deepEqual(m.kanjiStudiedIds, ['k1']);
+  assert.deepEqual(m.practiceAwardedIds, ['pq1']);
+  assert.equal(Object.keys(m.writingDrafts ?? {}).length, 50);
+  assert.equal(Object.values(m.writingDrafts ?? {})[0].length, 2000);
+  assert.equal(Object.keys(m.writingChecklist ?? {}).length, 500);
+  assert.equal(m.writingChecklist?.['false-entry'], undefined);
+  assert.equal(m.writingChecklist?.['str-entry'], undefined);
+});
+
+test('mergeLearnerProgress preserves non-lesson XP and satisfies commutativity, monotonicity, and idempotency', () => {
+  const base = createInitialProgress('2026-12-15');
+  const lesson1 = LESSONS.find((l) => l.id === 'hiragana-recognition')!;
+
+  // Cloud completed lesson 1 (50 lesson XP + achievements = 105 XP)
+  const cloud = recordLessonCompletion(
+    base,
+    lesson1,
+    3,
+    3,
+    '2026-12-15T08:00:00.000Z'
+  ).progress;
+
+  // Local earned Reading + Kanji non-lesson XP (no lessons completed)
+  let local = recordReadingQuestionAnswer(base, 'r-1', 'opt-a', true, 20, '2026-12-15').progress;
+  local = recordKanjiStudyAttempt(local, 'kanji-n5-hi', true, {
+    nowIso: '2026-12-15T09:00:00.000Z',
+    source: 'study',
+    xpDelta: 15,
+  }).progress;
+  const expectedMinTotal = cloud.xp + (local.xp - 0); // disjoint lesson + ach + non-lesson XP
+
+  const ab = mergeLearnerProgress(cloud, local);
+  const ba = mergeLearnerProgress(local, cloud);
+
+  // Non-lesson XP from local MUST NOT be dropped
+  assert.ok(ab.xp >= expectedMinTotal, `Expected merged XP >= ${expectedMinTotal}, got ${ab.xp}`);
+  // Commutativity
+  assert.equal(ab.xp, ba.xp);
+  // Monotonicity
+  assert.ok(ab.xp >= Math.max(cloud.xp, local.xp));
+  // Strict idempotency
+  assert.equal(mergeLearnerProgress(cloud, cloud).xp, cloud.xp);
+  assert.equal(mergeLearnerProgress(ab, local).xp, ab.xp);
+  assert.equal(mergeLearnerProgress(ab, cloud).xp, ab.xp);
+});
+

@@ -304,4 +304,18 @@ export interface SkillMasteryData {
   readingAnswers?: Record<string, string>;
   /** Persisted per-clip Listening comprehension answers (backward-compatible JSONB) */
   listeningAnswers?: Record<string, string>;
+  /** Kana IDs that already earned their one-time mastery XP award */
+  kanaAwardedIds?: string[];
+  /** Kanji IDs whose lesson study button already earned its one-time XP award */
+  kanjiStudiedIds?: string[];
+  /** Speaking scenario IDs completed at least once (awarded XP once) */
+  speakingCompletedIds?: string[];
+  /** Practice drill question IDs that already earned their one-time XP award */
+  practiceAwardedIds?: string[];
+  /** Writing composition prompt IDs completed at least once (awarded XP once) */
+  writingCompletedIds?: string[];
+  /** Bounded autosaved Writing composition drafts keyed by prompt ID */
+  writingDrafts?: Record<string, string>;
+  /** Bounded Writing self-check checklist states keyed by `${promptId}-${idx}` */
+  writingChecklist?: Record<string, boolean>;
 }

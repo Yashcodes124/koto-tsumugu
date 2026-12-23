@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -19,7 +19,7 @@ import { CHARACTERS, pickCharacterLine } from '../../data/characters';
 import { LESSONS, WORLD_REGIONS } from '../../data/curriculum';
 import { checkSentenceSequence } from '../../utils/progression';
 import { orderOptionsDeterministically } from '../../utils/optionOrder';
-import { playFeedbackTone, speakJapanese } from '../../utils/audio';
+import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import {
   AnimatedProgressBar,
@@ -67,6 +67,12 @@ export const LessonRunnerView: React.FC<LessonRunnerViewProps> = ({
   const [attemptedIndices, setAttemptedIndices] = useState<Record<number, boolean>>({});
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<LessonCompletionOutcome | null>(null);
+
+  useEffect(() => {
+    return () => {
+      stopJapaneseSpeech();
+    };
+  }, []);
 
   const guide = CHARACTERS[lesson.guideCharacter];
   const region =

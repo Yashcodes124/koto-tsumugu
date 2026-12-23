@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -83,6 +83,20 @@ export const KanaStudio: React.FC<KanaStudioProps> = ({
   const [drillTotalAnswered, setDrillTotalAnswered] = useState(0);
   const [timedSecondsLeft, setTimedSecondsLeft] = useState(60);
   const [timedActive, setTimedActive] = useState(false);
+  const timedAdvanceTimerRef = useRef<number | null>(null);
+
+  const clearTimedAdvanceTimer = () => {
+    if (timedAdvanceTimerRef.current !== null) {
+      window.clearTimeout(timedAdvanceTimerRef.current);
+      timedAdvanceTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearTimedAdvanceTimer();
+    };
+  }, []);
 
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
 
@@ -97,6 +111,7 @@ export const KanaStudio: React.FC<KanaStudioProps> = ({
 
   // Sync selected character when switching script
   useEffect(() => {
+    clearTimedAdvanceTimer();
     setSelectedChar(script === 'hiragana' ? HIRAGANA_BASIC[0] : KATAKANA_BASIC[0]);
     setDrillIdx(0);
     setSelectedOption(null);
@@ -144,6 +159,7 @@ export const KanaStudio: React.FC<KanaStudioProps> = ({
   };
 
   const resetDrill = (nextMode?: KanaDrillMode, nextSubset?: 'basic' | 'dakuten' | 'yoon' | 'all') => {
+    clearTimedAdvanceTimer();
     const m = nextMode ?? drillMode;
     if (nextMode) setDrillMode(nextMode);
     if (nextSubset) setDrillSubset(nextSubset);
@@ -174,7 +190,9 @@ export const KanaStudio: React.FC<KanaStudioProps> = ({
 
     // Auto-advance swiftly during Timed Recall
     if (drillMode === 'timed_recall') {
-      window.setTimeout(() => {
+      clearTimedAdvanceTimer();
+      timedAdvanceTimerRef.current = window.setTimeout(() => {
+        timedAdvanceTimerRef.current = null;
         setSelectedOption(null);
         setDrillIdx((idx) => (idx + 1) % drillQuestions.length);
       }, 420);

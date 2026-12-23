@@ -8,7 +8,9 @@ import {
   getContrastRatio,
   getWcagGrade,
   summarizeArchiveProgress,
+  validateWritingSubmission,
 } from './studyLogic';
+import { orderOptionsDeterministically } from './optionOrder';
 import type { CuratedLesson } from '../types/koto';
 
 test('getContrastRatio meets WCAG AA/AAA for Murasaki After Rain palette pairings', () => {
@@ -121,3 +123,49 @@ test('lesson filtering, progress updates, and archive summary calculate determin
   assert.equal(summary.averageProgress, 100);
   assert.equal(calculateCompletionPercent(18, 25), 72);
 });
+
+test('validateWritingSubmission rejects empty, ASCII gibberish, short, and low-Japanese text and accepts valid Japanese', () => {
+  assert.equal(validateWritingSubmission('', 'message').valid, false);
+  assert.equal(validateWritingSubmission('   \n\t  ', 'message').valid, false);
+  assert.equal(validateWritingSubmission('hello world this is a test message', 'message').valid, false);
+  assert.equal(validateWritingSubmission('こんにちは', 'message').valid, false); // 5 chars < 6
+  assert.equal(validateWritingSubmission('こんにちは、元気ですか。', 'message').valid, true);
+  assert.equal(validateWritingSubmission('きょうはあめです。', 'paragraph').valid, false); // 9 chars < 10
+  assert.equal(validateWritingSubmission('きょうはあめでしたが、たのしかったです。', 'diary').valid, true);
+  // Less than 50% Japanese characters rejected
+  assert.equal(validateWritingSubmission('こんにちは hello world test', 'message').valid, false);
+});
+
+test('orderOptionsDeterministically is stable, preserves options, and eliminates all-index-0 bias', () => {
+  const options = [
+    { id: 'a', text: 'Correct answer' },
+    { id: 'b', text: 'Distractor 1' },
+    { id: 'c', text: 'Distractor 2' },
+    { id: 'd', text: 'Distractor 3' },
+  ];
+
+  const first = orderOptionsDeterministically(options, 'speaking:n4-1:t1');
+  const second = orderOptionsDeterministically(options, 'speaking:n4-1:t1');
+  assert.deepEqual(
+    first.map((o) => o.id),
+    second.map((o) => o.id)
+  );
+  assert.deepEqual(
+    first.map((o) => o.id).sort(),
+    options.map((o) => o.id).sort()
+  );
+
+  let correctAtZero = 0;
+  const totalSamples = 40;
+  for (let i = 0; i < totalSamples; i += 1) {
+    const ordered = orderOptionsDeterministically(options, `sample:${i}`);
+    if (ordered[0].id === 'a') {
+      correctAtZero += 1;
+    }
+  }
+  assert.ok(
+    correctAtZero > 0 && correctAtZero < totalSamples,
+    `Expected balanced positions for option 'a', got ${correctAtZero}/${totalSamples} at index 0`
+  );
+});
+

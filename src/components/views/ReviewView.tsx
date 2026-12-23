@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -43,6 +43,7 @@ import { AnimatedProgressBar, EASE_OUT_EXPO } from '../ui/AdventureMotion';
 
 interface ReviewViewProps {
   progress: LearnerProgress;
+  initialDomainFilter?: 'all' | ReviewContentType;
   onRecordReview: (itemId: string, rating: ReviewRatingInt) => void;
   onUpdateFsrsSettings: (settings: Partial<FsrsUserSettings>) => void;
   onEnrollDomain: (
@@ -80,18 +81,25 @@ const RATING_XP: Record<ReviewRatingInt, number> = {
 
 export const ReviewView: React.FC<ReviewViewProps> = ({
   progress,
+  initialDomainFilter = 'all',
   onRecordReview,
   onUpdateFsrsSettings,
   onEnrollDomain,
   onGoToJourney,
 }) => {
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('due');
-  const [domainFilter, setDomainFilter] = useState<DomainFilter>('all');
+  const [domainFilter, setDomainFilter] = useState<DomainFilter>(initialDomainFilter);
   const [enrollTrack, setEnrollTrack] = useState<JlptTrack | 'All'>('All');
   const [cardIndex, setCardIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [sessionReviewedCount, setSessionReviewedCount] = useState(0);
   const [enrollMessage, setEnrollMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDomainFilter(initialDomainFilter);
+    setCardIndex(0);
+    setRevealed(false);
+  }, [initialDomainFilter]);
 
   const now = new Date();
   const fsrsSettings = sanitizeFsrsSettings(progress.fsrsSettings);

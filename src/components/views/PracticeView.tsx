@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -26,8 +26,12 @@ import { ALL_KANJI } from '../../data/kanji';
 import { READING_PASSAGES } from '../../data/reading';
 import { WRITING_PROMPTS } from '../../data/writing';
 import { checkSentenceSequence } from '../../utils/progression';
-import { splitReadableParagraphs } from '../../utils/studyLogic';
-import { playFeedbackTone, speakJapanese } from '../../utils/audio';
+import { orderOptionsDeterministically } from '../../utils/optionOrder';
+import {
+  splitReadableParagraphs,
+  validateWritingSubmission,
+} from '../../utils/studyLogic';
+import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import {
   AnimatedProgressBar,
@@ -40,7 +44,7 @@ import { StrokeTracingPad } from '../practice/StrokeTracingPad';
 interface PracticeViewProps {
   progress: LearnerProgress;
   initialCategory?: PracticeCategory;
-  onEarnPracticeXp: (xp: number, markComplete?: boolean) => void;
+  onEarnPracticeXp: (xp: number, markComplete?: boolean, questionId?: string) => void;
   onRecordSkillAttempt: (
     domain: SkillDomain,
     isCorrect: boolean,
@@ -53,6 +57,9 @@ interface PracticeViewProps {
     xpDelta?: number
   ) => void;
   onToggleKanaMastery: (kanaId: string) => void;
+  onCompleteWriting?: (promptId: string, xpDelta?: number) => void;
+  onUpdateWritingDraft?: (promptId: string, text: string) => void;
+  onToggleWritingChecklist?: (checkKey: string, checked: boolean) => void;
   onOpenKanjiCenter?: () => void;
 }
 
@@ -103,7 +110,6 @@ const CATEGORIES: {
 ];
 
 const TRACK_FILTERS: TrackFilter[] = ['All', 'Foundation', 'N5', 'N4', 'N3'];
-const KANJI_TRACK_FILTERS: ('All' | 'N5' | 'N4' | 'N3')[] = ['All', 'N5', 'N4', 'N3'];
 
 export const PracticeView: React.FC<PracticeViewProps> = ({
   progress,
@@ -112,6 +118,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   onRecordSkillAttempt,
   onRecordReadingAnswer,
   onToggleKanaMastery,
+  onCompleteWriting,
+  onUpdateWritingDraft,
+  onToggleWritingChecklist,
   onOpenKanjiCenter,
 }) => {
   const [category, setCategory] = useState<PracticeCategory>(
@@ -122,7 +131,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [studySearch, setStudySearch] = useState('');
   const [studyTopicFilter, setStudyTopicFilter] = useState<string>('All');
 
-  // Drill state (vocab / grammar / kanji / sentence)
+  // Drill state (vocab / grammar / sentence)
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [builtTiles, setBuiltTiles] = useState<number[]>([]);
@@ -143,22 +152,75 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [localReadingAnswers, setLocalReadingAnswers] = useState<Record<string, string>>({});
   const readingAnswers = progress.skillMastery?.readingAnswers ?? localReadingAnswers;
 
-  // Writing state
+  // Writing state (persisted drafts, checklist, and completed IDs)
   const [writingSubMode, setWritingSubMode] = useState<'kanji_trace' | 'composition'>(
     'kanji_trace'
   );
   const [selectedKanji, setSelectedKanji] = useState<KanjiEntry>(ALL_KANJI[0]);
   const [writingPromptId, setWritingPromptId] = useState<string>(WRITING_PROMPTS[0].id);
   const [writingStageFilter, setWritingStageFilter] = useState<'All' | 1 | 2 | 3 | 4>('All');
-  const [draftsByPromptId, setDraftsByPromptId] = useState<Record<string, string>>({});
+  const [draftsByPromptId, setDraftsByPromptId] = useState<Record<string, string>>(
+    () => ({ ...(progress.skillMastery?.writingDrafts ?? {}) })
+  );
   const [showModelAnswer, setShowModelAnswer] = useState(false);
   const [showWritingModelKana, setShowWritingModelKana] = useState(true);
   const [showGrammarKana, setShowGrammarKana] = useState(true);
-  const [checkedChecklistItems, setCheckedChecklistItems] = useState<Record<string, boolean>>({});
-  const [completedPromptIds, setCompletedPromptIds] = useState<string[]>([]);
+  const [localChecklistItems, setLocalChecklistItems] = useState<Record<string, boolean>>(
+    () => ({ ...(progress.skillMastery?.writingChecklist ?? {}) })
+  );
+  const checkedChecklistItems =
+    progress.skillMastery?.writingChecklist ?? localChecklistItems;
+  const [localCompletedPromptIds, setLocalCompletedPromptIds] = useState<string[]>([]);
+  const completedPromptIds =
+    progress.skillMastery?.writingCompletedIds ?? localCompletedPromptIds;
+  const practiceAwardedIdSet = useMemo(
+    () => new Set(progress.skillMastery?.practiceAwardedIds ?? []),
+    [progress.skillMastery?.practiceAwardedIds]
+  );
+
+  // Debounce draft persistence so typing never triggers per-keystroke cloud writes
+  const draftSaveTimerRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<{ promptId: string; text: string } | null>(null);
+
+  const flushPendingDraft = () => {
+    if (draftSaveTimerRef.current !== null) {
+      window.clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+    if (pendingDraftRef.current && onUpdateWritingDraft) {
+      const { promptId, text } = pendingDraftRef.current;
+      pendingDraftRef.current = null;
+      onUpdateWritingDraft(promptId, text);
+    }
+  };
 
   useEffect(() => {
-    if (initialCategory) {
+    return () => {
+      flushPendingDraft();
+      stopJapaneseSpeech();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-hydrate local drafts if progress object switches account/reset
+  useEffect(() => {
+    setDraftsByPromptId((prev) => {
+      const persisted = progress.skillMastery?.writingDrafts ?? {};
+      if (pendingDraftRef.current) {
+        return {
+          ...persisted,
+          [pendingDraftRef.current.promptId]: pendingDraftRef.current.text,
+        };
+      }
+      if (Object.keys(persisted).length === 0 && Object.keys(prev).length === 0) {
+        return prev;
+      }
+      return { ...persisted };
+    });
+  }, [progress.skillMastery?.writingDrafts]);
+
+  useEffect(() => {
+    if (initialCategory && initialCategory !== 'kanji') {
       setCategory(initialCategory);
     }
   }, [initialCategory]);
@@ -174,6 +236,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   }, [category, trackFilter]);
 
   const current = questions[index];
+  const orderedCurrentOptions = useMemo(
+    () =>
+      current?.options
+        ? orderOptionsDeterministically(
+            current.options,
+            `practice:${current.id}`
+          )
+        : [],
+    [current]
+  );
 
   const filteredReadingPassages = useMemo(() => {
     if (trackFilter === 'All') return READING_PASSAGES;
@@ -224,7 +296,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     const targetId = activeWritingPrompt.id;
     setDraftsByPromptId((prev) => {
       const currentDraft = prev[targetId] ?? '';
-      const resolved = typeof next === 'function' ? next(currentDraft) : next;
+      const resolved = (typeof next === 'function' ? next(currentDraft) : next).slice(
+        0,
+        2000
+      );
+      if (onUpdateWritingDraft) {
+        pendingDraftRef.current = { promptId: targetId, text: resolved };
+        if (draftSaveTimerRef.current !== null) {
+          window.clearTimeout(draftSaveTimerRef.current);
+        }
+        draftSaveTimerRef.current = window.setTimeout(() => {
+          flushPendingDraft();
+        }, 500);
+      }
       return { ...prev, [targetId]: resolved };
     });
   };
@@ -278,14 +362,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   };
 
   const handleSwitchCategory = (nextCat: PracticeCategory) => {
+    flushPendingDraft();
+    stopJapaneseSpeech();
     setCategory(nextCat);
     setShowStudyGuide(false);
     setStudySearch('');
     setStudyTopicFilter('All');
     setWritingStageFilter('All');
-    if (nextCat === 'kanji' && trackFilter === 'Foundation') {
-      setTrackFilter('All');
-    }
     resetDrillState();
   };
 
@@ -318,11 +401,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         : selectedId === current.correctOptionId;
 
     const domain: SkillDomain =
-      category === 'vocabulary'
-        ? 'vocabulary'
-        : category === 'kanji'
-          ? 'kanji'
-          : 'grammar';
+      category === 'vocabulary' ? 'vocabulary' : 'grammar';
 
     onRecordSkillAttempt(domain, isCorrect, 0);
 
@@ -330,12 +409,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       playFeedbackTone('correct');
       if (current.audioText) speakJapanese(current.audioText);
       const isLast = index + 1 >= questions.length;
-      onEarnPracticeXp(current.xpReward, isLast);
-      setSessionXp((x) => x + current.xpReward);
+      const alreadyEarned = practiceAwardedIdSet.has(current.id);
+      const awardedXp = alreadyEarned ? 0 : current.xpReward;
+      onEarnPracticeXp(current.xpReward, isLast, current.id);
+      setSessionXp((x) => x + awardedXp);
       setFeedback({
         correct: true,
         message: pickCharacterLine(CHARACTERS.ren.correctLines, index),
-        detail: current.explanation,
+        detail: alreadyEarned
+          ? `Replay complete (XP already earned) · ${current.explanation}`
+          : current.explanation,
       });
     } else {
       playFeedbackTone('encourage');
@@ -372,17 +455,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const isDrillCategory =
     category === 'vocabulary' ||
     category === 'grammar' ||
-    category === 'kanji' ||
     category === 'sentence';
 
   const supportsStudyGuide =
-    category === 'vocabulary' || category === 'grammar' || category === 'kanji';
+    category === 'vocabulary' || category === 'grammar';
 
   const keywordMatches = activeWritingPrompt.requiredKeywords.map((kw) => ({
     keyword: kw,
     present: compositionText.includes(kw),
   }));
   const matchedKeywordCount = keywordMatches.filter((k) => k.present).length;
+  const writingValidation = validateWritingSubmission(
+    compositionText,
+    activeWritingPrompt.kind
+  );
 
   return (
     <div className="space-y-6">
@@ -458,25 +544,23 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs font-bold text-[#64748B]">Level:</span>
-            {(category === 'kanji' ? KANJI_TRACK_FILTERS : TRACK_FILTERS).map(
-              (tr) => {
-                const active = trackFilter === tr;
-                return (
-                  <button
-                    key={tr}
-                    type="button"
-                    onClick={() => handleSelectTrackFilter(tr)}
-                    className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
-                      active
-                        ? 'bg-[#172033] text-white'
-                        : 'border border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
-                    }`}
-                  >
-                    {tr}
-                  </button>
-                );
-              }
-            )}
+            {TRACK_FILTERS.map((tr) => {
+              const active = trackFilter === tr;
+              return (
+                <button
+                  key={tr}
+                  type="button"
+                  onClick={() => handleSelectTrackFilter(tr)}
+                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-[#172033] text-white'
+                      : 'border border-[#DCE4F0] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#1D4ED8]'
+                  }`}
+                >
+                  {tr}
+                </button>
+              );
+            })}
           </div>
           {isDrillCategory && !showStudyGuide && (
             <span className="font-mono text-xs font-semibold text-[#64748B]">
@@ -496,7 +580,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         />
       ) : null}
 
-      {/* STUDY REFERENCE BANK (Vocab / Grammar / Kanji) */}
+      {/* STUDY REFERENCE BANK (Vocab / Grammar) */}
       {supportsStudyGuide && showStudyGuide ? (
         <section className="rounded-3xl border border-[#DCE4F0] bg-white p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF2F9] pb-4">
@@ -505,9 +589,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 Structured Curriculum Reference · {trackFilter} ·{' '}
                 {category === 'vocabulary'
                   ? `${filteredStudyVocab.length} words`
-                  : category === 'grammar'
-                    ? `${filteredStudyGrammar.length} patterns`
-                    : `${filteredKanji.length} Kanji`}
+                  : `${filteredStudyGrammar.length} patterns`}
               </p>
               <h2 className="mt-0.5 font-display text-xl font-extrabold text-[#172033]">
                 {activeMeta.label} Bank ({activeMeta.japanese})
@@ -693,70 +775,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               ))}
             </div>
           )}
-
-          {category === 'kanji' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {filteredKanji.map((k) => (
-                <div
-                  key={k.id}
-                  className="rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] p-4 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#BFDBFE] bg-white font-sans text-4xl font-bold text-[#172033]">
-                        {k.character}
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#2563EB]">
-                          {k.track} · {k.strokes} strokes
-                        </p>
-                        <h3 className="font-display text-base font-extrabold text-[#172033]">
-                          {k.meaning}
-                        </h3>
-                        <p className="text-xs text-[#475569]">
-                          <strong>On:</strong> {k.onyomi.join('・') || '—'} ·{' '}
-                          <strong>Kun:</strong> {k.kunyomi.join('・') || '—'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => speakJapanese(k.audioText)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-2.5 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-[#EFF6FF]"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Hear
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleJumpToKanjiTrace(k)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#86EFAC] bg-[#ECFDF3] px-2.5 py-1.5 text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7]"
-                      >
-                        <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                        Trace
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#475569]">
-                    <strong className="text-[#172033]">Radical cue:</strong>{' '}
-                    {k.radicalHint}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {k.compounds.map((c, i) => (
-                      <span
-                        key={i}
-                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#334155]"
-                      >
-                        <strong className="font-sans text-[#172033]">{c.word}</strong>{' '}
-                        ({c.reading}) — {c.meaning}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </section>
       ) : null}
 
@@ -812,6 +830,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   key={p.id}
                   type="button"
                   onClick={() => {
+                    stopJapaneseSpeech();
                     setReadingId(p.id);
                     setShowReadingRomaji(false);
                     setShowChallengeGlossary(false);
@@ -1002,7 +1021,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       Q{qIdx + 1}. {q.prompt}
                     </p>
                     <div className="grid gap-2.5 sm:grid-cols-2">
-                      {q.options.map((opt) => {
+                      {orderOptionsDeterministically(
+                        q.options,
+                        `reading:${activePassage.id}:${q.id}`
+                      ).map((opt) => {
                         const selected = picked === opt.id;
                         const rightOpt = opt.id === q.correctOptionId;
                         return (
@@ -1165,6 +1187,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       key={wp.id}
                       type="button"
                       onClick={() => {
+                        flushPendingDraft();
                         setWritingPromptId(wp.id);
                         setShowModelAnswer(false);
                       }}
@@ -1391,12 +1414,17 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                               <input
                                 type="checkbox"
                                 checked={isChecked}
-                                onChange={(e) =>
-                                  setCheckedChecklistItems((prev) => ({
-                                    ...prev,
-                                    [checkKey]: e.target.checked,
-                                  }))
-                                }
+                                onChange={(e) => {
+                                  const nextChecked = e.target.checked;
+                                  if (onToggleWritingChecklist) {
+                                    onToggleWritingChecklist(checkKey, nextChecked);
+                                  } else {
+                                    setLocalChecklistItems((prev) => ({
+                                      ...prev,
+                                      [checkKey]: nextChecked,
+                                    }));
+                                  }
+                                }}
                                 className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB]"
                               />
                               <span className={isChecked ? 'line-through text-[#64748B]' : ''}>
@@ -1450,22 +1478,32 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <button
                     type="button"
                     disabled={
-                      compositionText.trim().length < 6 ||
+                      !writingValidation.valid ||
                       completedPromptIds.includes(activeWritingPrompt.id)
                     }
                     onClick={() => {
-                      if (completedPromptIds.includes(activeWritingPrompt.id)) return;
+                      if (
+                        !writingValidation.valid ||
+                        completedPromptIds.includes(activeWritingPrompt.id)
+                      ) {
+                        return;
+                      }
+                      flushPendingDraft();
                       playFeedbackTone('celebrate');
-                      setCompletedPromptIds((prev) => [
-                        ...prev,
-                        activeWritingPrompt.id,
-                      ]);
-                      onRecordSkillAttempt('writing', true, 25);
+                      if (onCompleteWriting) {
+                        onCompleteWriting(activeWritingPrompt.id, 25);
+                      } else {
+                        setLocalCompletedPromptIds((prev) => [
+                          ...prev,
+                          activeWritingPrompt.id,
+                        ]);
+                        onRecordSkillAttempt('writing', true, 25);
+                      }
                     }}
                     className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 py-2 font-display text-xs font-bold whitespace-nowrap ${
                       completedPromptIds.includes(activeWritingPrompt.id)
                         ? 'border-2 border-[#86EFAC] bg-[#ECFDF3] text-[#15803D]'
-                        : compositionText.trim().length >= 6
+                        : writingValidation.valid
                           ? 'btn-tactile-matcha'
                           : 'bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed'
                     }`}
@@ -1478,8 +1516,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     </span>
                   </button>
                 </div>
-                <p className="text-[11px] text-[#64748B]">
-                  Note: Write at least 6 characters to log your entry. Drafts and completion badges stay in this session, while your XP and Writing mastery stats save automatically.
+                <p
+                  className={`text-[11px] ${
+                    !completedPromptIds.includes(activeWritingPrompt.id) &&
+                    compositionText.trim().length > 0 &&
+                    !writingValidation.valid
+                      ? 'font-semibold text-[#B45309]'
+                      : 'text-[#64748B]'
+                  }`}
+                >
+                  {completedPromptIds.includes(activeWritingPrompt.id)
+                    ? 'Entry completed and saved automatically with your drafts and checklist.'
+                    : !writingValidation.valid && writingValidation.reason
+                      ? writingValidation.reason
+                      : `Japanese input check passed (${writingValidation.japaneseCharCount} Japanese chars). Drafts, checklists, and completion badges save automatically — this checks script presence and length, not grammar.`}
                 </p>
 
                 {showModelAnswer && (
@@ -1763,7 +1813,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 </div>
               ) : (
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                  {(current.options ?? []).map((opt) => {
+                  {orderedCurrentOptions.map((opt) => {
                     const isSelected = selectedId === opt.id;
                     const showCorrect =
                       feedback?.correct && opt.id === current.correctOptionId;

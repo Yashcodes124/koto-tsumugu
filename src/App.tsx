@@ -9,6 +9,7 @@ import type {
   LessonDefinition,
   PracticeCategory,
   ReviewContentType,
+  ReviewProgressEntry,
   ReviewRatingInt,
 } from './types/adventure';
 import type { JlptMockRecord, SkillDomain } from './types/curriculum';
@@ -23,9 +24,11 @@ import type {
 } from './types/auth';
 import {
   clearGuestLocalProgress,
+  clearUserCache,
   guestProgressRepository,
   loadProgressSync,
   RepositoryError,
+  saveUserCacheSync,
   SupabaseProgressRepository,
 } from './services/progressRepository';
 import {
@@ -50,9 +53,12 @@ import {
   recordReviewResult,
   recordSkillAttempt,
   recordSpeakingCompletion,
+  recordWritingCompletion,
   setDailyKanjiTarget,
   toggleKanaMastery,
   updateFsrsSettings,
+  updateWritingChecklist,
+  updateWritingDraft,
 } from './utils/progression';
 import {
   hasMeaningfulProgress,
@@ -85,6 +91,9 @@ export default function App() {
   );
   const [practiceInitialCategory, setPracticeInitialCategory] =
     useState<PracticeCategory>('kana');
+  const [reviewInitialDomain, setReviewInitialDomain] = useState<
+    'all' | ReviewContentType
+  >('all');
 
   // Supabase auth & cloud synchronization state
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
@@ -284,15 +293,39 @@ export default function App() {
     };
   }, [hydrateAuthenticatedSession]);
 
+  const collectChangedReviewEntries = (
+    prev: LearnerProgress,
+    next: LearnerProgress
+  ): ReviewProgressEntry[] => {
+    const changed: ReviewProgressEntry[] = [];
+    for (const [id, entry] of Object.entries(next.reviewEntries)) {
+      if (prev.reviewEntries[id] !== entry) {
+        changed.push(entry);
+      }
+    }
+    return changed;
+  };
+
   /**
    * Persists a progress update to either localStorage (guest) or Supabase
    * (authenticated & hydrated), keeping UI responsive while surfacing any
    * sync error or expired session non-destructively.
+   *
+   * - Ordinary progress updates save ONLY `learner_progress` (plus any newly
+   *   enrolled/modified `review_cards` rows) — never bulk-upserting every card.
+   * - Review actions run the atomic `record_review_attempt` RPC first (updating
+   *   `review_cards` + inserting 1 `review_logs` row), then update the snapshot.
+   * - Authenticated offline fallbacks write strictly to a user-scoped cache key,
+   *   never to `GUEST_STORAGE_KEY`.
    */
   const persistProgressUpdate = useCallback(
     async (
       nextProgress: LearnerProgress,
-      reviewLog?: { itemId: string; rating: ReviewRatingInt }
+      options?: {
+        reviewLog?: { itemId: string; rating: ReviewRatingInt };
+        changedCards?: ReviewProgressEntry[];
+        fullSync?: boolean;
+      }
     ) => {
       if (
         authUser &&
@@ -302,18 +335,30 @@ export default function App() {
         setSyncStatus('syncing');
         setSyncError(null);
         try {
-          await cloudRepoRef.current.save(nextProgress);
-          if (reviewLog && nextProgress.reviewEntries[reviewLog.itemId]) {
+          if (options?.fullSync) {
+            await cloudRepoRef.current.save(nextProgress);
+          } else if (
+            options?.reviewLog &&
+            nextProgress.reviewEntries[options.reviewLog.itemId]
+          ) {
+            // Atomic RPC updates review_cards + inserts 1 review_logs row exactly once
             await cloudRepoRef.current.recordReviewLog(
-              reviewLog.itemId,
-              reviewLog.rating,
-              nextProgress.reviewEntries[reviewLog.itemId]
+              options.reviewLog.itemId,
+              options.reviewLog.rating,
+              nextProgress.reviewEntries[options.reviewLog.itemId]
             );
+            // Update snapshot without re-upserting review_cards
+            await cloudRepoRef.current.saveSnapshot(nextProgress);
+          } else {
+            await cloudRepoRef.current.saveSnapshot(nextProgress);
+            if (options?.changedCards && options.changedCards.length > 0) {
+              await cloudRepoRef.current.upsertReviewCards(options.changedCards);
+            }
           }
           setSyncStatus('synced');
         } catch (err) {
-          // Keep safe copy locally if cloud write fails so zero learning progress is lost
-          await guestProgressRepository.save(nextProgress);
+          // Isolate failed cloud writes under the authenticated user's own cache key
+          saveUserCacheSync(authUser.id, nextProgress);
           handleRepositoryError(err);
         }
       } else if (!authUser) {
@@ -399,7 +444,17 @@ export default function App() {
 
   const handleSelectTab = (tab: AppTab) => {
     setActiveLesson(null);
+    if (tab === 'review') {
+      setReviewInitialDomain('all');
+    }
     setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenKanjiReview = () => {
+    setActiveLesson(null);
+    setReviewInitialDomain('kanji');
+    setActiveTab('review');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -420,8 +475,9 @@ export default function App() {
       correctCount,
       totalCount
     );
+    const changedCards = collectChangedReviewEntries(progress, result.progress);
     setProgress(result.progress);
-    void persistProgressUpdate(result.progress);
+    void persistProgressUpdate(result.progress, { changedCards });
     return {
       xpEarned: result.xpEarned,
       accuracy: result.accuracy,
@@ -430,22 +486,32 @@ export default function App() {
     };
   };
 
-  const handleEarnPracticeXp = (xp: number, markComplete = false) => {
-    const updated = recordPracticeReward(progress, xp, markComplete).progress;
+  const handleEarnPracticeXp = (
+    xp: number,
+    markComplete = false,
+    questionId?: string
+  ) => {
+    const updated = recordPracticeReward(
+      progress,
+      xp,
+      markComplete,
+      questionId
+    ).progress;
     setProgress(updated);
     void persistProgressUpdate(updated);
   };
 
-  const handleCompleteSpeaking = (xp: number) => {
-    const updated = recordSpeakingCompletion(progress, xp).progress;
-    setProgress(updated);
-    void persistProgressUpdate(updated);
+  const handleCompleteSpeaking = (xp: number, scenarioId?: string) => {
+    const res = recordSpeakingCompletion(progress, xp, scenarioId);
+    if (!res.awarded) return;
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
   };
 
   const handleRecordReview = (itemId: string, rating: ReviewRatingInt) => {
     const updated = recordReviewResult(progress, itemId, rating);
     setProgress(updated);
-    void persistProgressUpdate(updated, { itemId, rating });
+    void persistProgressUpdate(updated, { reviewLog: { itemId, rating } });
   };
 
   const handleUpdateFsrsSettings = (settings: Partial<FsrsUserSettings>) => {
@@ -466,8 +532,9 @@ export default function App() {
       count
     );
     if (addedCount > 0) {
+      const changedCards = collectChangedReviewEntries(progress, updated);
       setProgress(updated);
-      void persistProgressUpdate(updated);
+      void persistProgressUpdate(updated, { changedCards });
     }
     return addedCount;
   };
@@ -486,6 +553,35 @@ export default function App() {
     setProgress(updated);
     void persistProgressUpdate(updated);
   };
+
+  const handleCompleteWriting = (promptId: string, xpDelta = 25) => {
+    const res = recordWritingCompletion(progress, promptId, xpDelta);
+    if (!res.awarded) return;
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
+  };
+
+  const handleUpdateWritingDraft = useCallback(
+    (promptId: string, text: string) => {
+      setProgress((prev) => {
+        const updated = updateWritingDraft(prev, promptId, text);
+        void persistProgressUpdate(updated);
+        return updated;
+      });
+    },
+    [persistProgressUpdate]
+  );
+
+  const handleToggleWritingChecklist = useCallback(
+    (checkKey: string, checked: boolean) => {
+      setProgress((prev) => {
+        const updated = updateWritingChecklist(prev, checkKey, checked);
+        void persistProgressUpdate(updated);
+        return updated;
+      });
+    },
+    [persistProgressUpdate]
+  );
 
   const handleRecordReadingAnswer = (
     questionId: string,
@@ -525,8 +621,9 @@ export default function App() {
 
   const handleToggleKanaMastery = (kanaId: string) => {
     const updated = toggleKanaMastery(progress, kanaId).progress;
+    const changedCards = collectChangedReviewEntries(progress, updated);
     setProgress(updated);
-    void persistProgressUpdate(updated);
+    void persistProgressUpdate(updated, { changedCards });
   };
 
   const handleCompleteJlptMock = (record: JlptMockRecord, xpDelta: number) => {
@@ -538,16 +635,17 @@ export default function App() {
   const handleRecordKanjiAttempt = (
     kanjiId: string,
     isCorrect: boolean,
-    options?: { traced?: boolean; xpDelta?: number }
+    options?: {
+      traced?: boolean;
+      xpDelta?: number;
+      source?: 'study' | 'drill' | 'trace' | 'assessment';
+    }
   ) => {
-    const updated = recordKanjiStudyAttempt(
-      progress,
-      kanjiId,
-      isCorrect,
-      options
-    ).progress;
-    setProgress(updated);
-    void persistProgressUpdate(updated);
+    const res = recordKanjiStudyAttempt(progress, kanjiId, isCorrect, options);
+    if (!res.awarded) return;
+    const changedCards = collectChangedReviewEntries(progress, res.progress);
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress, { changedCards });
   };
 
   const handleSetDailyKanjiTarget = (target: number) => {
@@ -587,6 +685,7 @@ export default function App() {
       void cloudRepoRef.current
         .reset()
         .then((fresh) => {
+          clearUserCache(authUser.id);
           setProgress(fresh);
           setSyncStatus('synced');
         })
@@ -639,7 +738,7 @@ export default function App() {
 
   const handleManualSync = async () => {
     if (!authUser || !cloudRepoRef.current) return;
-    await persistProgressUpdate(progress);
+    await persistProgressUpdate(progress, { fullSync: true });
   };
 
   return (
@@ -707,6 +806,7 @@ export default function App() {
                   onRecordKanjiAttempt={handleRecordKanjiAttempt}
                   onSetDailyTarget={handleSetDailyKanjiTarget}
                   onRecordAssessment={handleRecordKanjiAssessment}
+                  onOpenKanjiReview={handleOpenKanjiReview}
                 />
               ) : null}
 
@@ -718,6 +818,9 @@ export default function App() {
                   onRecordSkillAttempt={handleRecordSkillAttempt}
                   onRecordReadingAnswer={handleRecordReadingAnswer}
                   onToggleKanaMastery={handleToggleKanaMastery}
+                  onCompleteWriting={handleCompleteWriting}
+                  onUpdateWritingDraft={handleUpdateWritingDraft}
+                  onToggleWritingChecklist={handleToggleWritingChecklist}
                   onOpenKanjiCenter={() => handleSelectTab('kanji')}
                 />
               ) : null}
@@ -734,6 +837,7 @@ export default function App() {
               {activeTab === 'review' ? (
                 <ReviewView
                   progress={progress}
+                  initialDomainFilter={reviewInitialDomain}
                   onRecordReview={handleRecordReview}
                   onUpdateFsrsSettings={handleUpdateFsrsSettings}
                   onEnrollDomain={handleEnrollReviewDomain}
