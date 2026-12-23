@@ -38,10 +38,14 @@ import {
   enrollDomainItems,
   recordJlptMockResult,
   recordLessonCompletion,
+  recordListeningClipAnswer,
+  recordReadingQuestionAnswer,
   recordReviewResult,
   recordSkillAttempt,
   toggleKanaMastery,
 } from '../utils/progression';
+import { buildKanjiQuizQuestions } from '../utils/kanjiEngine';
+import { splitReadableParagraphs } from '../utils/studyLogic';
 import {
   hasMeaningfulProgress,
   mergeLearnerProgress,
@@ -177,7 +181,7 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').length, 16);
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N4').length, 21);
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N3').length, 3);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
   assert.equal(WRITING_PROMPTS.length, 39);
   assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'Foundation').length, 1);
   assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N5').length, 12);
@@ -1238,7 +1242,7 @@ test('Phase 6E N4 Listening expansion preserves existing dialogues, verifies aud
   assert.equal(ALL_KANJI.length, 235);
   assert.equal(READING_PASSAGES.length, 37);
   assert.equal(WRITING_PROMPTS.length, 39);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
   assert.equal(JLPT_MOCK_EXAMS.length, 3);
   assert.equal(PRACTICE_QUESTIONS.length, 658);
   assert.equal(REVIEW_CATALOG_MAP.size, 886);
@@ -1333,7 +1337,7 @@ test('Phase 6F N4 Writing expansion preserves existing prompts, fixes experienti
   assert.equal(ALL_KANJI.length, 235);
   assert.equal(READING_PASSAGES.length, 37);
   assert.equal(LISTENING_DIALOGUES.length, 43);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 9);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
   assert.equal(JLPT_MOCK_EXAMS.length, 3);
   assert.equal(PRACTICE_QUESTIONS.length, 658);
   assert.equal(REVIEW_CATALOG_MAP.size, 886);
@@ -1402,4 +1406,135 @@ test('Phase 6F N4 Writing expansion preserves existing prompts, fixes experienti
   assert.ok(travelCmp && travelCmp.modelJapanese.includes('より') && travelCmp.modelJapanese.includes('ほうが'));
   assert.ok(studyCmp && studyCmp.modelJapanese.includes('より') && studyCmp.modelJapanese.includes('ことにしています'));
   assert.ok(diary && diary.kind === 'diary' && diary.modelJapanese.includes('ようになった'));
+});
+
+test('Milestone 1 N4 Speaking expansion, distractor diversity, Kanji compound uniqueness, and Reading/Listening persistence', () => {
+  // 1. Speaking counts & preserved IDs
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'Foundation').length, 3);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N5').length, 1);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N4').length, 8);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N3').length, 3);
+
+  const scenarioIds = new Set<string>();
+  const turnIds = new Set<string>();
+  for (const s of PRACTICAL_SPEAKING_SCENARIOS) {
+    assert.ok(!scenarioIds.has(s.id), `Duplicate speaking scenario ID ${s.id}`);
+    scenarioIds.add(s.id);
+    for (const t of s.turns) {
+      assert.ok(!turnIds.has(t.id), `Duplicate speaking turn ID ${t.id}`);
+      turnIds.add(t.id);
+      assert.ok(t.japanese && t.romaji && t.english && t.audioText);
+      assert.ok(!t.japanese.includes('ご飯') && !t.japanese.includes('隣'), `Orthography violation on ${t.id}`);
+      const naturalCount = t.choices.filter((c) => c.isNatural).length;
+      assert.equal(naturalCount, 1, `Turn ${t.id} must have exactly 1 natural choice`);
+      for (const c of t.choices) {
+        assert.ok(!c.japanese.includes('ご飯') && !c.japanese.includes('隣'), `Orthography violation on ${t.id}:${c.id}`);
+        assert.ok(c.romaji.trim() && c.english.trim() && c.feedback.trim());
+      }
+    }
+  }
+
+  for (const preserved of ['speak-travel', 'speak-university']) {
+    assert.ok(scenarioIds.has(preserved), `Missing preserved N4 scenario ${preserved}`);
+  }
+
+  const newN4Ids = [
+    'speak-n4-weekend-plans',
+    'speak-n4-parttime-shift',
+    'speak-n4-clarify-clinic',
+    'speak-n4-station-change',
+    'speak-n4-gift-decision',
+    'speak-n4-forgotten-bag',
+  ];
+  const naturalPos = { a: 0, b: 0 };
+  for (const id of newN4Ids) {
+    const sc = PRACTICAL_SPEAKING_SCENARIOS.find((s) => s.id === id);
+    assert.ok(sc && sc.level === 'N4', `Missing new N4 scenario ${id}`);
+    assert.equal(sc.turns.length, 3, `Expected 3 turns in ${id}`);
+    for (const t of sc.turns) {
+      const winner = t.choices.find((c) => c.isNatural);
+      assert.ok(winner && (winner.id === 'a' || winner.id === 'b'));
+      naturalPos[winner.id] += 1;
+    }
+  }
+  // Ensure learners cannot simply always click option 'a' on new N4 scenarios
+  assert.ok(naturalPos.a >= 6 && naturalPos.b >= 4, `Expected balanced a/b natural positions, got ${JSON.stringify(naturalPos)}`);
+
+  // Unchanged curriculum/practice/review counts
+  assert.equal(ALL_VOCABULARY.length, 306);
+  assert.equal(ALL_GRAMMAR.length, 81);
+  assert.equal(ALL_KANJI.length, 235);
+  assert.equal(READING_PASSAGES.length, 37);
+  assert.equal(LISTENING_DIALOGUES.length, 43);
+  assert.equal(WRITING_PROMPTS.length, 39);
+  assert.equal(JLPT_MOCK_EXAMS.length, 3);
+  assert.equal(PRACTICE_QUESTIONS.length, 658);
+  assert.equal(REVIEW_CATALOG_MAP.size, 886);
+
+  // 2. Vocab distractor topic diversity (all 145 N4 drills have 4 unique topics across options)
+  const n4VocabDrills = PRACTICE_QUESTIONS.filter((q) => q.category === 'vocabulary' && q.track === 'N4');
+  assert.equal(n4VocabDrills.length, 145);
+  for (const q of n4VocabDrills) {
+    const topics = q.options!.map((o) => o.sublabel);
+    assert.equal(
+      new Set(topics).size,
+      4,
+      `Expected 4 distinct topics in ${q.id}, got ${JSON.stringify(topics)}`
+    );
+  }
+
+  // 3. Kanji compound_matching duplicate-option guard across all levels
+  for (const level of ['N5', 'N4', 'N3'] as const) {
+    const pool = ALL_KANJI.filter((k) => k.track === level);
+    for (let seed = 1; seed <= 15; seed += 1) {
+      const qs = buildKanjiQuizQuestions('compound_matching', pool, 10, seed * 31);
+      for (const q of qs) {
+        const labels = q.options.map((o) => o.label.trim().toLowerCase());
+        assert.equal(
+          new Set(labels).size,
+          4,
+          `Duplicate compound_matching option in ${level} seed ${seed}: ${JSON.stringify(labels)}`
+        );
+      }
+    }
+  }
+
+  // 4. Multi-paragraph Reading translation/romaji splitting
+  const sampleMulti = getReadingByTrack('N4').find((p) => p.id === 'read-n4-museum-notice');
+  assert.ok(sampleMulti && sampleMulti.englishTranslation);
+  const enParas = splitReadableParagraphs(sampleMulti.englishTranslation!, sampleMulti.paragraphs.length);
+  const roParas = splitReadableParagraphs(sampleMulti.romajiSummary, sampleMulti.paragraphs.length);
+  assert.ok(enParas.length >= 2, `Expected multi-paragraph English split, got ${enParas.length}`);
+  assert.ok(roParas.length >= 2, `Expected multi-paragraph Romaji split, got ${roParas.length}`);
+
+  // 5. Idempotent Reading & Listening persistence + sanitization + merge
+  const starter = createInitialProgress('2026-12-23');
+  const r1 = recordReadingQuestionAnswer(starter, 'rq-n4-museum-1', 'b', true, 20);
+  assert.equal(r1.recorded, true);
+  assert.equal(r1.progress.xp, 20);
+  assert.equal(r1.progress.skillMastery?.readingAnswers?.['rq-n4-museum-1'], 'b');
+  const rDup = recordReadingQuestionAnswer(r1.progress, 'rq-n4-museum-1', 'a', false, 5);
+  assert.equal(rDup.recorded, false);
+  assert.equal(rDup.progress.xp, 20);
+
+  const l1 = recordListeningClipAnswer(r1.progress, 'ld-n4-1', 'b', true, 15);
+  assert.equal(l1.recorded, true);
+  assert.equal(l1.progress.xp, 35);
+  assert.equal(l1.progress.skillMastery?.listeningAnswers?.['ld-n4-1'], 'b');
+  const lDup = recordListeningClipAnswer(l1.progress, 'ld-n4-1', 'a', false, 5);
+  assert.equal(lDup.recorded, false);
+  assert.equal(lDup.progress.xp, 35);
+
+  const sanitized = sanitizeProgressPayload(JSON.parse(JSON.stringify(l1.progress)));
+  assert.equal(sanitized.skillMastery?.readingAnswers?.['rq-n4-museum-1'], 'b');
+  assert.equal(sanitized.skillMastery?.listeningAnswers?.['ld-n4-1'], 'b');
+  assert.equal(hasMeaningfulProgress({ ...createInitialProgress('2026-12-23'), skillMastery: { ...createInitialProgress('2026-12-23').skillMastery!, readingAnswers: { 'rq-1': 'a' } } }), true);
+
+  const merged = mergeLearnerProgress(
+    r1.progress,
+    recordListeningClipAnswer(createInitialProgress('2026-12-23'), 'ld-n4-2', 'c', true, 15).progress
+  );
+  assert.equal(merged.skillMastery?.readingAnswers?.['rq-n4-museum-1'], 'b');
+  assert.equal(merged.skillMastery?.listeningAnswers?.['ld-n4-2'], 'c');
 });

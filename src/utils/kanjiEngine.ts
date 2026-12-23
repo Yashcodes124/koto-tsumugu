@@ -255,6 +255,29 @@ function pickDistractors<T>(
   return seededShuffle(candidates, rand).slice(0, count);
 }
 
+function pickUniqueDistractors<T>(
+  all: T[],
+  excludePredicate: (item: T) => boolean,
+  getKey: (item: T) => string,
+  count: number,
+  rand: () => number
+): T[] {
+  const candidates = seededShuffle(
+    all.filter((item) => !excludePredicate(item)),
+    rand
+  );
+  const seenKeys = new Set<string>();
+  const picked: T[] = [];
+  for (const item of candidates) {
+    const key = getKey(item).trim().toLowerCase();
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    picked.push(item);
+    if (picked.length >= count) break;
+  }
+  return picked;
+}
+
 function buildQuestionForMode(
   mode: Exclude<KanjiActivityMode, 'timed_challenge' | 'level_assessment'>,
   target: KanjiEntry,
@@ -265,9 +288,10 @@ function buildQuestionForMode(
   const fallbackPool = distractorPool.length >= 6 ? distractorPool : ALL_KANJI;
 
   if (mode === 'char_recognition') {
-    const others = pickDistractors(
+    const others = pickUniqueDistractors(
       fallbackPool,
       (k) => k.id === target.id || k.meaning === target.meaning,
+      (k) => k.character,
       3,
       rand
     );
@@ -293,9 +317,10 @@ function buildQuestionForMode(
   }
 
   if (mode === 'meaning_recognition') {
-    const others = pickDistractors(
+    const others = pickUniqueDistractors(
       fallbackPool,
       (k) => k.id === target.id || k.meaning === target.meaning,
+      (k) => k.meaning,
       3,
       rand
     );
@@ -322,9 +347,10 @@ function buildQuestionForMode(
 
   if (mode === 'reading_recognition') {
     const targetReading = formatPrimaryReading(target);
-    const others = pickDistractors(
+    const others = pickUniqueDistractors(
       fallbackPool,
       (k) => k.id === target.id || formatPrimaryReading(k) === targetReading,
+      (k) => formatPrimaryReading(k),
       3,
       rand
     );
@@ -353,13 +379,14 @@ function buildQuestionForMode(
     const correctReading = askOnyomi ? target.onyomi[0] : target.kunyomi[0];
     const readingLabel = askOnyomi ? 'On’yomi (Chinese-origin reading)' : 'Kun’yomi (native Japanese reading)';
 
-    const distractors = pickDistractors(
+    const distractors = pickUniqueDistractors(
       fallbackPool,
       (k) => {
         if (k.id === target.id) return true;
         const val = askOnyomi ? k.onyomi[0] : k.kunyomi[0];
         return !val || val === correctReading;
       },
+      (k) => (askOnyomi ? k.onyomi[0] : k.kunyomi[0]) ?? '',
       3,
       rand
     );
@@ -395,12 +422,15 @@ function buildQuestionForMode(
 
   if (mode === 'compound_matching') {
     const primaryCompound = target.compounds[0];
-    const others = pickDistractors(
+    const others = pickUniqueDistractors(
       fallbackPool,
       (k) =>
         k.id === target.id ||
         !k.compounds[0] ||
-        k.compounds[0].meaning === primaryCompound.meaning,
+        k.compounds[0].meaning.trim().toLowerCase() ===
+          primaryCompound.meaning.trim().toLowerCase() ||
+        k.compounds[0].word === primaryCompound.word,
+      (k) => k.compounds[0]?.meaning ?? '',
       3,
       rand
     );

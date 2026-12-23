@@ -9,7 +9,7 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import type { JlptTrack } from '../../types/adventure';
+import type { JlptTrack, LearnerProgress } from '../../types/adventure';
 import type { ListeningDifficulty, SkillDomain } from '../../types/curriculum';
 import { CHARACTERS } from '../../data/characters';
 import {
@@ -23,9 +23,16 @@ import { CompanionAvatar } from '../character/CompanionAvatar';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
 
 interface SpeakingViewProps {
+  progress?: LearnerProgress;
   onCompleteSpeaking: (xp: number) => void;
   onRecordSkillAttempt: (
     domain: SkillDomain,
+    isCorrect: boolean,
+    xpDelta?: number
+  ) => void;
+  onRecordListeningAnswer?: (
+    clipId: string,
+    optionId: string,
     isCorrect: boolean,
     xpDelta?: number
   ) => void;
@@ -37,8 +44,10 @@ type LevelFilter = 'All' | JlptTrack;
 const LEVEL_FILTERS: LevelFilter[] = ['All', 'Foundation', 'N5', 'N4', 'N3'];
 
 export const SpeakingView: React.FC<SpeakingViewProps> = ({
+  progress,
   onCompleteSpeaking,
   onRecordSkillAttempt,
+  onRecordListeningAnswer,
 }) => {
   const [mode, setMode] = useState<SpeakingMode>('conversations');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('All');
@@ -59,7 +68,8 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
 
   // Listening state
   const [listenIdx, setListenIdx] = useState(0);
-  const [listenAnswers, setListenAnswers] = useState<Record<string, string>>({});
+  const [localListenAnswers, setLocalListenAnswers] = useState<Record<string, string>>({});
+  const listenAnswers = progress?.skillMastery?.listeningAnswers ?? localListenAnswers;
   const [listenRevealedById, setListenRevealedById] = useState<Record<string, boolean>>({});
   const [listenPracticeMode, setListenPracticeMode] = useState<'challenge' | 'study'>('challenge');
   const [listenTierFilter, setListenTierFilter] = useState<'All' | ListeningDifficulty>('All');
@@ -162,15 +172,15 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
 
   const handleSelectListeningAnswer = (clipId: string, optionId: string, isRight: boolean) => {
     if (listenAnswers[clipId]) return;
-    setListenAnswers((prev) => ({ ...prev, [clipId]: optionId }));
-    setListenRevealedById((prev) => ({ ...prev, [clipId]: true }));
-    if (isRight) {
-      playFeedbackTone('correct');
-      onRecordSkillAttempt('listening', true, 15);
+    const xpDelta = isRight ? 15 : 5;
+    if (onRecordListeningAnswer) {
+      onRecordListeningAnswer(clipId, optionId, isRight, xpDelta);
     } else {
-      playFeedbackTone('encourage');
-      onRecordSkillAttempt('listening', false, 5);
+      setLocalListenAnswers((prev) => ({ ...prev, [clipId]: optionId }));
+      onRecordSkillAttempt('listening', isRight, xpDelta);
     }
+    setListenRevealedById((prev) => ({ ...prev, [clipId]: true }));
+    playFeedbackTone(isRight ? 'correct' : 'encourage');
   };
 
   const handleChooseReply = (choiceId: string) => {
@@ -309,7 +319,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
             className="space-y-5"
           >
             {/* Scenario Picker */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredScenarios.map((sc) => {
                 const active = sc.id === scenario.id;
                 return (
@@ -317,7 +327,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     key={sc.id}
                     type="button"
                     onClick={() => handleSelectScenario(sc.id)}
-                    className={`flex items-center gap-3.5 rounded-2xl border-2 p-3.5 text-left transition-colors ${
+                    className={`flex w-full min-w-0 items-center gap-3.5 rounded-2xl border-2 p-3.5 text-left transition-colors ${
                       active
                         ? 'border-[#16A34A] bg-[#ECFDF3]'
                         : 'border-[#DCE4F0] bg-white hover:border-[#94A3B8]'
@@ -328,11 +338,11 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                       mood="happy"
                       size="sm"
                     />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#64748B]">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-[#64748B]">
                         {sc.level} · {sc.japaneseTitle}
                       </p>
-                      <p className="truncate font-display text-sm font-bold text-[#172033]">
+                      <p className="line-clamp-2 font-display text-sm font-bold leading-snug text-[#172033]">
                         {sc.title}
                       </p>
                     </div>
@@ -395,7 +405,8 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-[#1D4ED8]">
-                        {partner.name} ({partner.japaneseName}) says:
+                        {(CHARACTERS[turn.speaker] ?? partner).name} (
+                        {(CHARACTERS[turn.speaker] ?? partner).japaneseName}) says:
                       </p>
                       <p className="mt-1 font-sans text-xl font-bold text-[#172033]">
                         {turn.japanese}

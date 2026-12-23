@@ -44,7 +44,9 @@ import {
   recordKanjiAssessmentResult,
   recordKanjiStudyAttempt,
   recordLessonCompletion,
+  recordListeningClipAnswer,
   recordPracticeReward,
+  recordReadingQuestionAnswer,
   recordReviewResult,
   recordSkillAttempt,
   recordSpeakingCompletion,
@@ -485,6 +487,42 @@ export default function App() {
     void persistProgressUpdate(updated);
   };
 
+  const handleRecordReadingAnswer = (
+    questionId: string,
+    optionId: string,
+    isCorrect: boolean,
+    xpDelta = 0
+  ) => {
+    const res = recordReadingQuestionAnswer(
+      progress,
+      questionId,
+      optionId,
+      isCorrect,
+      xpDelta
+    );
+    if (!res.recorded) return;
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
+  };
+
+  const handleRecordListeningAnswer = (
+    clipId: string,
+    optionId: string,
+    isCorrect: boolean,
+    xpDelta = 0
+  ) => {
+    const res = recordListeningClipAnswer(
+      progress,
+      clipId,
+      optionId,
+      isCorrect,
+      xpDelta
+    );
+    if (!res.recorded) return;
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
+  };
+
   const handleToggleKanaMastery = (kanaId: string) => {
     const updated = toggleKanaMastery(progress, kanaId).progress;
     setProgress(updated);
@@ -678,6 +716,7 @@ export default function App() {
                   initialCategory={practiceInitialCategory}
                   onEarnPracticeXp={handleEarnPracticeXp}
                   onRecordSkillAttempt={handleRecordSkillAttempt}
+                  onRecordReadingAnswer={handleRecordReadingAnswer}
                   onToggleKanaMastery={handleToggleKanaMastery}
                   onOpenKanjiCenter={() => handleSelectTab('kanji')}
                 />
@@ -685,8 +724,10 @@ export default function App() {
 
               {activeTab === 'speaking' ? (
                 <SpeakingView
+                  progress={progress}
                   onCompleteSpeaking={handleCompleteSpeaking}
                   onRecordSkillAttempt={handleRecordSkillAttempt}
+                  onRecordListeningAnswer={handleRecordListeningAnswer}
                 />
               ) : null}
 

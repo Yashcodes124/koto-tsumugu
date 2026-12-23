@@ -181,3 +181,59 @@ export function summarizeArchiveProgress(lessons: CuratedLesson[]): {
     averageProgress: Math.round(totalProgress / lessons.length),
   };
 }
+
+/**
+ * Formats dense single-block Reading translations or romaji summaries into
+ * scannable paragraphs. Respects explicit newlines when present, otherwise
+ * splits on sentence boundaries and groups sentences cleanly.
+ */
+export function splitReadableParagraphs(
+  text: string,
+  targetParagraphCount = 1
+): string[] {
+  const cleaned = text.trim();
+  if (!cleaned) return [];
+
+  if (cleaned.includes('\n')) {
+    return cleaned
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+
+  if (targetParagraphCount <= 1) {
+    return [cleaned];
+  }
+
+  // Split on sentence-ending punctuation followed by whitespace (avoiding Mr./No./e.g.)
+  const sentences = cleaned
+    .split(/(?<=[.!?]["”’」]?)\s+(?=[A-Z"“'‘「])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (sentences.length <= 1) {
+    return [cleaned];
+  }
+
+  if (sentences.length === targetParagraphCount) {
+    return sentences;
+  }
+
+  // Distribute sentences evenly across min(targetParagraphCount, ceil(len/2)) paragraphs
+  const buckets = Math.min(targetParagraphCount, Math.ceil(sentences.length / 2));
+  if (buckets <= 1) {
+    return [cleaned];
+  }
+
+  const grouped: string[] = [];
+  let cursor = 0;
+  for (let i = 0; i < buckets; i += 1) {
+    const remainingSentences = sentences.length - cursor;
+    const remainingBuckets = buckets - i;
+    const take = Math.ceil(remainingSentences / remainingBuckets);
+    grouped.push(sentences.slice(cursor, cursor + take).join(' '));
+    cursor += take;
+  }
+  return grouped;
+}
+

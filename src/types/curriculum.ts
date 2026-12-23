@@ -300,4 +300,8 @@ export interface SkillMasteryData {
   dailyKanjiDate?: string;
   dailyKanjiIds?: string[];
   kanjiAssessmentsPassed?: Partial<Record<'N5' | 'N4' | 'N3', number>>;
+  /** Persisted per-question Reading comprehension answers (backward-compatible JSONB) */
+  readingAnswers?: Record<string, string>;
+  /** Persisted per-clip Listening comprehension answers (backward-compatible JSONB) */
+  listeningAnswers?: Record<string, string>;
 }

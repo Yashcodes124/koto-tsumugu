@@ -22,13 +22,27 @@ function pickUniqueVocabDistractors(
   );
   const candidates = [...sameTrack, ...crossTrack];
   const seenEnglish = new Set<string>([entry.english.trim().toLowerCase()]);
+  const seenTopics = new Set<string>([entry.topic.trim().toLowerCase()]);
   const picked: VocabEntry[] = [];
 
   if (candidates.length === 0) return picked;
 
-  const stride = Math.max(1, sameTrack.length >= 7 ? 7 : 3);
+  // Use a stride that leaps across topic groups cleanly while remaining deterministic.
+  const stride = Math.max(1, sameTrack.length >= 13 ? 13 : sameTrack.length >= 7 ? 7 : 3);
   const offset = (idx * stride) % candidates.length;
 
+  // Pass 1: prefer same-track candidates from distinct topics (different from target & each other).
+  for (let step = 0; step < candidates.length && picked.length < 3; step += 1) {
+    const candidate = candidates[(offset + step * stride) % candidates.length];
+    const normalizedEnglish = candidate.english.trim().toLowerCase();
+    const normalizedTopic = candidate.topic.trim().toLowerCase();
+    if (seenEnglish.has(normalizedEnglish) || seenTopics.has(normalizedTopic)) continue;
+    seenEnglish.add(normalizedEnglish);
+    seenTopics.add(normalizedTopic);
+    picked.push(candidate);
+  }
+
+  // Pass 2: fallback for tiny tracks where fewer than 3 distinct other topics exist.
   for (let step = 0; step < candidates.length && picked.length < 3; step += 1) {
     const candidate = candidates[(offset + step) % candidates.length];
     const normalizedEnglish = candidate.english.trim().toLowerCase();

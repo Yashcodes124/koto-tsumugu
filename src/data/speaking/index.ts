@@ -7,16 +7,23 @@ import { LISTENING_DIALOGUES } from '../listening';
 
 /**
  * Practical Communication Curriculum — intentionally distinct from JLPT exam prep.
- * Covers 9 real-life contexts from Foundation through N3:
- * 1. Self-introductions
- * 2. Ordering food
- * 3. Shopping
- * 4. Asking directions
- * 5. Travel
- * 6. University
- * 7. Workplace
- * 8. Expressing opinions
- * 9. Explaining experiences
+ * Covers 15 real-life contexts from Foundation through N3
+ * (Foundation: 3 · N5: 1 · N4: 8 · N3: 3):
+ * 1. Self-introductions (F)
+ * 2. Ordering food (F)
+ * 3. Shopping (F)
+ * 4. Asking directions (N5)
+ * 5. Checking into a ryokan / travel (N4)
+ * 6. University seminar chat (N4)
+ * 7. Making weekend plans (N4)
+ * 8. Asking to swap a part-time shift (N4)
+ * 9. Clarifying clinic reception instructions (N4)
+ * 10. Handling a delayed train & ticket change (N4)
+ * 11. Choosing a farewell gift together (N4)
+ * 12. Reporting a forgotten bag at a café (N4)
+ * 13. Workplace status update (N3)
+ * 14. Expressing balanced opinions (N3)
+ * 15. Explaining a memorable experience (N3)
  */
 export const PRACTICAL_SPEAKING_SCENARIOS: SpeakingScenario[] = [
   {
@@ -329,8 +336,560 @@ export const PRACTICAL_SPEAKING_SCENARIOS: SpeakingScenario[] = [
     ],
   },
   {
+    id: 'speak-n4-weekend-plans',
+    title: '7. Making Weekend Plans with a Friend',
+    japaneseTitle: '休日の予定を相談する',
+    regionId: 'n4-kyoto',
+    partner: 'mochi',
+    level: 'N4',
+    setting: 'Suggesting a day trip, checking the weather, and confirming where to meet.',
+    turns: [
+      {
+        id: 'wp-1',
+        speaker: 'mochi',
+        japanese: '今度の日曜日、どこかへ出かけない？天気は良さそうだよ。',
+        romaji: 'Kondo no nichiyōbi, dokoka e dekakenai? Tenki wa yosasō da yo.',
+        english: 'Want to go somewhere this Sunday? The weather looks like it’ll be nice.',
+        audioText: '今度の日曜日、どこかへ出かけない？天気は良さそうだよ。',
+        promptForLearner: 'Accept enthusiastically and suggest going to Arashiyama if it doesn’t rain:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'いいね！雨が降らないなら、嵐山へ行って写真を撮らない？',
+            romaji: 'Ii ne! Ame ga furanai nara, Arashiyama e itte shashin o toranai?',
+            english: 'Sounds great! If it doesn’t rain, want to go to Arashiyama and take photos?',
+            isNatural: true,
+            feedback: 'Great natural suggestion! Pairing なら with the negative invitation 〜ない？ sounds warm and conversational.',
+          },
+          {
+            id: 'b',
+            japanese: 'いいね！雨が降らなければ、嵐山へ行って写真を撮りなさい。',
+            romaji: 'Ii ne! Ame ga furanakereba, Arashiyama e itte shashin o torinasai.',
+            english: 'Sounds great! If it doesn’t rain, go to Arashiyama and take photos (command).',
+            isNatural: false,
+            feedback: '〜なさい is a strict command used by teachers or parents, not an invitation between friends. Use 〜ない？ or 〜よう.',
+          },
+        ],
+      },
+      {
+        id: 'wp-2',
+        speaker: 'mochi',
+        japanese: '嵐山かあ、いいね！でも日曜は人が多いかもしれないね。何時に会う？',
+        romaji: 'Arashiyama kā, ii ne! Demo nichiyō wa hito ga ōi kamoshirenai ne. Nanji ni au?',
+        english: 'Arashiyama, nice! Though it might be crowded on Sunday. What time should we meet?',
+        audioText: '嵐山かあ、いいね！でも日曜は人が多いかもしれないね。何時に会う？',
+        promptForLearner: 'Suggest meeting early around 9:00 AM to avoid the crowds:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '人が多いだから、九時ごろに会ってはいけないと思う。',
+            romaji: 'Hito ga ōi da kara, kuji goro ni atte wa ikenai to omou.',
+            english: 'Because it’s crowded, I think we must not meet around nine.',
+            isNatural: false,
+            feedback: 'Watch two N4 slips: い-adjectives don’t take だ before から (多いから), and 〜てはいけない means "must not."',
+          },
+          {
+            id: 'b',
+            japanese: 'こまないうちに、朝九時ごろに駅で会うことにしない？',
+            romaji: 'Komanai uchi ni, asa kuji goro ni eki de au koto ni shinai?',
+            english: 'Before it gets crowded, shall we decide to meet at the station around 9 AM?',
+            isNatural: true,
+            feedback: 'Very natural N4! 〜ないうちに ("before it becomes ~") + 〜ことにしない？ ("shall we decide to ~?") sounds genuinely fluent.',
+          },
+        ],
+      },
+      {
+        id: 'wp-3',
+        speaker: 'mochi',
+        japanese: 'オッケー、九時ね！じゃあ、お弁当を持っていく？それとも向こうで食べる？',
+        romaji: 'Okkē, kuji ne! Jaa, obentō o motte iku? Soretomo mukō de taberu?',
+        english: 'Okay, nine o’clock! So, should we bring boxed lunches, or eat over there?',
+        audioText: 'オッケー、九時ね！じゃあ、お弁当を持っていく？それとも向こうで食べる？',
+        promptForLearner: 'Say you hear a good soba shop is near the station, so eating there would be nice:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '駅の近くにいいそば屋があるそうだから、向こうで食べたほうがいいと思うよ。',
+            romaji: 'Eki no chikaku ni ii sobaya ga aru sō da kara, mukō de tabeta hō ga ii to omou yo.',
+            english: 'I hear there’s a good soba shop near the station, so I think it’s better to eat there.',
+            isNatural: true,
+            feedback: 'Spot on! Plain form + そうだ reports hearsay ("I hear that ~"), and 〜たほうがいい gives a friendly recommendation.',
+          },
+          {
+            id: 'b',
+            japanese: '駅の近くにいいそば屋があるために、向こうで食べるつもりはありません。',
+            romaji: 'Eki no chikaku ni ii sobaya ga aru tame ni, mukō de taberu tsumori wa arimasen.',
+            english: 'For the purpose of there being a good soba shop near the station, I have no intention of eating there.',
+            isNatural: false,
+            feedback: 'ために doesn’t fit a simple hearsay reason, and つもりはありません means you do NOT intend to eat there.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'speak-n4-parttime-shift',
+    title: '8. Asking to Swap a Part-Time Shift',
+    japaneseTitle: 'アルバイトのシフトを相談する',
+    regionId: 'n4-kyoto',
+    partner: 'ren',
+    level: 'N4',
+    setting: 'Politely explaining a university schedule conflict and negotiating a shift change with a store manager.',
+    turns: [
+      {
+        id: 'ps-1',
+        speaker: 'ren',
+        japanese: '今ちょっと時間ある？来週のシフト、もう確認してくれた？',
+        romaji: 'Ima chotto jikan aru? Raishū no shifuto, mō kakunin shite kureta?',
+        english: 'Do you have a minute right now? Did you already check next week’s shift schedule?',
+        audioText: '今ちょっと時間ある？来週のシフト、もう確認してくれた？',
+        promptForLearner: 'Open politely with 〜んですが and ask to talk about changing your Friday shift:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'はい、すみません。金曜日のシフトを変更したいんですが、少しご相談してもいいですか。',
+            romaji: 'Hai, sumimasen. Kinyōbi no shifuto o henkō shitai n desu ga, sukoshi gosōdan shite mo ii desu ka.',
+            english: 'Yes, excuse me. I’d like to change my Friday shift—may I talk with you about it for a moment?',
+            isNatural: true,
+            feedback: 'Textbook polite workplace opening! 〜たいんですが softens the request before asking 〜てもいいですか.',
+          },
+          {
+            id: 'b',
+            japanese: 'うん、金曜日は行けないから、シフトを変えてください。',
+            romaji: 'Un, kinyōbi wa ikenai kara, shifuto o kaete kudasai.',
+            english: 'Yeah, I can’t go on Friday, so please change the shift.',
+            isNatural: false,
+            feedback: 'Too casual (うん) and blunt toward a manager. Use はい, cushion with 〜んですが, and ask permission first.',
+          },
+        ],
+      },
+      {
+        id: 'ps-2',
+        speaker: 'ren',
+        japanese: 'いいよ、どうしたの？金曜日は何か予定が入っちゃったの？',
+        romaji: 'Ii yo, dō shita no? Kinyōbi wa nanika yotei ga haitchatta no?',
+        english: 'Sure, what happened? Did something come up on Friday?',
+        audioText: 'いいよ、どうしたの？金曜日は何か予定が入っちゃったの？',
+        promptForLearner: 'Explain an urgent university presentation came up on Friday and Sora can cover for you:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '大学の発表が金曜に変わります。そらさんが代わりに働きます。',
+            romaji: 'Daigaku no happyō ga kinyō ni kawarimasu. Sora-san ga kawari ni hatarakimasu.',
+            english: 'The university presentation changes to Friday. Sora works instead.',
+            isNatural: false,
+            feedback: 'Incomplete tense and missing linkage: use 変わってしまって (regrettable change) and 〜と言ってくれています (said she can cover).',
+          },
+          {
+            id: 'b',
+            japanese: '急な大学の発表が金曜に入ってしまって……。そらさんが代わりに入ってくれると言っています。',
+            romaji: 'Kyū na daigaku no happyō ga kinyō ni haitte shimatte…. Sora-san ga kawari ni haitte kureru to itte imasu.',
+            english: 'An urgent university presentation came up on Friday…. Sora says she can cover for me.',
+            isNatural: true,
+            feedback: 'Excellent N4 workplace flow! 〜てしまって conveys sincere regret for the inconvenience, and 代わりに入ってくれる shows initiative.',
+          },
+        ],
+      },
+      {
+        id: 'ps-3',
+        speaker: 'ren',
+        japanese: 'そっか、そらさんと話してあるなら助かるよ。代わりに土曜の午後は入れそう？',
+        romaji: 'Sokka, Sora-san to hanashite aru nara tasukaru yo. Kawari ni doyō no gogo wa hairesō?',
+        english: 'I see—if you’ve already talked with Sora, that helps. Could you cover Saturday afternoon instead?',
+        audioText: 'そっか、そらさんと話してあるなら助かるよ。代わりに土曜の午後は入れそう？',
+        promptForLearner: 'Confirm you can work Saturday afternoon and thank the manager politely:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'はい、土曜の午後なら大丈夫です。ごめいわくをおかけして申し訳ありません。ありがとうございます。',
+            romaji: 'Hai, doyō no gogo nara daijōbu desu. Go-meiwaku o okake shite mōshiwake arimasen. Arigatō gozaimasu.',
+            english: 'Yes, Saturday afternoon works for me. I’m very sorry for the trouble, and thank you very much.',
+            isNatural: true,
+            feedback: 'Natural and respectful! 〜なら大丈夫です confirms the condition clearly, followed by a gracious apology and thanks.',
+          },
+          {
+            id: 'b',
+            japanese: 'はい、土曜の午後は入るつもりです。でも来週は無理ですから、よろしく。',
+            romaji: 'Hai, doyō no gogo wa hairu tsumori desu. Demo raishū wa muri desu kara, yoroshiku.',
+            english: 'Yes, I intend to work Saturday afternoon. But next week is impossible, so thanks.',
+            isNatural: false,
+            feedback: 'Adding a blunt refusal and casual よろしく weakens the polite resolution—confirm clearly and apologize briefly.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'speak-n4-clarify-clinic',
+    title: '9. Clarifying Clinic Reception Instructions',
+    japaneseTitle: '病院の受付で質問と確認',
+    regionId: 'n4-kyoto',
+    partner: 'hana',
+    level: 'N4',
+    setting: 'Describing symptoms, asking someone to speak more slowly, and double-checking medicine directions.',
+    turns: [
+      {
+        id: 'cl-1',
+        speaker: 'hana',
+        japanese: 'こんにちは。今日はどのような症状でお越しですか。',
+        romaji: 'Konnichiwa. Kyō wa dono yō na shōjō de okoshi desu ka.',
+        english: 'Hello. What kind of symptoms brought you in today?',
+        audioText: 'こんにちは。今日はどのような症状でお越しですか。',
+        promptForLearner: 'Explain that your throat has hurt since yesterday and you seem to have a slight fever:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'きのうの夜から、のどが痛くて、少し熱もあるみたいです。',
+            romaji: 'Kinō no yoru kara, nodo ga itakute, sukoshi netsu mo aru mitai desu.',
+            english: 'Since last night my throat has been hurting, and it seems I also have a slight fever.',
+            isNatural: true,
+            feedback: 'Clear and accurate! Connecting symptoms with い-adj て-form (痛くて) and hedging with みたいです sounds completely natural.',
+          },
+          {
+            id: 'b',
+            japanese: 'きのうの夜まで、のどが痛かったが、熱はありませんでした。',
+            romaji: 'Kinō no yoru made, nodo ga itakatta ga, netsu wa arimasen deshita.',
+            english: 'Until last night my throat hurt, but I didn’t have a fever.',
+            isNatural: false,
+            feedback: 'Watch から vs まで and tense: that says the pain ENDED last night and denies having a fever.',
+          },
+        ],
+      },
+      {
+        id: 'cl-2',
+        speaker: 'hana',
+        japanese: '承知いたしました。診察の後、処方箋をそちらの薬局にお持ちください。',
+        romaji: 'Shōchi itashimashita. Shinsatsu no ato, shohōsen o sochira no yakkyoku ni omochi kudasai.',
+        english: 'Understood. After your examination, please bring the prescription to that pharmacy over there.',
+        audioText: '承知いたしました。診察の後、処方箋をそちらの薬局にお持ちください。',
+        promptForLearner: 'Politely ask the receptionist to repeat what "処方箋" means a little more slowly:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'わかりません。ゆっくり話して。',
+            romaji: 'Wakarimasen. Yukkuri hanashite.',
+            english: 'I don’t understand. Speak slowly.',
+            isNatural: false,
+            feedback: 'Too abrupt for a clinic counter. Name the unfamiliar word and use 〜ていただけませんか.',
+          },
+          {
+            id: 'b',
+            japanese: 'すみません、「処方箋」というのがよく分からなかったんですが、もう少しゆっくり説明していただけませんか。',
+            romaji: 'Sumimasen, "shohōsen" to iu no ga yoku wakaranakatta n desu ga, mō sukoshi yukkuri setsumei shite itadakemasen ka.',
+            english: 'Excuse me, I didn’t quite catch what "shohōsen" means—could you explain it a bit more slowly?',
+            isNatural: true,
+            feedback: 'Gold-standard clarification! Quoting the word with 〜というのは and requesting 〜ていただけませんか works everywhere in Japan.',
+          },
+        ],
+      },
+      {
+        id: 'cl-3',
+        speaker: 'hana',
+        japanese: '失礼しました。お薬をもらうための紙のことです。お薬は毎食後に一回ずつ飲んでくださいね。',
+        romaji: 'Shitsurei shimashita. Okusuri o morau tame no kami no koto desu. Okusuri wa maishokugo ni ikkai zutsu nonde kudasai ne.',
+        english: 'Excuse me—it’s the paper slip you use to get your medicine. Please take the medicine once after each meal.',
+        audioText: '失礼しました。お薬をもらうための紙のことです。お薬は毎食後に一回ずつ飲んでくださいね。',
+        promptForLearner: 'Paraphrase to confirm you should take it three times a day after eating, and thank her:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'あ、分かりました。ごはんを食べた後に、一日三回飲めばいいんですね。ありがとうございます。',
+            romaji: 'A, wakarimashita. Gohan o tabeta ato ni, ichinichi sankai nomeba ii n desu ne. Arigatō gozaimasu.',
+            english: 'Ah, I understand. So I just need to take it three times a day after eating, right? Thank you very much.',
+            isNatural: true,
+            feedback: 'Brilliant teach-back confirmation! Using 〜た後に + 〜ばいいんですね proves you understood accurately.',
+          },
+          {
+            id: 'b',
+            japanese: 'あ、分かりました。ごはんを食べる前に、一日一回だけ飲めばいいですね。',
+            romaji: 'A, wakarimashita. Gohan o taberu mae ni, ichinichi ikkai dake nomeba ii desu ne.',
+            english: 'Ah, I understand. So I should take it only once a day before eating, right?',
+            isNatural: false,
+            feedback: 'Careful! 毎食後 means AFTER every meal (3 times/day), not once a day before eating (食べる前に).',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'speak-n4-station-change',
+    title: '10. Handling a Delayed Train & Ticket Change',
+    japaneseTitle: '駅の窓口で切符を変更する',
+    regionId: 'n4-kyoto',
+    partner: 'ren',
+    level: 'N4',
+    setting: 'Explaining a delay at the ticket counter, checking refund/change fees, and confirming the new departure.',
+    turns: [
+      {
+        id: 'sc-1',
+        speaker: 'ren',
+        japanese: 'いらっしゃいませ。どのようなご用件でしょうか。',
+        romaji: 'Irasshaimase. Dono yō na goyōken deshō ka.',
+        english: 'Welcome. How may I assist you today?',
+        audioText: 'いらっしゃいませ。どのようなご用件でしょうか。',
+        promptForLearner: 'Explain your express train was delayed, so you want to change to the next departure:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '乗る予定だった電車がおくれてしまって、次の電車に変更したいんですが。',
+            romaji: 'Noru yotei datta densha ga okurete shimatte, tsugi no densha ni henkō shitai n desu ga.',
+            english: 'The train I planned to take was delayed, so I’d like to change to the next one.',
+            isNatural: true,
+            feedback: 'Excellent N4 travel Japanese! 予定だった + 〜てしまって + 〜したいんですが states both cause and request clearly.',
+          },
+          {
+            id: 'b',
+            japanese: '電車がおくれましたから、お金を全部今すぐかえってほしいです。',
+            romaji: 'Densha ga okuremashita kara, okane o zenbu ima sugu kaette hoshii desu.',
+            english: 'Because the train was delayed, I want all the money to return right now.',
+            isNatural: false,
+            feedback: 'Watch 返る (return/come back) vs 返す (refund), and avoid commanding 〜ほしいです with a clerk.',
+          },
+        ],
+      },
+      {
+        id: 'sc-2',
+        speaker: 'ren',
+        japanese: 'ご迷惑をおかけします。十二時二十分発の電車にお乗りかえいただけます。',
+        romaji: 'Gomeiwaku o okake shimasu. Jūniji nijuppun hatsu no densha ni onorikae itadakemasu.',
+        english: 'We apologize for the inconvenience. You may transfer to the train departing at 12:20.',
+        audioText: 'ご迷惑をおかけします。十二時二十分発の電車にお乗りかえいただけます。',
+        promptForLearner: 'Ask politely whether changing tickets costs an extra fee and which platform to use:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '分かりました。その切符はもう買い直しますか。電車はありますか。',
+            romaji: 'Wakarimashita. Sono kippu wa mō kainaoshimasu ka. Densha wa arimasu ka.',
+            english: 'I see. Do I rebuy that ticket already? Is there a train?',
+            isNatural: false,
+            feedback: 'Too vague—ask specifically about extra fees (手数料はかかりますか) and the platform number (何番線).',
+          },
+          {
+            id: 'b',
+            japanese: 'ありがとうございます。変更の手数料はかかりますか。それと、何番線から出発しますか。',
+            romaji: 'Arigatō gozaimasu. Henkō no tesūryō wa kakarimasu ka. Sore to, nanbansen kara shuppatsu shimasu ka.',
+            english: 'Thank you. Is there a fee to change the ticket? Also, which platform does it depart from?',
+            isNatural: true,
+            feedback: 'Crisp and practical! 手数料はかかりますか and それと、何番線から… are essential real-world travel questions.',
+          },
+        ],
+      },
+      {
+        id: 'sc-3',
+        speaker: 'ren',
+        japanese: '遅延のため手数料はかかりません。四番線からお乗りください。',
+        romaji: 'Chien no tame tesūryō wa kakarimasen. Yonbansen kara onori kudasai.',
+        english: 'Because of the delay, there is no fee. Please board from Track 4.',
+        audioText: '遅延のため手数料はかかりません。四番線からお乗りください。',
+        promptForLearner: 'Confirm you understood the seat ticket can still be used and thank the staff member:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '安心しました。じゃあ、この切符のまま四番線へ行けばいいんですね。どうもありがとうございました。',
+            romaji: 'Anshin shimashita. Jaa, kono kippu no mama yonbansen e ikeba ii n desu ne. Dōmo arigatō gozaimashita.',
+            english: 'That’s a relief. So I can just go to Track 4 with this same ticket, right? Thank you very much.',
+            isNatural: true,
+            feedback: 'Lovely natural finish! この切符のまま ("as-is with this ticket") + 安心しました sounds remarkably native.',
+          },
+          {
+            id: 'b',
+            japanese: 'ええ、四番線へ行ってはいけませんね。失礼します。',
+            romaji: 'Ee, yonbansen e itte wa ikemasen ne. Shitsurei shimasu.',
+            english: 'Yes, I must not go to Track 4, right? Excuse me.',
+            isNatural: false,
+            feedback: '〜てはいけません means "must not." Use 〜ばいいんですね to confirm what you should do.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'speak-n4-gift-decision',
+    title: '11. Choosing a Farewell Gift Together',
+    japaneseTitle: '送別会のプレゼントを選ぶ',
+    regionId: 'n4-kyoto',
+    partner: 'sora',
+    level: 'N4',
+    setting: 'Comparing options, sharing opinions within a budget, and reaching a joint decision with a classmate.',
+    turns: [
+      {
+        id: 'gd-1',
+        speaker: 'sora',
+        japanese: '来週、森先生が別の大学へ行くから、みんなでプレゼントを買おうと思ってるんだ。何がいいと思う？',
+        romaji: 'Raishū, Mori-sensei ga betsu no daigaku e iku kara, minna de purezento o kaō to omotteru n da. Nani ga ii to omou?',
+        english: 'Next week Professor Mori is moving to another university, so we’re thinking of buying a gift together. What do you think would be good?',
+        audioText: '来週、森先生が別の大学へ行くから、みんなでプレゼントを買おうと思ってるんだ。何がいいと思う？',
+        promptForLearner: 'Suggest something practical that is easy to carry, like nice tea or a pen:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'ひっこしの前だから、大きすぎる物は持ちにくいですよね。いいお茶かペンはどうですか。',
+            romaji: 'Hikkoshi no mae da kara, ōkisugiru mono wa mochinikui desu yo ne. Ii ocha ka pen wa dō desu ka.',
+            english: 'Since it’s before the move, something too big is hard to carry. How about nice tea or a pen?',
+            isNatural: true,
+            feedback: 'Thoughtful opinion! Combining 〜すぎる ("too ~") and 〜にくい ("hard to ~") expresses practical nuance cleanly.',
+          },
+          {
+            id: 'b',
+            japanese: '森先生はお茶を飲むことができませんから、大きい箱を買いましょう。',
+            romaji: 'Mori-sensei wa ocha o nomu koto ga dekimasen kara, ōkii hako o kaimashō.',
+            english: 'Because Professor Mori can’t drink tea, let’s buy a big box.',
+            isNatural: false,
+            feedback: 'That invents a restriction and overlooks the moving context—compare options using 〜やすい / 〜にくい or 〜すぎる.',
+          },
+        ],
+      },
+      {
+        id: 'gd-2',
+        speaker: 'sora',
+        japanese: 'たしかに！予算は五千円までなんだけど、この京都の茶筒セット、どうかな？',
+        romaji: 'Tashika ni! Yosan wa gosen-en made nan da kedo, kono Kyōto no chazutsu setto, dō ka na?',
+        english: 'Good point! Our budget is up to 5,000 yen—what about this Kyoto tea caddy set?',
+        audioText: 'たしかに！予算は五千円までなんだけど、この京都の茶筒セット、どうかな？',
+        promptForLearner: 'Agree it looks lovely, and ask if it fits under 5,000 yen with gift wrapping:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'デザインは悪いですけど、五千円より高いか安いか聞きません。',
+            romaji: 'Dezain wa warui desu kedo, gosen-en yori takai ka yasui ka kikimasen.',
+            english: 'The design is bad, and I won’t ask if it’s higher or lower than 5,000 yen.',
+            isNatural: false,
+            feedback: 'Too negative and doesn’t advance the decision. Check whether it stays within budget using 〜かどうか.',
+          },
+          {
+            id: 'b',
+            japanese: 'すごくすてきだと思う！ただ、ラッピングをふくめて五千円におさまるかどうか確認しよう。',
+            romaji: 'Sugoku suteki da to omou! Tada, rappingu o fukumete gosen-en ni osamaru ka dō ka kakunin shiyō.',
+            english: 'I think it’s really lovely! Let’s just check whether it stays under 5,000 yen including wrapping.',
+            isNatural: true,
+            feedback: 'Great collaborative N4! Using ただ ("just/however") + 〜かどうか ("whether or not") keeps the tone warm and practical.',
+          },
+        ],
+      },
+      {
+        id: 'gd-3',
+        speaker: 'sora',
+        japanese: '今見たら、ラッピング込みで四千五百円だったよ！メッセージカードもつけられるって。',
+        romaji: 'Ima mitara, rappingu-komi de yonsen gohyaku-en datta yo! Messēji kādo mo tsukerareru tte.',
+        english: 'I just checked—it’s 4,500 yen including wrapping! And they say we can add a message card too.',
+        audioText: '今見たら、ラッピング込みで四千五百円だったよ！メッセージカードもつけられるって。',
+        promptForLearner: 'Finalize the decision and offer to collect everyone’s messages by Thursday:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'よかった！じゃあ、これにしよう。木曜日までにみんなのメッセージを集めておくよ。',
+            romaji: 'Yokatta! Jaa, kore ni shiyō. Mokuyōbi made ni minna no messēji o atsumete oku yo.',
+            english: 'Great! Then let’s go with this one. I’ll gather everyone’s messages in advance by Thursday.',
+            isNatural: true,
+            feedback: 'Clean decision-making! 〜にしよう locks in a choice, and 〜ておく shows proactive preparation.',
+          },
+          {
+            id: 'b',
+            japanese: 'よかった！でも、まだどれにするか決めたくないから、あさってまで買いません。',
+            romaji: 'Yokatta! Demo, mada dore ni suru ka kimetakunai kara, asatte made kaimasen.',
+            english: 'Great! Still, I don’t want to decide yet, so I won’t buy anything until the day after tomorrow.',
+            isNatural: false,
+            feedback: 'Contradicts agreeing with the gift and budget—use 〜にしよう to finalize once all conditions fit.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'speak-n4-forgotten-bag',
+    title: '12. Reporting a Forgotten Bag at a Café',
+    japaneseTitle: 'カフェに忘れ物をした',
+    regionId: 'n4-kyoto',
+    partner: 'hana',
+    level: 'N4',
+    setting: 'Calling or returning to a café to describe a lost item clearly and arrange follow-up contact.',
+    turns: [
+      {
+        id: 'fb-1',
+        speaker: 'hana',
+        japanese: 'はい、さくらカフェでございます。どうなさいましたか。',
+        romaji: 'Hai, Sakura Kafe de gozaimasu. Dō nasaimashita ka.',
+        english: 'Hello, Sakura Café speaking. How may I help you?',
+        audioText: 'はい、さくらカフェでございます。どうなさいましたか。',
+        promptForLearner: 'Explain you think you left a small bag inside the café about thirty minutes ago:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'すみません、三十分くらい前にそちらのお店で、黒いバッグを忘れてしまったみたいなんですが……。',
+            romaji: 'Sumimasen, sanjuppun kurai mae ni sochira no omise de, kuroi baggu o wasurete shimatta mitai nan desu ga….',
+            english: 'Excuse me, it seems I accidentally left a black bag at your café about thirty minutes ago….',
+            isNatural: true,
+            feedback: 'Natural phone-problem phrasing! 〜てしまったみたいなんですが signals an accidental mistake politely.',
+          },
+          {
+            id: 'b',
+            japanese: '三十分後にそちらのお店にバッグを忘れるつもりです。',
+            romaji: 'Sanjuppun-go ni sochira no omise ni baggu o wasureru tsumori desu.',
+            english: 'In thirty minutes I intend to forget a bag at your shop.',
+            isNatural: false,
+            feedback: 'Careful with time and verb choice: use 三十分前に (ago) and 忘れてしまった (accidentally forgot), not 〜つもり.',
+          },
+        ],
+      },
+      {
+        id: 'fb-2',
+        speaker: 'hana',
+        japanese: 'お調べいたしますね。どこに座られましたか。何か特徴はありますか。',
+        romaji: 'Oshirabe itashimasu ne. Doko ni suwararemashita ka. Nanika tokuchō wa arimasu ka.',
+        english: 'I’ll check for you. Where were you sitting? Are there any distinguishing features?',
+        audioText: 'お調べいたしますね。どこに座られましたか。何か特徴はありますか。',
+        promptForLearner: 'Describe sitting by the window and mention the white notebook and red pencil case inside:',
+        choices: [
+          {
+            id: 'a',
+            japanese: '窓ぎわに座りませんでしたが、とても高くていいバッグです。',
+            romaji: 'Madogiwa ni suwarimasen deshita ga, totemo takakute ii baggu desu.',
+            english: 'I didn’t sit by the window, and it’s a very expensive, nice bag.',
+            isNatural: false,
+            feedback: 'Doesn’t tell the clerk where to look or what distinguishes the bag—give the seat and visible contents/color.',
+          },
+          {
+            id: 'b',
+            japanese: '窓ぎわの席に座りました。バッグは小さくて、中に白いノートと赤いペンケースが入っています。',
+            romaji: 'Madogiwa no seki ni suwarimashita. Baggu wa chiisakute, naka ni shiroi nōto to akai penkēsu ga haitte imasu.',
+            english: 'I sat at a seat by the window. The bag is small, and inside there’s a white notebook and a red pencil case.',
+            isNatural: true,
+            feedback: 'Very clear description! Using intransitive 〜が入っています describes the contents cleanly so staff can verify it.',
+          },
+        ],
+      },
+      {
+        id: 'fb-3',
+        speaker: 'hana',
+        japanese: 'はい、奥のテーブルの下にございました！お取り置きしますので、何時ごろ取りに来られますか。',
+        romaji: 'Hai, oku no tēburu no shita ni gozaimashita! Otorioki shimasu node, nanji goro tori ni koraremasu ka.',
+        english: 'Yes, we found it under the table in the back! We’ll hold it for you—about what time can you come pick it up?',
+        audioText: 'はい、奥のテーブルの下にございました！お取り置きしますので、何時ごろ取りに来られますか。',
+        promptForLearner: 'Express relief, say you can arrive before 6 PM, and ask them to hold it safely:',
+        choices: [
+          {
+            id: 'a',
+            japanese: 'ほんとうによかったです！夕方六時までにはうかがえますので、それまで預かっていただけますか。',
+            romaji: 'Hontō ni yokatta desu! Yūgata rokuji made ni wa ukagaemasu node, sore made azukatte itadakemasu ka.',
+            english: 'I’m so relieved! I can make it by 6 PM this evening, so could you keep it for me until then?',
+            isNatural: true,
+            feedback: 'Warm and polished! までに ("by the deadline") + うかがえます (humble "can visit") + 預かっていただけますか sounds wonderful.',
+          },
+          {
+            id: 'b',
+            japanese: '六時のあいだにそこに行きます。そのまま捨てないでください。',
+            romaji: 'Rokuji no aida ni soko ni ikimasu. Sono mama sutenaide kudasai.',
+            english: 'I’ll go there during six o’clock. Don’t throw it away as is.',
+            isNatural: false,
+            feedback: '六時のあいだに is unnatural for a deadline (use 六時までに), and "don’t throw it away" sounds rude to staff holding your item.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'speak-workplace',
-    title: '7. Workplace Status Update & Schedule Check',
+    title: '13. Workplace Status Update & Schedule Check',
     japaneseTitle: '職場での報告と相談',
     regionId: 'n3-mountain-journey',
     partner: 'ren',
@@ -368,7 +927,7 @@ export const PRACTICAL_SPEAKING_SCENARIOS: SpeakingScenario[] = [
   },
   {
     id: 'speak-opinions',
-    title: '8. Expressing Balanced Opinions',
+    title: '14. Expressing Balanced Opinions',
     japaneseTitle: '自分の意見を丁寧に伝える',
     regionId: 'n3-mountain-journey',
     partner: 'sora',
@@ -406,7 +965,7 @@ export const PRACTICAL_SPEAKING_SCENARIOS: SpeakingScenario[] = [
   },
   {
     id: 'speak-experiences',
-    title: '9. Explaining a Memorable Experience',
+    title: '15. Explaining a Memorable Experience',
     japaneseTitle: '印象に残った体験を語る',
     regionId: 'n3-mountain-journey',
     partner: 'mochi',

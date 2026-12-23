@@ -131,6 +131,9 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     }
   }
 
+  const readingAnswers = sanitizeStringMap(data.readingAnswers);
+  const listeningAnswers = sanitizeStringMap(data.listeningAnswers);
+
   return {
     kanaMasteredIds,
     skillStats,
@@ -140,7 +143,27 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     dailyKanjiDate,
     dailyKanjiIds,
     kanjiAssessmentsPassed,
+    readingAnswers,
+    listeningAnswers,
   };
+}
+
+function sanitizeStringMap(raw: unknown): Record<string, string> {
+  const cleaned: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return cleaned;
+  for (const [k, v] of Object.entries(raw)) {
+    if (
+      typeof k === 'string' &&
+      k.trim().length > 0 &&
+      k.length <= 120 &&
+      typeof v === 'string' &&
+      v.trim().length > 0 &&
+      v.length <= 40
+    ) {
+      cleaned[k] = v;
+    }
+  }
+  return cleaned;
 }
 
 function mergeSkillMastery(
@@ -240,6 +263,15 @@ function mergeSkillMastery(
     }
   }
 
+  const readingAnswers: Record<string, string> = {
+    ...(local.readingAnswers ?? {}),
+    ...(cloud.readingAnswers ?? {}),
+  };
+  const listeningAnswers: Record<string, string> = {
+    ...(local.listeningAnswers ?? {}),
+    ...(cloud.listeningAnswers ?? {}),
+  };
+
   return {
     kanaMasteredIds,
     skillStats,
@@ -249,6 +281,8 @@ function mergeSkillMastery(
     dailyKanjiDate,
     dailyKanjiIds,
     kanjiAssessmentsPassed,
+    readingAnswers,
+    listeningAnswers,
   };
 }
 
@@ -520,6 +554,18 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
     if (
       progress.skillMastery.kanjiAssessmentsPassed &&
       Object.keys(progress.skillMastery.kanjiAssessmentsPassed).length > 0
+    ) {
+      return true;
+    }
+    if (
+      progress.skillMastery.readingAnswers &&
+      Object.keys(progress.skillMastery.readingAnswers).length > 0
+    ) {
+      return true;
+    }
+    if (
+      progress.skillMastery.listeningAnswers &&
+      Object.keys(progress.skillMastery.listeningAnswers).length > 0
     ) {
       return true;
     }

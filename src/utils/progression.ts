@@ -86,6 +86,8 @@ export function createDefaultSkillMastery(): SkillMasteryData {
     dailyKanjiDate: '',
     dailyKanjiIds: [],
     kanjiAssessmentsPassed: {},
+    readingAnswers: {},
+    listeningAnswers: {},
   };
 }
 
@@ -120,6 +122,12 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
       : [],
     kanjiAssessmentsPassed: {
       ...(progress.skillMastery.kanjiAssessmentsPassed ?? {}),
+    },
+    readingAnswers: {
+      ...(progress.skillMastery.readingAnswers ?? {}),
+    },
+    listeningAnswers: {
+      ...(progress.skillMastery.listeningAnswers ?? {}),
     },
   };
 }
@@ -453,6 +461,90 @@ export function recordSkillAttempt(
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
   return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+/**
+ * Persists a single Reading comprehension answer idempotently inside skillMastery.
+ * Prevents duplicate XP and duplicate attempt inflation across reloads/tab switches.
+ */
+export function recordReadingQuestionAnswer(
+  progress: LearnerProgress,
+  questionId: string,
+  optionId: string,
+  isCorrect: boolean,
+  xpDelta = 0
+): { progress: LearnerProgress; recorded: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const mastery = ensureSkillMastery(progress);
+  const existing = mastery.readingAnswers ?? {};
+  if (existing[questionId]) {
+    return { progress, recorded: false, newlyUnlockedAchievements: [] };
+  }
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const prev = mastery.skillStats.reading;
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      skillStats: {
+        ...mastery.skillStats,
+        reading: {
+          attempts: prev.attempts + 1,
+          correct: prev.correct + (isCorrect ? 1 : 0),
+        },
+      },
+      readingAnswers: {
+        ...existing,
+        [questionId]: optionId,
+      },
+    },
+  };
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, recorded: true, newlyUnlockedAchievements: newlyUnlocked };
+}
+
+/**
+ * Persists a single Listening dialogue clip completion idempotently inside skillMastery.
+ * Prevents duplicate XP and duplicate attempt inflation across reloads/tab switches.
+ */
+export function recordListeningClipAnswer(
+  progress: LearnerProgress,
+  clipId: string,
+  optionId: string,
+  isCorrect: boolean,
+  xpDelta = 0
+): { progress: LearnerProgress; recorded: boolean; newlyUnlockedAchievements: AchievementDefinition[] } {
+  const mastery = ensureSkillMastery(progress);
+  const existing = mastery.listeningAnswers ?? {};
+  if (existing[clipId]) {
+    return { progress, recorded: false, newlyUnlockedAchievements: [] };
+  }
+  const safeXp = Math.max(0, Math.round(xpDelta));
+  const prev = mastery.skillStats.listening;
+  const next: LearnerProgress = {
+    ...progress,
+    xp: progress.xp + safeXp,
+    dailyXp: progress.dailyXp + safeXp,
+    lastActiveDate: getTodayIsoDate(),
+    skillMastery: {
+      ...mastery,
+      skillStats: {
+        ...mastery.skillStats,
+        listening: {
+          attempts: prev.attempts + 1,
+          correct: prev.correct + (isCorrect ? 1 : 0),
+        },
+      },
+      listeningAnswers: {
+        ...existing,
+        [clipId]: optionId,
+      },
+    },
+  };
+  const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
+  return { progress: updatedProgress, recorded: true, newlyUnlockedAchievements: newlyUnlocked };
 }
 
 export function toggleKanaMastery(

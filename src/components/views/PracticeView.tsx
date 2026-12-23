@@ -26,6 +26,7 @@ import { ALL_KANJI } from '../../data/kanji';
 import { READING_PASSAGES } from '../../data/reading';
 import { WRITING_PROMPTS } from '../../data/writing';
 import { checkSentenceSequence } from '../../utils/progression';
+import { splitReadableParagraphs } from '../../utils/studyLogic';
 import { playFeedbackTone, speakJapanese } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import {
@@ -42,6 +43,12 @@ interface PracticeViewProps {
   onEarnPracticeXp: (xp: number, markComplete?: boolean) => void;
   onRecordSkillAttempt: (
     domain: SkillDomain,
+    isCorrect: boolean,
+    xpDelta?: number
+  ) => void;
+  onRecordReadingAnswer?: (
+    questionId: string,
+    optionId: string,
     isCorrect: boolean,
     xpDelta?: number
   ) => void;
@@ -103,6 +110,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   initialCategory,
   onEarnPracticeXp,
   onRecordSkillAttempt,
+  onRecordReadingAnswer,
   onToggleKanaMastery,
   onOpenKanjiCenter,
 }) => {
@@ -132,7 +140,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [showReadingRomaji, setShowReadingRomaji] = useState(false);
   const [showReadingFurigana, setShowReadingFurigana] = useState(true);
   const [showChallengeGlossary, setShowChallengeGlossary] = useState(false);
-  const [readingAnswers, setReadingAnswers] = useState<Record<string, string>>({});
+  const [localReadingAnswers, setLocalReadingAnswers] = useState<Record<string, string>>({});
+  const readingAnswers = progress.skillMastery?.readingAnswers ?? localReadingAnswers;
 
   // Writing state
   const [writingSubMode, setWritingSubMode] = useState<'kanji_trace' | 'composition'>(
@@ -913,17 +922,31 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 </div>
               ))}
               {showReadingRomaji && (
-                <div className="mt-3 space-y-2 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
+                <div className="mt-3 space-y-3 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
                   {activePassage.englishTranslation && (
-                    <p>
-                      <strong className="text-[#172033]">English Meaning: </strong>
-                      {activePassage.englishTranslation}
-                    </p>
+                    <div className="space-y-1.5">
+                      <p className="font-bold text-[#172033]">English Meaning</p>
+                      {splitReadableParagraphs(
+                        activePassage.englishTranslation,
+                        activePassage.paragraphs.length
+                      ).map((para, pIdx) => (
+                        <p key={`en-${pIdx}`} className="text-[#334155]">
+                          {para}
+                        </p>
+                      ))}
+                    </div>
                   )}
-                  <p>
-                    <strong className="text-[#172033]">Romaji Guide: </strong>
-                    {activePassage.romajiSummary}
-                  </p>
+                  <div className="space-y-1.5">
+                    <p className="font-bold text-[#172033]">Romaji Guide</p>
+                    {splitReadableParagraphs(
+                      activePassage.romajiSummary,
+                      activePassage.paragraphs.length
+                    ).map((para, pIdx) => (
+                      <p key={`ro-${pIdx}`} className="font-mono text-[11.5px] leading-relaxed text-[#475569]">
+                        {para}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -988,17 +1011,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             type="button"
                             disabled={Boolean(picked)}
                             onClick={() => {
-                              setReadingAnswers((prev) => ({
-                                ...prev,
-                                [q.id]: opt.id,
-                              }));
-                              if (rightOpt) {
-                                playFeedbackTone('correct');
-                                onRecordSkillAttempt('reading', true, 20);
+                              if (readingAnswers[q.id]) return;
+                              const xpDelta = rightOpt ? 20 : 5;
+                              if (onRecordReadingAnswer) {
+                                onRecordReadingAnswer(q.id, opt.id, rightOpt, xpDelta);
                               } else {
-                                playFeedbackTone('encourage');
-                                onRecordSkillAttempt('reading', false, 5);
+                                setLocalReadingAnswers((prev) => ({
+                                  ...prev,
+                                  [q.id]: opt.id,
+                                }));
+                                onRecordSkillAttempt('reading', rightOpt, xpDelta);
                               }
+                              playFeedbackTone(rightOpt ? 'correct' : 'encourage');
                             }}
                             className={`min-h-[48px] rounded-xl px-4 py-2.5 text-left text-sm font-bold transition-colors ${
                               picked && rightOpt

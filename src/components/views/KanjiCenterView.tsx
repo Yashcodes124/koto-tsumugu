@@ -982,7 +982,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                   </div>
 
                   {/* 5 Kanji Tiles */}
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     {unit.kanji.map((k) => {
                       const rec = kanjiProgress[k.id];
                       const level = rec?.masteryLevel ?? 0;
@@ -997,7 +997,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                             setLessonTab('overview');
                             setSelectedKanjiId(k.id);
                           }}
-                          className={`group relative rounded-2xl border-2 p-2.5 text-center transition-all ${
+                          className={`group relative min-w-0 rounded-2xl border-2 p-2.5 text-center transition-all ${
                             unit.unlocked
                               ? level >= 4
                                 ? 'bg-[#ECFDF5] border-[#86EFAC] hover:border-[#16A34A] cursor-pointer'
@@ -1010,7 +1010,10 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                           <div className="font-jp text-2xl sm:text-3xl font-bold text-[#1A2238] leading-tight">
                             {k.character}
                           </div>
-                          <div className="text-[10px] font-extrabold text-[#64748B] truncate mt-1">
+                          <div
+                            title={k.meaning}
+                            className="w-full text-[10px] leading-tight font-extrabold text-[#64748B] mt-1 min-h-[2.4em] flex items-center justify-center text-center break-words line-clamp-2"
+                          >
                             {k.meaning.split('/')[0].trim()}
                           </div>
                           {/* Mastery 5-dot bar */}
