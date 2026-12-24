@@ -27,7 +27,12 @@ import {
   clearUserCache,
   guestProgressRepository,
   loadProgressSync,
+  loadUserCacheSync,
+  reconcileAuthenticatedProgress,
   RepositoryError,
+  resolveAuthenticatedOfflineFallback,
+  ReviewSubmissionGuard,
+  type ReviewSubmissionOutcome,
   saveUserCacheSync,
   SupabaseProgressRepository,
 } from './services/progressRepository';
@@ -113,6 +118,10 @@ export default function App() {
   const hydratedUserIdRef = useRef<string | null>(null);
   const cloudRepoRef = useRef<SupabaseProgressRepository | null>(null);
   const callbackHandledRef = useRef(false);
+  const hydrationTokenRef = useRef(0);
+  const reviewGuardRef = useRef(new ReviewSubmissionGuard());
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
 
   const handleRepositoryError = useCallback((err: unknown) => {
     if (err instanceof RepositoryError) {
@@ -149,55 +158,113 @@ export default function App() {
       // Avoid re-hydrating if already hydrated for this exact user
       if (hydratedUserIdRef.current === userId) return;
 
+      const token = ++hydrationTokenRef.current;
+      let resolvedDisplayName = metaName ?? 'Traveler';
+
+      // Clear stale progress immediately when switching accounts so account B never sees account A's data
+      if (
+        (authUser && authUser.id !== userId) ||
+        (hydratedUserIdRef.current && hydratedUserIdRef.current !== userId)
+      ) {
+        setProgress(createInitialProgress());
+        setPendingMigration(null);
+        setAuthUser(null);
+        cloudRepoRef.current = null;
+      }
+
       hydratedUserIdRef.current = null;
       setSyncStatus('loading');
       setSyncError(null);
 
       try {
         const profile = await fetchOrEnsureUserProfile(userId, email, metaName);
+        if (hydrationTokenRef.current !== token) return;
+        resolvedDisplayName = profile.displayName;
+
         const repo = new SupabaseProgressRepository(userId, profile.displayName);
         cloudRepoRef.current = repo;
         setAuthUser({ id: userId, email, profile });
 
         const cloudSnapshot = await repo.loadCloudSnapshot();
+        if (hydrationTokenRef.current !== token) return;
+
+        // Load ONLY this authenticated user's isolated offline cache (never guest data)
+        const userCache = loadUserCacheSync(userId, profile.displayName);
         const localGuest = loadProgressSync();
         const guestHasData = hasMeaningfulProgress(localGuest);
 
         if (guestHasData) {
+          const reconciledCloud =
+            cloudSnapshot && userCache && hasMeaningfulProgress(userCache)
+              ? mergeLearnerProgress(cloudSnapshot, userCache, profile.displayName)
+              : (cloudSnapshot ?? (hasMeaningfulProgress(userCache) ? userCache : null));
           // Present explicit user choice before modifying either cloud or local data
           setPendingMigration({
             userId,
             userEmail: email,
             displayName: profile.displayName,
             localProgress: localGuest,
-            cloudProgress: cloudSnapshot,
+            cloudProgress: reconciledCloud,
           });
           setSyncStatus('loading');
           return;
         }
 
-        if (cloudSnapshot) {
-          const syncedProgress: LearnerProgress = {
-            ...cloudSnapshot,
-            learnerName: profile.displayName,
-          };
-          setProgress(syncedProgress);
-          hydratedUserIdRef.current = userId;
-          setSyncStatus('synced');
+        const reconciled = reconcileAuthenticatedProgress({
+          displayName: profile.displayName,
+          cloudSnapshot,
+          cachedProgress: userCache,
+        });
+
+        setProgress(reconciled.progress);
+        saveUserCacheSync(userId, reconciled.progress);
+        hydratedUserIdRef.current = userId;
+
+        if (reconciled.shouldSyncCloud) {
+          setSyncStatus('syncing');
+          try {
+            await repo.save(reconciled.progress);
+            if (hydrationTokenRef.current !== token) return;
+            saveUserCacheSync(userId, reconciled.progress);
+            setSyncStatus('synced');
+          } catch (syncErr) {
+            if (hydrationTokenRef.current !== token) return;
+            handleRepositoryError(syncErr);
+          }
         } else {
-          // Brand new account with no local guest data: initialize cloud cleanly
-          const fresh = createInitialProgress();
-          fresh.learnerName = profile.displayName;
-          await repo.save(fresh);
-          setProgress(fresh);
-          hydratedUserIdRef.current = userId;
           setSyncStatus('synced');
         }
       } catch (err) {
+        if (hydrationTokenRef.current !== token) return;
+        if (
+          err instanceof RepositoryError &&
+          (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED')
+        ) {
+          hydratedUserIdRef.current = null;
+          setProgress(createInitialProgress());
+          handleRepositoryError(err);
+          return;
+        }
+
+        // Cloud load failed (e.g. offline/network error): recover ONLY this user's isolated cache
+        const offlineCache = resolveAuthenticatedOfflineFallback(
+          userId,
+          resolvedDisplayName
+        );
+        if (offlineCache) {
+          if (!cloudRepoRef.current) {
+            cloudRepoRef.current = new SupabaseProgressRepository(
+              userId,
+              resolvedDisplayName
+            );
+          }
+          setProgress(offlineCache);
+          hydratedUserIdRef.current = userId;
+        }
         handleRepositoryError(err);
       }
     },
-    [handleRepositoryError]
+    [authUser, handleRepositoryError]
   );
 
   // Process incoming auth callback URLs, restore Supabase session, & subscribe to auth state changes
@@ -265,6 +332,7 @@ export default function App() {
       }
 
       if (event === 'SIGNED_OUT' || !session) {
+        hydrationTokenRef.current += 1;
         hydratedUserIdRef.current = null;
         cloudRepoRef.current = null;
         setAuthUser(null);
@@ -355,6 +423,7 @@ export default function App() {
               await cloudRepoRef.current.upsertReviewCards(options.changedCards);
             }
           }
+          saveUserCacheSync(authUser.id, nextProgress);
           setSyncStatus('synced');
         } catch (err) {
           // Isolate failed cloud writes under the authenticated user's own cache key
@@ -403,6 +472,7 @@ export default function App() {
 
       // Cloud save succeeded: now safe to clear local guest progress so another account never inherits it
       clearGuestLocalProgress();
+      saveUserCacheSync(pendingMigration.userId, chosenProgress);
       setProgress(chosenProgress);
       hydratedUserIdRef.current = pendingMigration.userId;
       setPendingMigration(null);
@@ -489,13 +559,16 @@ export default function App() {
   const handleEarnPracticeXp = (
     xp: number,
     markComplete = false,
-    questionId?: string
+    questionId?: string,
+    sessionId?: string
   ) => {
     const updated = recordPracticeReward(
       progress,
       xp,
       markComplete,
-      questionId
+      questionId,
+      undefined,
+      sessionId
     ).progress;
     setProgress(updated);
     void persistProgressUpdate(updated);
@@ -508,11 +581,85 @@ export default function App() {
     void persistProgressUpdate(res.progress);
   };
 
-  const handleRecordReview = (itemId: string, rating: ReviewRatingInt) => {
-    const updated = recordReviewResult(progress, itemId, rating);
-    setProgress(updated);
-    void persistProgressUpdate(updated, { reviewLog: { itemId, rating } });
-  };
+  const handleRecordReview = useCallback(
+    async (
+      itemId: string,
+      rating: ReviewRatingInt
+    ): Promise<ReviewSubmissionOutcome> => {
+      return reviewGuardRef.current.run(itemId, async () => {
+        const currentProgress = progressRef.current;
+        const updated = recordReviewResult(currentProgress, itemId, rating);
+
+        if (
+          authUser &&
+          cloudRepoRef.current &&
+          hydratedUserIdRef.current === authUser.id
+        ) {
+          const updatedEntry = updated.reviewEntries[itemId];
+          if (!updatedEntry) {
+            return {
+              ok: false,
+              error: 'Unable to compute updated FSRS card state.',
+            };
+          }
+
+          setSyncStatus('syncing');
+          setSyncError(null);
+
+          // Execute atomic RPC BEFORE committing local progress or advancing the card
+          try {
+            await cloudRepoRef.current.recordReviewLog(
+              itemId,
+              rating,
+              updatedEntry
+            );
+          } catch (err) {
+            handleRepositoryError(err);
+            if (
+              err instanceof RepositoryError &&
+              (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED')
+            ) {
+              return { ok: false, error: err.message };
+            }
+            return {
+              ok: false,
+              ambiguous: true,
+              error:
+                'Could not confirm whether this review was saved on the server. Please sync or refresh before retrying to avoid duplicate logs.',
+            };
+          }
+
+          // RPC committed on the server: commit state and update isolated user cache
+          progressRef.current = updated;
+          setProgress(updated);
+          saveUserCacheSync(authUser.id, updated);
+
+          // Snapshot persistence runs separately so snapshot failure never triggers duplicate RPC retry
+          try {
+            await cloudRepoRef.current.saveSnapshot(updated);
+            setSyncStatus('synced');
+          } catch (err) {
+            handleRepositoryError(err);
+          }
+          return { ok: true };
+        }
+
+        if (!authUser) {
+          progressRef.current = updated;
+          setProgress(updated);
+          await guestProgressRepository.save(updated);
+          return { ok: true };
+        }
+
+        return {
+          ok: false,
+          error:
+            'Your account is still syncing. Please wait a moment before grading this card.',
+        };
+      });
+    },
+    [authUser, handleRepositoryError]
+  );
 
   const handleUpdateFsrsSettings = (settings: Partial<FsrsUserSettings>) => {
     const updated = updateFsrsSettings(progress, settings);
@@ -698,6 +845,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    hydrationTokenRef.current += 1;
     await signOutAccount();
     hydratedUserIdRef.current = null;
     cloudRepoRef.current = null;

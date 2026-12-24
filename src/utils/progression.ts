@@ -23,6 +23,7 @@ import {
   classifyFsrsCardSchedule,
   createEnrolledReviewEntry,
   DEFAULT_DESIRED_RETENTION,
+  MAX_REVIEW_HISTORY_ENTRIES,
   migrateLegacyReviewEntry,
   normalizeReviewRating,
   sanitizeFsrsSettings,
@@ -92,6 +93,7 @@ export function createDefaultSkillMastery(): SkillMasteryData {
     kanjiStudiedIds: [],
     speakingCompletedIds: [],
     practiceAwardedIds: [],
+    practiceCompletedSessionIds: [],
     writingCompletedIds: [],
     writingDrafts: {},
     writingChecklist: {},
@@ -147,6 +149,11 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
       : [],
     practiceAwardedIds: Array.isArray(progress.skillMastery.practiceAwardedIds)
       ? progress.skillMastery.practiceAwardedIds
+      : [],
+    practiceCompletedSessionIds: Array.isArray(
+      progress.skillMastery.practiceCompletedSessionIds
+    )
+      ? progress.skillMastery.practiceCompletedSessionIds
       : [],
     writingCompletedIds: Array.isArray(progress.skillMastery.writingCompletedIds)
       ? progress.skillMastery.writingCompletedIds
@@ -1106,10 +1113,12 @@ export function recordPracticeReward(
   xpDelta: number,
   markSessionComplete = false,
   questionId?: string,
-  todayIso?: string
+  todayIso?: string,
+  sessionId?: string
 ): {
   progress: LearnerProgress;
   awarded: boolean;
+  sessionCounted: boolean;
   newlyUnlockedAchievements: AchievementDefinition[];
 } {
   const mastery = ensureSkillMastery(progress);
@@ -1121,8 +1130,43 @@ export function recordPracticeReward(
     awardedSet.add(questionId);
   }
 
+  const completedSessions = Array.from(
+    new Set(mastery.practiceCompletedSessionIds ?? [])
+  );
+  const completedSessionSet = new Set(completedSessions);
+  const hasSessionIdArg = sessionId !== undefined;
+  const validSessionId =
+    typeof sessionId === 'string' && sessionId.trim().length > 0
+      ? sessionId.trim().slice(0, 120)
+      : null;
+
+  let shouldCountSession = false;
+  if (markSessionComplete) {
+    if (hasSessionIdArg) {
+      if (validSessionId && !completedSessionSet.has(validSessionId)) {
+        shouldCountSession = true;
+        completedSessions.push(validSessionId);
+        if (completedSessions.length > 500) {
+          completedSessions.splice(0, completedSessions.length - 500);
+        }
+      }
+    } else {
+      // Preserve backward compatibility for legacy callers omitting sessionId
+      shouldCountSession = true;
+    }
+  }
+
+  if (safeXp === 0 && !shouldCountSession && alreadyAwarded) {
+    return {
+      progress,
+      awarded: false,
+      sessionCounted: false,
+      newlyUnlockedAchievements: [],
+    };
+  }
+
   const rolled =
-    safeXp > 0 || markSessionComplete
+    safeXp > 0 || shouldCountSession
       ? applyDailyRollover(progress, todayIso)
       : progress;
 
@@ -1131,16 +1175,18 @@ export function recordPracticeReward(
     xp: rolled.xp + safeXp,
     dailyXp: rolled.dailyXp + safeXp,
     practiceSessionsCompleted:
-      rolled.practiceSessionsCompleted + (markSessionComplete ? 1 : 0),
+      rolled.practiceSessionsCompleted + (shouldCountSession ? 1 : 0),
     skillMastery: {
       ...mastery,
       practiceAwardedIds: Array.from(awardedSet),
+      practiceCompletedSessionIds: completedSessions,
     },
   };
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
   return {
     progress: updatedProgress,
     awarded: !alreadyAwarded,
+    sessionCounted: shouldCountSession,
     newlyUnlockedAchievements: newlyUnlocked,
   };
 }
@@ -1401,7 +1447,10 @@ export function recordReviewResult(
   const prevHistory = Array.isArray(progress.reviewHistory)
     ? progress.reviewHistory
     : [];
-  const nextHistory = [historyEntry, ...prevHistory].slice(0, 500);
+  const nextHistory = [historyEntry, ...prevHistory].slice(
+    0,
+    MAX_REVIEW_HISTORY_ENTRIES
+  );
 
   const today = resolveLocalIsoDate(nowIso);
   const rolled = applyDailyRollover(progress, today);

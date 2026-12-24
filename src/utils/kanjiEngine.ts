@@ -1,7 +1,9 @@
-import type { LearnerProgress } from '../types/adventure';
+import { State } from 'ts-fsrs';
+import type { LearnerProgress, ReviewProgressEntry } from '../types/adventure';
 import type { KanjiEntry, KanjiProgressRecord } from '../types/curriculum';
 import { ALL_KANJI, getKanjiByTrack } from '../data/kanji';
 import { getTodayIsoDate } from './progression';
+import { getCatalogItem, isCatalogItemAlreadyEnrolled } from './reviewCatalog';
 
 export type KanjiLevel = 'N5' | 'N4' | 'N3';
 
@@ -215,6 +217,129 @@ export function getDueKanjiList(
     if (!rec || !rec.nextReviewAt) return false;
     return rec.nextReviewAt <= nowIso;
   });
+}
+
+/**
+ * Safe, deterministic, idempotent transition from legacy `kanjiProgress` scheduling
+ * records into `reviewEntries` for learners whose kanji progress predates FSRS
+ * enrollment.
+ *
+ * Guarantees:
+ * - Never mutates inputs and never overwrites an existing FSRS entry.
+ * - Never deletes or alters `kanjiProgress` or assessment records.
+ * - Never fabricates `reviewHistory`, `reps`, `lapses`, `stability`, or `correctStreak`.
+ * - Preserves future `nextReviewAt` dates as `scheduled` (not immediately due) and
+ *   marks past/missing schedules as `New` (due for their first real FSRS review).
+ */
+export function migrateLegacyKanjiScheduleToFsrs(
+  reviewEntries: Record<string, ReviewProgressEntry>,
+  kanjiProgress: Record<string, KanjiProgressRecord> | undefined,
+  now = new Date()
+): {
+  reviewEntries: Record<string, ReviewProgressEntry>;
+  migratedCount: number;
+  migratedIds: string[];
+} {
+  if (!kanjiProgress || typeof kanjiProgress !== 'object') {
+    return { reviewEntries, migratedCount: 0, migratedIds: [] };
+  }
+
+  let nextEntries: Record<string, ReviewProgressEntry> | null = null;
+  const migratedIds: string[] = [];
+  const nowMs = now.getTime();
+  const nowIso = now.toISOString();
+
+  for (const [kanjiId, rec] of Object.entries(kanjiProgress)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const isEligible =
+      rec.attempts > 0 ||
+      rec.masteryLevel > 0 ||
+      (typeof rec.nextReviewAt === 'string' && Number.isFinite(Date.parse(rec.nextReviewAt)));
+    if (!isEligible) continue;
+
+    const catalogId = `kanji:${kanjiId}`;
+    const catalogItem = getCatalogItem(catalogId);
+    if (!catalogItem) continue;
+
+    const targetMap = nextEntries ?? reviewEntries;
+    if (isCatalogItemAlreadyEnrolled(catalogItem, targetMap)) {
+      continue;
+    }
+
+    const lastPracticedMs =
+      typeof rec.lastPracticedAt === 'string' ? Date.parse(rec.lastPracticedAt) : NaN;
+    const lastPracticedIso = Number.isFinite(lastPracticedMs)
+      ? new Date(lastPracticedMs).toISOString()
+      : null;
+
+    const dueMs =
+      typeof rec.nextReviewAt === 'string' ? Date.parse(rec.nextReviewAt) : NaN;
+    const hasFutureSchedule = Number.isFinite(dueMs) && dueMs > nowMs;
+
+    const migratedEntry: ReviewProgressEntry = hasFutureSchedule
+      ? {
+          itemId: catalogId,
+          // Honest initial strength: do not fabricate FSRS stability/mastery from legacy counts
+          strength: 1,
+          needsReview: false,
+          lastReviewedAt: lastPracticedIso,
+          correctStreak: 0,
+          fsrs: {
+            due: new Date(dueMs).toISOString(),
+            stability: 0,
+            difficulty: 0,
+            scheduled_days: Math.max(
+              1,
+              Math.round(
+                (dueMs - (Number.isFinite(lastPracticedMs) ? lastPracticedMs : nowMs)) /
+                  86_400_000
+              )
+            ),
+            learning_steps: 0,
+            // Honest reps=0 so FSRS retrievability/accuracy is never fabricated
+            reps: 0,
+            lapses: 0,
+            state: State.Review,
+            last_review: lastPracticedIso,
+          },
+          contentType: 'kanji',
+          jlptLevel: catalogItem.jlptLevel,
+          enrolledAt: lastPracticedIso ?? nowIso,
+        }
+      : {
+          itemId: catalogId,
+          strength: 1,
+          needsReview: true,
+          lastReviewedAt: lastPracticedIso,
+          correctStreak: 0,
+          fsrs: {
+            due: Number.isFinite(dueMs) ? new Date(dueMs).toISOString() : nowIso,
+            stability: 0,
+            difficulty: 0,
+            scheduled_days: 0,
+            learning_steps: 0,
+            reps: 0,
+            lapses: 0,
+            state: State.New,
+            last_review: lastPracticedIso,
+          },
+          contentType: 'kanji',
+          jlptLevel: catalogItem.jlptLevel,
+          enrolledAt: lastPracticedIso ?? nowIso,
+        };
+
+    if (!nextEntries) {
+      nextEntries = { ...reviewEntries };
+    }
+    nextEntries[catalogId] = migratedEntry;
+    migratedIds.push(catalogId);
+  }
+
+  return {
+    reviewEntries: nextEntries ?? reviewEntries,
+    migratedCount: migratedIds.length,
+    migratedIds,
+  };
 }
 
 export function getDailyKanjiStatus(

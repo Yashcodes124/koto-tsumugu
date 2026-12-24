@@ -44,7 +44,12 @@ import { StrokeTracingPad } from '../practice/StrokeTracingPad';
 interface PracticeViewProps {
   progress: LearnerProgress;
   initialCategory?: PracticeCategory;
-  onEarnPracticeXp: (xp: number, markComplete?: boolean, questionId?: string) => void;
+  onEarnPracticeXp: (
+    xp: number,
+    markComplete?: boolean,
+    questionId?: string,
+    sessionId?: string
+  ) => void;
   onRecordSkillAttempt: (
     domain: SkillDomain,
     isCorrect: boolean,
@@ -142,6 +147,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   } | null>(null);
   const [sessionXp, setSessionXp] = useState(0);
   const [sessionDone, setSessionDone] = useState(false);
+  const sessionCounterRef = useRef(1);
+  const makeSessionId = (cat: PracticeCategory, track: TrackFilter) =>
+    `prac:${cat}:${track}:${Date.now()}:${sessionCounterRef.current++}`;
+  const [drillSessionId, setDrillSessionId] = useState(() =>
+    makeSessionId(
+      initialCategory && initialCategory !== 'kanji' ? initialCategory : 'kana',
+      'All'
+    )
+  );
 
   // Reading state
   const [readingId, setReadingId] = useState<string>(READING_PASSAGES[0].id);
@@ -352,13 +366,17 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     });
   }, [trackFilter, studySearch]);
 
-  const resetDrillState = () => {
+  const resetDrillState = (
+    nextCat: PracticeCategory = category,
+    nextTrack: TrackFilter = trackFilter
+  ) => {
     setIndex(0);
     setSelectedId(null);
     setBuiltTiles([]);
     setFeedback(null);
     setSessionXp(0);
     setSessionDone(false);
+    setDrillSessionId(makeSessionId(nextCat, nextTrack));
   };
 
   const handleSwitchCategory = (nextCat: PracticeCategory) => {
@@ -369,14 +387,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setStudySearch('');
     setStudyTopicFilter('All');
     setWritingStageFilter('All');
-    resetDrillState();
+    resetDrillState(nextCat, trackFilter);
   };
 
   const handleSelectTrackFilter = (nextTrack: TrackFilter) => {
     setTrackFilter(nextTrack);
     setStudyTopicFilter('All');
     setWritingStageFilter('All');
-    resetDrillState();
+    resetDrillState(category, nextTrack);
   };
 
   const handleToggleTile = (tileIdx: number) => {
@@ -411,7 +429,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       const isLast = index + 1 >= questions.length;
       const alreadyEarned = practiceAwardedIdSet.has(current.id);
       const awardedXp = alreadyEarned ? 0 : current.xpReward;
-      onEarnPracticeXp(current.xpReward, isLast, current.id);
+      onEarnPracticeXp(current.xpReward, isLast, current.id, drillSessionId);
       setSessionXp((x) => x + awardedXp);
       setFeedback({
         correct: true,
@@ -1615,7 +1633,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
-                    onClick={resetDrillState}
+                    onClick={() => resetDrillState()}
                     className="btn-tactile-indigo inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold whitespace-nowrap"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />

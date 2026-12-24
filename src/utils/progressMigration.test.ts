@@ -242,23 +242,29 @@ function createMockSupabaseClient(options: {
               }
               if (table === 'review_logs') {
                 const baseRows = reviewLogs.filter((l) => l.user_id === val);
-                return {
-                  order(_orderCol: string, opts?: { ascending?: boolean }) {
-                    const sorted = baseRows.slice().sort((a, b) =>
-                      opts?.ascending
-                        ? a.reviewed_at.localeCompare(b.reviewed_at)
-                        : b.reviewed_at.localeCompare(a.reviewed_at)
-                    );
-                    return {
-                      limit(n: number) {
-                        return Promise.resolve({
-                          data: sorted.slice(0, n),
-                          error: null,
-                        });
-                      },
-                    };
+                const orders: { col: string; ascending: boolean }[] = [];
+                const builder = {
+                  order(orderCol: string, opts?: { ascending?: boolean }) {
+                    orders.push({ col: orderCol, ascending: Boolean(opts?.ascending) });
+                    return builder;
+                  },
+                  range(from: number, to: number) {
+                    const sorted = baseRows.slice().sort((a, b) => {
+                      for (const o of orders) {
+                        const av = o.col === 'id' ? a.id : a.reviewed_at;
+                        const bv = o.col === 'id' ? b.id : b.reviewed_at;
+                        const cmp = o.ascending ? av.localeCompare(bv) : bv.localeCompare(av);
+                        if (cmp !== 0) return cmp;
+                      }
+                      return 0;
+                    });
+                    return Promise.resolve({
+                      data: sorted.slice(from, to + 1),
+                      error: null,
+                    });
                   },
                 };
+                return builder;
               }
               return Promise.resolve({ data: [], error: null });
             },
@@ -564,3 +570,21 @@ test('mergeLearnerProgress preserves non-lesson XP and satisfies commutativity, 
   assert.equal(mergeLearnerProgress(ab, cloud).xp, ab.xp);
 });
 
+test('sanitizeProgressPayload and mergeLearnerProgress preserve reviewHistoryTruncated flag', () => {
+  const truncatedPayload = sanitizeProgressPayload(
+    { reviewHistoryTruncated: true },
+    'Aoi',
+    '2026-12-20'
+  );
+  assert.equal(truncatedPayload.reviewHistoryTruncated, true);
+
+  const nonTruncatedPayload = sanitizeProgressPayload(
+    { reviewHistoryTruncated: false },
+    'Aoi',
+    '2026-12-20'
+  );
+  assert.equal(nonTruncatedPayload.reviewHistoryTruncated, undefined);
+
+  const merged = mergeLearnerProgress(nonTruncatedPayload, truncatedPayload, 'Aoi');
+  assert.equal(merged.reviewHistoryTruncated, true);
+});

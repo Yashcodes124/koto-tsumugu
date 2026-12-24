@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ALL_KANJI, N3_KANJI, N4_KANJI, N5_KANJI } from './kanji';
 import { KANJI_STROKE_PATHS } from './kanji/strokePaths';
+import { State } from 'ts-fsrs';
 import {
   buildKanjiQuizQuestions,
   computeKanjiUnitStatuses,
@@ -10,10 +11,13 @@ import {
   getKanjiUnits,
   getLevelKanjiStats,
   getWeakKanjiList,
+  migrateLegacyKanjiScheduleToFsrs,
   type KanjiActivityMode,
 } from '../utils/kanjiEngine';
 import {
   createInitialProgress,
+  getFsrsDueKanjiCount,
+  getReviewDeck,
   recordKanjiAssessmentResult,
   recordKanjiStudyAttempt,
   setDailyKanjiTarget,
@@ -344,3 +348,136 @@ test('Phase 6C N4 Kanji expansion preserves legacy entries, applies factual fixe
   assert.equal(n4State.reviewEntries[`kanji:${fuyuId}`]?.fsrs?.due, fuyuDue);
 });
 
+test('Stage D: migrateLegacyKanjiScheduleToFsrs transitions legacy records safely, idempotently, and aligns due counts', () => {
+  const now = new Date('2026-12-20T12:00:00.000Z');
+  const futureDueIso = '2026-12-28T12:00:00.000Z';
+  const pastDueIso = '2026-12-10T12:00:00.000Z';
+
+  // Existing enrolled FSRS entry that MUST NOT be overwritten
+  const existingState = recordKanjiStudyAttempt(
+    createInitialProgress('2026-12-20'),
+    'kanji-n5-ichi',
+    true,
+    { nowIso: now.toISOString(), source: 'study' }
+  ).progress;
+  const originalIchiEntry = existingState.reviewEntries['kanji:kanji-n5-ichi'];
+  assert.ok(originalIchiEntry);
+
+  const legacyKanjiProgress = {
+    'kanji-n5-ichi': {
+      kanjiId: 'kanji-n5-ichi',
+      studied: true,
+      attempts: 5,
+      correct: 5,
+      traced: true,
+      masteryLevel: 4,
+      weakCount: 0,
+      lastPracticedAt: pastDueIso,
+      nextReviewAt: pastDueIso,
+    },
+    'kanji-n5-hi': {
+      kanjiId: 'kanji-n5-hi',
+      studied: true,
+      attempts: 3,
+      correct: 2,
+      traced: false,
+      masteryLevel: 2,
+      weakCount: 1,
+      lastPracticedAt: pastDueIso,
+      nextReviewAt: futureDueIso,
+    },
+    'kanji-n5-tsuki': {
+      kanjiId: 'kanji-n5-tsuki',
+      studied: true,
+      attempts: 2,
+      correct: 1,
+      traced: false,
+      masteryLevel: 1,
+      weakCount: 1,
+      lastPracticedAt: pastDueIso,
+      nextReviewAt: pastDueIso,
+    },
+    'kanji-n5-mizu': {
+      kanjiId: 'kanji-n5-mizu',
+      studied: true,
+      attempts: 1,
+      correct: 1,
+      traced: false,
+      masteryLevel: 1,
+      weakCount: 0,
+      lastPracticedAt: pastDueIso,
+      nextReviewAt: 'not-a-valid-date',
+    },
+  };
+
+  // First migration run
+  const res1 = migrateLegacyKanjiScheduleToFsrs(
+    existingState.reviewEntries,
+    legacyKanjiProgress,
+    now
+  );
+  assert.equal(res1.migratedCount, 3);
+  assert.deepEqual(res1.migratedIds.sort(), [
+    'kanji:kanji-n5-hi',
+    'kanji:kanji-n5-mizu',
+    'kanji:kanji-n5-tsuki',
+  ]);
+
+  // Existing enrolled FSRS entry is completely preserved
+  assert.equal(res1.reviewEntries['kanji:kanji-n5-ichi'], originalIchiEntry);
+
+  // Future nextReviewAt -> State.Review preserving due date, zero fabricated reps/stability/difficulty
+  const hiEntry = res1.reviewEntries['kanji:kanji-n5-hi'];
+  assert.equal(hiEntry.fsrs?.state, State.Review);
+  assert.equal(hiEntry.fsrs?.due, futureDueIso);
+  assert.equal(hiEntry.fsrs?.reps, 0);
+  assert.equal(hiEntry.fsrs?.stability, 0);
+  assert.equal(hiEntry.fsrs?.difficulty, 0);
+  assert.equal(hiEntry.needsReview, false);
+
+  // Past or invalid nextReviewAt -> State.New (due immediately), zero fabricated reps
+  const tsukiEntry = res1.reviewEntries['kanji:kanji-n5-tsuki'];
+  assert.equal(tsukiEntry.fsrs?.state, State.New);
+  assert.equal(tsukiEntry.fsrs?.reps, 0);
+  assert.equal(tsukiEntry.needsReview, true);
+
+  const mizuEntry = res1.reviewEntries['kanji:kanji-n5-mizu'];
+  assert.equal(mizuEntry.fsrs?.state, State.New);
+  assert.equal(mizuEntry.fsrs?.reps, 0);
+  assert.equal(mizuEntry.needsReview, true);
+
+  // Second run is strictly idempotent
+  const res2 = migrateLegacyKanjiScheduleToFsrs(
+    res1.reviewEntries,
+    legacyKanjiProgress,
+    now
+  );
+  assert.equal(res2.migratedCount, 0);
+  assert.deepEqual(res2.migratedIds, []);
+
+  // Sanitization integrates legacy migration without fabricating reviewHistory or altering assessments
+  const sanitized = sanitizeProgressPayload(
+    {
+      ...existingState,
+      reviewHistory: [],
+      skillMastery: {
+        ...existingState.skillMastery,
+        kanjiProgress: legacyKanjiProgress,
+        kanjiAssessmentsPassed: { N5: 88 },
+      },
+    },
+    'Aoi',
+    '2026-12-20'
+  );
+  assert.equal(sanitized.reviewHistory?.length ?? 0, 0);
+  assert.equal(sanitized.skillMastery?.kanjiAssessmentsPassed?.N5, 88);
+  assert.equal(sanitized.skillMastery?.kanjiProgress?.['kanji-n5-hi']?.attempts, 3);
+
+  // Kanji Center due count matches Review Sanctuary due kanji deck count identically
+  const deckDueKanji = getReviewDeck(sanitized, now).filter(
+    (item) => item.catalog.contentType === 'kanji' && item.isDueForSession
+  ).length;
+  assert.equal(getFsrsDueKanjiCount(sanitized, now), deckDueKanji);
+  // ichi (new) + tsuki (new) + mizu (new) = 3 due; hi is scheduled in the future
+  assert.equal(deckDueKanji, 3);
+});

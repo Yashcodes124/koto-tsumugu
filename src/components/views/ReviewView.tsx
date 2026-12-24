@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import type {
   ReviewRatingInt,
 } from '../../types/adventure';
 import { getReviewDeck } from '../../utils/progression';
+import type { ReviewSubmissionOutcome } from '../../services/progressRepository';
 import {
   computeFsrsStatistics,
   DEFAULT_DESIRED_RETENTION,
@@ -33,6 +34,7 @@ import {
   FSRS_RATING_OPTIONS,
   FSRS_STATE_LABELS,
   getCardRetrievability,
+  MAX_REVIEW_HISTORY_ENTRIES,
   previewFsrsRatings,
   sanitizeFsrsSettings,
 } from '../../utils/fsrsEngine';
@@ -44,7 +46,10 @@ import { AnimatedProgressBar, EASE_OUT_EXPO } from '../ui/AdventureMotion';
 interface ReviewViewProps {
   progress: LearnerProgress;
   initialDomainFilter?: 'all' | ReviewContentType;
-  onRecordReview: (itemId: string, rating: ReviewRatingInt) => void;
+  onRecordReview: (
+    itemId: string,
+    rating: ReviewRatingInt
+  ) => Promise<ReviewSubmissionOutcome>;
   onUpdateFsrsSettings: (settings: Partial<FsrsUserSettings>) => void;
   onEnrollDomain: (
     contentType: ReviewContentType | 'all',
@@ -94,11 +99,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const [revealed, setRevealed] = useState(false);
   const [sessionReviewedCount, setSessionReviewedCount] = useState(0);
   const [enrollMessage, setEnrollMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     setDomainFilter(initialDomainFilter);
     setCardIndex(0);
     setRevealed(false);
+    setSubmitError(null);
   }, [initialDomainFilter]);
 
   const now = new Date();
@@ -155,14 +164,29 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   const sessionDueCount = stats.dueNowCount + stats.newCount;
 
-  const handleGrade = (rating: ReviewRatingInt) => {
-    if (!activeCard) return;
-    playFeedbackTone(rating === 1 ? 'encourage' : 'correct');
-    onRecordReview(activeCard.seed.id, rating);
-    setSessionReviewedCount((c) => c + 1);
-    setRevealed(false);
-    setEnrollMessage(null);
-    setCardIndex((prev) => (queueFilter === 'all' ? prev + 1 : 0));
+  const handleGrade = async (rating: ReviewRatingInt) => {
+    if (!activeCard || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const outcome = await onRecordReview(activeCard.seed.id, rating);
+      if (outcome.ok) {
+        playFeedbackTone(rating === 1 ? 'encourage' : 'correct');
+        setSessionReviewedCount((c) => c + 1);
+        setRevealed(false);
+        setEnrollMessage(null);
+        setCardIndex((prev) => (queueFilter === 'all' ? prev + 1 : 0));
+      } else if (!outcome.duplicate) {
+        setSubmitError(
+          outcome.error ??
+            'Could not save this review right now. Please try again after syncing.'
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   const handleEnrollBatch = (targetDomain: DomainFilter) => {
@@ -263,6 +287,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 setQueueFilter('due');
                 setCardIndex(0);
                 setRevealed(false);
+                setSubmitError(null);
               }}
               className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
                 queueFilter === 'due'
@@ -278,6 +303,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 setQueueFilter('overdue');
                 setCardIndex(0);
                 setRevealed(false);
+                setSubmitError(null);
               }}
               className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
                 queueFilter === 'overdue'
@@ -293,6 +319,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 setQueueFilter('all');
                 setCardIndex(0);
                 setRevealed(false);
+                setSubmitError(null);
               }}
               className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
                 queueFilter === 'all'
@@ -416,6 +443,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       setDomainFilter(domain);
                       setCardIndex(0);
                       setRevealed(false);
+                      setSubmitError(null);
                     }}
                     className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
                       active
@@ -581,8 +609,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           {revealed ? (
             <div className="mt-6">
               <p className="mb-2.5 text-center text-xs font-semibold text-[#64748B]">
-                Rate your recall — FSRS schedules your next review automatically:
+                {submitting
+                  ? 'Saving review…'
+                  : 'Rate your recall — FSRS schedules your next review automatically:'}
               </p>
+              {submitError ? (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-semibold text-[#9F1239]"
+                >
+                  {submitError}
+                </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {FSRS_RATING_OPTIONS.map((opt) => {
                   const preview = ratingPreviews[opt.rating];
@@ -599,8 +637,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     <button
                       key={opt.key}
                       type="button"
-                      onClick={() => handleGrade(opt.rating)}
-                      className={`flex min-h-[68px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-2.5 text-center transition-colors ${styleClass}`}
+                      disabled={submitting}
+                      aria-busy={submitting}
+                      onClick={() => void handleGrade(opt.rating)}
+                      className={`flex min-h-[68px] flex-col items-center justify-center rounded-2xl border-2 px-3 py-2.5 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${styleClass}`}
                     >
                       <span className="flex items-center gap-1.5 font-display text-sm font-extrabold">
                         {opt.rating === 1 ? (
@@ -793,6 +833,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               Recent logs
             </span>
           </div>
+
+          {progress.reviewHistoryTruncated ? (
+            <p className="mt-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-[11px] font-semibold text-[#92400E]">
+              Showing latest {MAX_REVIEW_HISTORY_ENTRIES.toLocaleString()} logs (older history truncated)
+            </p>
+          ) : null}
 
           {recentHistory.length === 0 ? (
             <div className="mt-6 rounded-2xl border border-dashed border-[#DCE4F0] bg-[#F8FAFD] p-6 text-center">

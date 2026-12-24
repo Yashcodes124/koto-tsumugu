@@ -3,15 +3,25 @@ import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   clearUserCache,
+  fetchAllReviewLogsPaginated,
   getUserCacheStorageKey,
   GUEST_STORAGE_KEY,
   loadUserCacheSync,
+  reconcileAuthenticatedProgress,
   RepositoryError,
+  resolveAuthenticatedOfflineFallback,
   REVIEW_LOGS_LOAD_LIMIT,
+  REVIEW_LOGS_PAGE_SIZE,
+  ReviewSubmissionGuard,
   saveUserCacheSync,
   SupabaseProgressRepository,
 } from './progressRepository';
-import { createInitialProgress, recordReviewResult } from '../utils/progression';
+import {
+  createInitialProgress,
+  recordLessonCompletion,
+  recordReviewResult,
+} from '../utils/progression';
+import { LESSONS } from '../data/curriculum';
 import type { ReviewProgressEntry } from '../types/adventure';
 
 interface CallTracker {
@@ -19,13 +29,20 @@ interface CallTracker {
   reviewCardsUpserts: { rowCount: number; itemIds: string[] }[];
   rpcCalls: { fnName: string; itemId?: string; rating?: number }[];
   reviewLogsOrder: { col: string; ascending: boolean }[];
-  reviewLogsLimit: number[];
+  reviewLogsRanges: { from: number; to: number }[];
 }
 
 function createTrackingMockClient(options?: {
   sessionUserId?: string;
   failRpc?: boolean;
   failCardsUpsert?: boolean;
+  reviewLogsData?: {
+    id: string;
+    item_id: string;
+    rating: number;
+    reviewed_at: string;
+  }[];
+  failReviewLogsOnPage?: number;
 }) {
   const userId = options?.sessionUserId ?? 'user-1';
   const calls: CallTracker = {
@@ -33,8 +50,9 @@ function createTrackingMockClient(options?: {
     reviewCardsUpserts: [],
     rpcCalls: [],
     reviewLogsOrder: [],
-    reviewLogsLimit: [],
+    reviewLogsRanges: [],
   };
+  let reviewLogQueryIndex = 0;
 
   const client = {
     auth: {
@@ -72,17 +90,39 @@ function createTrackingMockClient(options?: {
                 return Promise.resolve({ data: [], error: null });
               }
               if (table === 'review_logs') {
-                return {
+                const orders: { col: string; ascending: boolean }[] = [];
+                const builder = {
                   order(col: string, opts: { ascending: boolean }) {
+                    orders.push({ col, ascending: opts.ascending });
                     calls.reviewLogsOrder.push({ col, ascending: opts.ascending });
-                    return {
-                      limit(n: number) {
-                        calls.reviewLogsLimit.push(n);
-                        return Promise.resolve({ data: [], error: null });
-                      },
-                    };
+                    return builder;
+                  },
+                  range(from: number, to: number) {
+                    const currentIdx = reviewLogQueryIndex;
+                    reviewLogQueryIndex += 1;
+                    calls.reviewLogsRanges.push({ from, to });
+                    if (
+                      options?.failReviewLogsOnPage !== undefined &&
+                      currentIdx === options.failReviewLogsOnPage
+                    ) {
+                      return Promise.resolve({
+                        data: null,
+                        error: { message: 'Failed to fetch: pagination timeout' },
+                      });
+                    }
+                    const rows = (options?.reviewLogsData ?? []).slice();
+                    rows.sort((a, b) => {
+                      const cmpDate = b.reviewed_at.localeCompare(a.reviewed_at);
+                      if (cmpDate !== 0) return cmpDate;
+                      return b.id.localeCompare(a.id);
+                    });
+                    return Promise.resolve({
+                      data: rows.slice(from, to + 1),
+                      error: null,
+                    });
                   },
                 };
+                return builder;
               }
               return Promise.resolve({ data: [], error: null });
             },
@@ -165,15 +205,18 @@ test('review flow calls record_review_attempt RPC once and never bulk-upserts re
   assert.equal(calls.reviewCardsUpserts.length, 0);
 });
 
-test('loadCloudSnapshot orders review_logs descending and bounds to REVIEW_LOGS_LOAD_LIMIT', async () => {
+test('loadCloudSnapshot orders review_logs deterministically by (reviewed_at DESC, id DESC) and paginates via range', async () => {
   const { client, calls } = createTrackingMockClient();
   const repo = new SupabaseProgressRepository('user-1', 'Sora', client);
 
   await repo.loadCloudSnapshot();
 
-  assert.deepEqual(calls.reviewLogsOrder, [{ col: 'reviewed_at', ascending: false }]);
-  assert.deepEqual(calls.reviewLogsLimit, [REVIEW_LOGS_LOAD_LIMIT]);
-  assert.equal(REVIEW_LOGS_LOAD_LIMIT, 500);
+  assert.deepEqual(calls.reviewLogsOrder, [
+    { col: 'reviewed_at', ascending: false },
+    { col: 'id', ascending: false },
+  ]);
+  assert.deepEqual(calls.reviewLogsRanges, [{ from: 0, to: REVIEW_LOGS_PAGE_SIZE - 1 }]);
+  assert.equal(REVIEW_LOGS_LOAD_LIMIT, 5000);
 });
 
 test('partial/failed RPC and card writes surface honest RepositoryError', async () => {
@@ -241,3 +284,211 @@ test('authenticated user cache keys are isolated per account and never collide w
     }
   }
 });
+
+test('Stage A: reconcileAuthenticatedProgress & offline fallback preserve isolation and merge offline cache', () => {
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+
+  try {
+    const starter = createInitialProgress('2026-12-20');
+    const cloudOnly = recordLessonCompletion(
+      starter,
+      LESSONS[0],
+      3,
+      3,
+      '2026-12-20T09:00:00.000Z'
+    ).progress;
+    const cachedWithExtra = recordLessonCompletion(
+      cloudOnly,
+      LESSONS[1],
+      3,
+      3,
+      '2026-12-20T10:00:00.000Z'
+    ).progress;
+
+    // Guest storage has separate data that MUST never be returned by user fallback
+    store.set(GUEST_STORAGE_KEY, JSON.stringify({ ...starter, xp: 999 }));
+    saveUserCacheSync('user-a', cachedWithExtra);
+
+    // User A recovers own offline cache; User B cannot recover User A's cache
+    assert.equal(resolveAuthenticatedOfflineFallback('user-a', 'Aoi')?.xp, cachedWithExtra.xp);
+    assert.equal(resolveAuthenticatedOfflineFallback('user-b', 'Ren'), null);
+    assert.equal(resolveAuthenticatedOfflineFallback('   ', 'Nobody'), null);
+
+    // Cloud + cache with additional offline lesson merges and requests cloud sync
+    const mergedRes = reconcileAuthenticatedProgress({
+      displayName: 'Aoi',
+      cloudSnapshot: cloudOnly,
+      cachedProgress: cachedWithExtra,
+    });
+    assert.equal(mergedRes.source, 'merged_cache');
+    assert.equal(mergedRes.shouldSyncCloud, true);
+    assert.ok(mergedRes.progress.completedLessons[LESSONS[0].id]);
+    assert.ok(mergedRes.progress.completedLessons[LESSONS[1].id]);
+
+    // Cloud-only with empty cache does not unnecessarily re-save
+    const cloudRes = reconcileAuthenticatedProgress({
+      displayName: 'Aoi',
+      cloudSnapshot: cloudOnly,
+      cachedProgress: null,
+    });
+    assert.equal(cloudRes.source, 'cloud');
+    assert.equal(cloudRes.shouldSyncCloud, false);
+
+    // Cloud-only with identical/stale cache stays cloud and skips redundant write
+    const sameRes = reconcileAuthenticatedProgress({
+      displayName: 'Aoi',
+      cloudSnapshot: cachedWithExtra,
+      cachedProgress: cloudOnly,
+    });
+    assert.equal(sameRes.source, 'cloud');
+    assert.equal(sameRes.shouldSyncCloud, false);
+
+    // Cloud null + meaningful user cache restores cache and queues cloud sync
+    const offlineOnlyRes = reconcileAuthenticatedProgress({
+      displayName: 'Aoi',
+      cloudSnapshot: null,
+      cachedProgress: cachedWithExtra,
+    });
+    assert.equal(offlineOnlyRes.source, 'merged_cache');
+    assert.equal(offlineOnlyRes.shouldSyncCloud, true);
+    assert.equal(offlineOnlyRes.progress.xp, cachedWithExtra.xp);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('Stage B: fetchAllReviewLogsPaginated handles partial, exact, multi-page, deduped, error, and truncated history', async () => {
+  const makeLog = (idx: number, isoOverride?: string, idOverride?: string) => ({
+    id: idOverride ?? `log-${String(idx).padStart(4, '0')}`,
+    item_id: `rev-item-${idx % 5}`,
+    rating: ((idx % 4) + 1) as 1 | 2 | 3 | 4,
+    reviewed_at: isoOverride ?? new Date(Date.UTC(2026, 11, 1, 0, idx)).toISOString(),
+  });
+
+  // 1) Less than 1 page -> 1 query, not truncated
+  const lt1 = createTrackingMockClient({
+    reviewLogsData: [makeLog(1), makeLog(2)],
+  });
+  const resLt1 = await fetchAllReviewLogsPaginated(lt1.client, 'user-1', {
+    pageSize: 5,
+    maxPages: 3,
+  });
+  assert.equal(resLt1.entries.length, 2);
+  assert.equal(resLt1.pagesFetched, 1);
+  assert.equal(resLt1.truncated, false);
+
+  // 2) Exact safety cap (2 pages × 2 rows = 4 rows, 0 extra) -> NOT truncated
+  const exactCap = createTrackingMockClient({
+    reviewLogsData: [makeLog(1), makeLog(2), makeLog(3), makeLog(4)],
+  });
+  const resExact = await fetchAllReviewLogsPaginated(exactCap.client, 'user-1', {
+    pageSize: 2,
+    maxPages: 2,
+  });
+  assert.equal(resExact.entries.length, 4);
+  assert.equal(resExact.pagesFetched, 2);
+  assert.equal(resExact.truncated, false);
+  // 2 full pages + 1 probe row check
+  assert.equal(exactCap.calls.reviewLogsRanges.length, 3);
+
+  // 3) Overflow past safety cap (5 rows with cap 2×2=4) -> truncated = true
+  const overflow = createTrackingMockClient({
+    reviewLogsData: [makeLog(1), makeLog(2), makeLog(3), makeLog(4), makeLog(5)],
+  });
+  const resOverflow = await fetchAllReviewLogsPaginated(overflow.client, 'user-1', {
+    pageSize: 2,
+    maxPages: 2,
+  });
+  assert.equal(resOverflow.entries.length, 4);
+  assert.equal(resOverflow.truncated, true);
+
+  // 4) Duplicate entries across page boundary are deduped cleanly
+  const sharedIso = '2026-12-01T10:00:00.000Z';
+  const dupBoundary = createTrackingMockClient({
+    reviewLogsData: [
+      makeLog(1, sharedIso, 'dup-id'),
+      makeLog(2, sharedIso, 'dup-id'),
+      makeLog(3, '2026-12-01T09:59:00.000Z', 'unique-id'),
+    ],
+  });
+  const resDup = await fetchAllReviewLogsPaginated(dupBoundary.client, 'user-1', {
+    pageSize: 2,
+    maxPages: 3,
+  });
+  assert.equal(resDup.entries.length, 2);
+  assert.equal(resDup.truncated, false);
+
+  // 5) Error on page 2 throws RepositoryError instead of silently truncating
+  const failPage2 = createTrackingMockClient({
+    reviewLogsData: [makeLog(1), makeLog(2), makeLog(3)],
+    failReviewLogsOnPage: 1,
+  });
+  await assert.rejects(
+    () => fetchAllReviewLogsPaginated(failPage2.client, 'user-1', { pageSize: 2, maxPages: 3 }),
+    (err: unknown) => err instanceof RepositoryError && err.code === 'NETWORK_ERROR'
+  );
+});
+
+test('Stage C: ReviewSubmissionGuard blocks concurrent double-clicks, surfaces errors, and allows later reviews', async () => {
+  const guard = new ReviewSubmissionGuard();
+  let calls = 0;
+  let releaseFirst!: () => void;
+
+  const firstPromise = guard.run('rev-umi', async () => {
+    calls += 1;
+    await new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    return { ok: true };
+  });
+
+  assert.equal(guard.isPending('rev-umi'), true);
+  // Rapid double-click on same card while in-flight is rejected as duplicate
+  const dupOutcome = await guard.run('rev-umi', async () => {
+    calls += 1;
+    return { ok: true };
+  });
+  assert.equal(dupOutcome.ok, false);
+  assert.equal(dupOutcome.duplicate, true);
+  assert.equal(calls, 1);
+
+  releaseFirst();
+  const firstOutcome = await firstPromise;
+  assert.equal(firstOutcome.ok, true);
+  assert.equal(guard.isPending('rev-umi'), false);
+
+  // Legitimate later review of the same card succeeds after first settles
+  const secondOutcome = await guard.run('rev-umi', async () => {
+    calls += 1;
+    return { ok: true };
+  });
+  assert.equal(secondOutcome.ok, true);
+  assert.equal(calls, 2);
+
+  // Ambiguous thrown error is caught once, surfaced without retry, and clears lock
+  const errOutcome = await guard.run('rev-umi', async () => {
+    calls += 1;
+    throw new Error('socket hang up');
+  });
+  assert.equal(errOutcome.ok, false);
+  assert.equal(errOutcome.ambiguous, true);
+  assert.equal(calls, 3);
+  assert.equal(guard.isPending('rev-umi'), false);
+});
+

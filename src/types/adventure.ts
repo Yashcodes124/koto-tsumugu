@@ -223,6 +223,8 @@ export interface LearnerProgress {
   fsrsSettings?: FsrsUserSettings;
   /** Real recorded review attempts used for honest retention & daily stats */
   reviewHistory?: ReviewHistoryEntry[];
+  /** True when cloud review_logs exceeded the explicit pagination safety cap */
+  reviewHistoryTruncated?: boolean;
 }
 
 export interface AchievementDefinition {

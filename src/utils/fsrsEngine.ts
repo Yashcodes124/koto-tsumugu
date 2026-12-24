@@ -23,6 +23,7 @@ export const DEFAULT_DESIRED_RETENTION = 0.9;
 export const MIN_DESIRED_RETENTION = 0.75;
 export const MAX_DESIRED_RETENTION = 0.97;
 export const DEFAULT_DAILY_NEW_CARD_LIMIT = 20;
+export const MAX_REVIEW_HISTORY_ENTRIES = 5000;
 
 export const FSRS_STATE_LABELS: Record<FsrsCardStateCode, string> = {
   0: 'New',

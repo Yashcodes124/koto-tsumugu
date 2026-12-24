@@ -30,6 +30,7 @@ import {
   updateWritingDraft,
 } from './progression';
 import { LESSONS } from '../data/curriculum';
+import { sanitizeProgressPayload } from './progressMigration';
 
 test('initial progress starts with hiragana-recognition active and locked later lessons', () => {
   const progress = createInitialProgress('2026-12-11');
@@ -375,3 +376,53 @@ test('getFsrsDueKanjiCount matches FSRS review deck due kanji and speaking maste
   assert.equal(speakingSummary.masteryPercent, 100);
 });
 
+test('Stage E: recordPracticeReward dedupes completed sessionIds, supports replay, and bounds history', () => {
+  let state = createInitialProgress('2026-12-20');
+
+  // Completing session-1 twice only increments practiceSessionsCompleted once & awards XP once
+  const s1a = recordPracticeReward(state, 20, true, 'pq-final', '2026-12-20', 'prac:vocab:All:1');
+  assert.equal(s1a.awarded, true);
+  assert.equal(s1a.sessionCounted, true);
+  assert.equal(s1a.progress.practiceSessionsCompleted, 1);
+  assert.ok(s1a.progress.skillMastery?.practiceCompletedSessionIds?.includes('prac:vocab:All:1'));
+
+  const s1b = recordPracticeReward(s1a.progress, 20, true, 'pq-final', '2026-12-20', 'prac:vocab:All:1');
+  assert.equal(s1b.awarded, false);
+  assert.equal(s1b.sessionCounted, false);
+  assert.equal(s1b.progress.practiceSessionsCompleted, 1);
+  assert.equal(s1b.progress.xp, s1a.progress.xp);
+
+  // Starting a brand new session ("Practice Again") with the same question bank increments count without re-awarding XP
+  const s2 = recordPracticeReward(s1b.progress, 20, true, 'pq-final', '2026-12-20', 'prac:vocab:All:2');
+  assert.equal(s2.awarded, false);
+  assert.equal(s2.sessionCounted, true);
+  assert.equal(s2.progress.practiceSessionsCompleted, 2);
+  assert.equal(s2.progress.xp, s1a.progress.xp);
+
+  // Malformed empty/whitespace sessionId does NOT inflate session count or pollute IDs
+  const bad1 = recordPracticeReward(s2.progress, 20, true, 'pq-final', '2026-12-20', '');
+  const bad2 = recordPracticeReward(bad1.progress, 20, true, 'pq-final', '2026-12-20', '   ');
+  assert.equal(bad1.sessionCounted, false);
+  assert.equal(bad2.sessionCounted, false);
+  assert.equal(bad2.progress.practiceSessionsCompleted, 2);
+
+  // Legacy caller omitting sessionId (undefined) retains backward-compatible increment
+  const legacy = recordPracticeReward(bad2.progress, 20, true, 'pq-final', '2026-12-20');
+  assert.equal(legacy.sessionCounted, true);
+  assert.equal(legacy.progress.practiceSessionsCompleted, 3);
+
+  // Sanitization preserves valid IDs, deduplicates, drops non-strings, and bounds to 500
+  const rawIds = Array.from({ length: 520 }, (_, i) => `prac:s:${i}`);
+  const sanitized = sanitizeProgressPayload(
+    {
+      skillMastery: {
+        practiceCompletedSessionIds: [...rawIds, 'prac:s:0', '', '   ', 123],
+      },
+    },
+    'Aoi',
+    '2026-12-20'
+  );
+  const keptIds = sanitized.skillMastery?.practiceCompletedSessionIds ?? [];
+  assert.equal(keptIds.length, 500);
+  assert.ok(keptIds.every((id) => typeof id === 'string' && id.trim().length > 0));
+});

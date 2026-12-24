@@ -23,9 +23,11 @@ import {
   SKILL_DOMAINS,
 } from './progression';
 import {
+  MAX_REVIEW_HISTORY_ENTRIES,
   migrateLegacyReviewEntry,
   sanitizeFsrsSettings,
 } from './fsrsEngine';
+import { migrateLegacyKanjiScheduleToFsrs } from './kanjiEngine';
 import { getCatalogItem } from './reviewCatalog';
 
 function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
@@ -139,6 +141,10 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
   const kanjiStudiedIds = sanitizeIdList(data.kanjiStudiedIds, 1000);
   const speakingCompletedIds = sanitizeIdList(data.speakingCompletedIds, 500);
   const practiceAwardedIds = sanitizeIdList(data.practiceAwardedIds, 2000);
+  const practiceCompletedSessionIds = sanitizeIdList(
+    data.practiceCompletedSessionIds,
+    500
+  );
   const writingCompletedIds = sanitizeIdList(data.writingCompletedIds, 500);
   const writingDrafts = sanitizeDraftMap(data.writingDrafts, 50, 2000);
   const writingChecklist = sanitizeBooleanMap(data.writingChecklist, 500);
@@ -158,6 +164,7 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     kanjiStudiedIds,
     speakingCompletedIds,
     practiceAwardedIds,
+    practiceCompletedSessionIds,
     writingCompletedIds,
     writingDrafts,
     writingChecklist,
@@ -363,6 +370,12 @@ function mergeSkillMastery(
       ...(local.practiceAwardedIds ?? []),
     ])
   );
+  const practiceCompletedSessionIds = Array.from(
+    new Set([
+      ...(cloud.practiceCompletedSessionIds ?? []),
+      ...(local.practiceCompletedSessionIds ?? []),
+    ])
+  ).slice(-500);
   const writingCompletedIds = Array.from(
     new Set([
       ...(cloud.writingCompletedIds ?? []),
@@ -393,6 +406,7 @@ function mergeSkillMastery(
     kanjiStudiedIds,
     speakingCompletedIds,
     practiceAwardedIds,
+    practiceCompletedSessionIds,
     writingCompletedIds,
     writingDrafts,
     writingChecklist,
@@ -533,7 +547,7 @@ function sanitizeReviewHistory(raw: unknown): ReviewHistoryEntry[] {
 
   return cleaned
     .sort((a, b) => (a.reviewedAt < b.reviewedAt ? 1 : a.reviewedAt > b.reviewedAt ? -1 : 0))
-    .slice(0, 500);
+    .slice(0, MAX_REVIEW_HISTORY_ENTRIES);
 }
 
 /**
@@ -602,6 +616,12 @@ export function sanitizeProgressPayload(
       ? data.learnerName.trim().slice(0, 60)
       : fallbackName;
 
+  const sanitizedMastery = sanitizeSkillMastery(data.skillMastery);
+  const transitionedEntries = migrateLegacyKanjiScheduleToFsrs(
+    reviewEntries,
+    sanitizedMastery.kanjiProgress
+  ).reviewEntries;
+
   const cleaned: LearnerProgress = {
     learnerName,
     xp: clampNumber(data.xp, 0, 10_000_000, 0),
@@ -621,16 +641,19 @@ export function sanitizeProgressPayload(
       100_000,
       0
     ),
-    reviewEntries,
+    reviewEntries: transitionedEntries,
     unlockedAchievementIds,
     lastActiveDate:
       typeof data.lastActiveDate === 'string' &&
       /^\d{4}-\d{2}-\d{2}$/.test(data.lastActiveDate)
         ? data.lastActiveDate
         : todayIso,
-    skillMastery: sanitizeSkillMastery(data.skillMastery),
+    skillMastery: sanitizedMastery,
     fsrsSettings: sanitizeFsrsSettings(data.fsrsSettings),
     reviewHistory: sanitizeReviewHistory(data.reviewHistory),
+    ...(data.reviewHistoryTruncated === true
+      ? { reviewHistoryTruncated: true }
+      : {}),
   };
 
   return normalizeDailyStateForRead(cleaned, todayIso);
@@ -686,6 +709,9 @@ export function hasMeaningfulProgress(progress: LearnerProgress | null): boolean
       return true;
     }
     if ((progress.skillMastery.speakingCompletedIds?.length ?? 0) > 0) {
+      return true;
+    }
+    if ((progress.skillMastery.practiceCompletedSessionIds?.length ?? 0) > 0) {
       return true;
     }
     if ((progress.skillMastery.writingCompletedIds?.length ?? 0) > 0) {
@@ -854,6 +880,15 @@ export function mergeLearnerProgress(
     (cloud.learnerName !== 'Traveler' ? cloud.learnerName : local.learnerName) ||
     'Traveler';
 
+  const mergedMastery = mergeSkillMastery(cloud.skillMastery, local.skillMastery);
+  const transitionedMergedReviews = migrateLegacyKanjiScheduleToFsrs(
+    mergedReviews,
+    mergedMastery.kanjiProgress
+  ).reviewEntries;
+  const mergedTruncated =
+    Boolean(cloud.reviewHistoryTruncated || local.reviewHistoryTruncated) ||
+    undefined;
+
   // 6. Deduplicated achievements + merged skill mastery + FSRS settings
   const baseMerged: LearnerProgress = {
     learnerName: chosenName.slice(0, 60),
@@ -870,12 +905,13 @@ export function mergeLearnerProgress(
       cloud.speakingSessionsCompleted,
       local.speakingSessionsCompleted
     ),
-    reviewEntries: mergedReviews,
+    reviewEntries: transitionedMergedReviews,
     unlockedAchievementIds: unionAchIds,
     lastActiveDate: latestDate,
-    skillMastery: mergeSkillMastery(cloud.skillMastery, local.skillMastery),
+    skillMastery: mergedMastery,
     fsrsSettings: sanitizeFsrsSettings(cloud.fsrsSettings ?? local.fsrsSettings),
     reviewHistory: mergedHistory,
+    ...(mergedTruncated ? { reviewHistoryTruncated: true } : {}),
   };
 
   return evaluateAchievements(baseMerged).updatedProgress;

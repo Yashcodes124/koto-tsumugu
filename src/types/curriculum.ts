@@ -312,6 +312,8 @@ export interface SkillMasteryData {
   speakingCompletedIds?: string[];
   /** Practice drill question IDs that already earned their one-time XP award */
   practiceAwardedIds?: string[];
+  /** Stable practice session IDs whose completion count has already been recorded */
+  practiceCompletedSessionIds?: string[];
   /** Writing composition prompt IDs completed at least once (awarded XP once) */
   writingCompletedIds?: string[];
   /** Bounded autosaved Writing composition drafts keyed by prompt ID */
