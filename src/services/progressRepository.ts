@@ -168,6 +168,18 @@ function hasAdditionalProgress(
     ) {
       return true;
     }
+    if (
+      (cm.jlptMockAwardedLevels?.length ?? 0) >
+      (bm.jlptMockAwardedLevels?.length ?? 0)
+    ) {
+      return true;
+    }
+    if (
+      (cm.kanjiAssessmentAwardedLevels?.length ?? 0) >
+      (bm.kanjiAssessmentAwardedLevels?.length ?? 0)
+    ) {
+      return true;
+    }
     for (const [k, v] of Object.entries(cm.writingDrafts ?? {})) {
       if ((bm.writingDrafts ?? {})[k] !== v) return true;
     }

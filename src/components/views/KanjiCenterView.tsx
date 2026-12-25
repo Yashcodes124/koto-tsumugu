@@ -56,7 +56,11 @@ interface KanjiCenterViewProps {
     }
   ) => void;
   onSetDailyTarget: (target: number) => void;
-  onRecordAssessment: (level: KanjiLevel, scorePercent: number, xpDelta?: number) => void;
+  onRecordAssessment: (
+    level: KanjiLevel,
+    scorePercent: number,
+    xpDelta?: number
+  ) => number | void;
   onOpenKanjiReview?: () => void;
 }
 
@@ -174,6 +178,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
   const [examIdx, setExamIdx] = useState(0);
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
   const [examSubmitted, setExamSubmitted] = useState(false);
+  const [examXpAwarded, setExamXpAwarded] = useState<number>(0);
 
   const kanjiProgress = progress.skillMastery?.kanjiProgress ?? {};
   const assessmentsPassed = progress.skillMastery?.kanjiAssessmentsPassed ?? {};
@@ -307,6 +312,7 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
     setExamIdx(0);
     setExamAnswers({});
     setExamSubmitted(false);
+    setExamXpAwarded(0);
     setExamActive(true);
   };
 
@@ -323,7 +329,8 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
         ? Math.round((correct / examQuestions.length) * 100)
         : 0;
     const xpReward = percent >= 70 ? 60 : 25;
-    onRecordAssessment(activeLevel, percent, xpReward);
+    const awarded = onRecordAssessment(activeLevel, percent, xpReward);
+    setExamXpAwarded(typeof awarded === 'number' ? awarded : 0);
     setExamSubmitted(true);
   };
 
@@ -1494,8 +1501,12 @@ export const KanjiCenterView: React.FC<KanjiCenterViewProps> = ({
                       }`}
                     >
                       {passed
-                        ? `Passed! ${activeLevel} Kanji Checkpoint Seal Earned (+60 XP)`
-                        : 'Keep practicing weak Kanji and retry for 70%+ (+25 XP)'}
+                        ? examXpAwarded > 0
+                          ? `Passed! ${activeLevel} Kanji Checkpoint Seal Earned (+${examXpAwarded} XP)`
+                          : `Passed! ${activeLevel} Kanji Checkpoint best score updated (completion XP already earned)`
+                        : examXpAwarded > 0
+                          ? `Keep practicing weak Kanji and retry for 70%+ (+${examXpAwarded} XP)`
+                          : 'Keep practicing weak Kanji and retry for 70%+ (completion XP already earned)'}
                     </p>
                     <div className="pt-2 flex justify-center gap-2">
                       <button

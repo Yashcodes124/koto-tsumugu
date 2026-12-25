@@ -82,11 +82,13 @@ export function createDefaultSkillMastery(): SkillMasteryData {
       writing: { attempts: 0, correct: 0 },
     },
     jlptMockHistory: {},
+    jlptMockAwardedLevels: [],
     kanjiProgress: {},
     dailyKanjiTarget: 5,
     dailyKanjiDate: '',
     dailyKanjiIds: [],
     kanjiAssessmentsPassed: {},
+    kanjiAssessmentAwardedLevels: [],
     readingAnswers: {},
     listeningAnswers: {},
     kanaAwardedIds: [],
@@ -98,6 +100,17 @@ export function createDefaultSkillMastery(): SkillMasteryData {
     writingDrafts: {},
     writingChecklist: {},
   };
+}
+
+function sanitizeLevelList(raw: unknown): ('N5' | 'N4' | 'N3')[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set<'N5' | 'N4' | 'N3'>();
+  for (const item of raw) {
+    if (item === 'N5' || item === 'N4' || item === 'N3') {
+      valid.add(item);
+    }
+  }
+  return Array.from(valid);
 }
 
 export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData {
@@ -114,6 +127,9 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
     jlptMockHistory: {
       ...(progress.skillMastery.jlptMockHistory ?? {}),
     },
+    jlptMockAwardedLevels: sanitizeLevelList(
+      progress.skillMastery.jlptMockAwardedLevels
+    ),
     kanjiProgress: {
       ...(progress.skillMastery.kanjiProgress ?? {}),
     },
@@ -132,6 +148,9 @@ export function ensureSkillMastery(progress: LearnerProgress): SkillMasteryData 
     kanjiAssessmentsPassed: {
       ...(progress.skillMastery.kanjiAssessmentsPassed ?? {}),
     },
+    kanjiAssessmentAwardedLevels: sanitizeLevelList(
+      progress.skillMastery.kanjiAssessmentAwardedLevels
+    ),
     readingAnswers: {
       ...(progress.skillMastery.readingAnswers ?? {}),
     },
@@ -798,10 +817,20 @@ export function recordJlptMockResult(
   record: JlptMockRecord,
   xpDelta = 60,
   todayIso?: string
-): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  xpAwarded: number;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
   const rolled = applyDailyRollover(progress, todayIso);
   const mastery = ensureSkillMastery(rolled);
   const existing = mastery.jlptMockHistory[record.level];
+  const awardedSet = new Set(mastery.jlptMockAwardedLevels ?? []);
+  // Legacy progress with an existing jlptMockHistory entry for this level counts as already awarded
+  const alreadyAwarded = awardedSet.has(record.level) || Boolean(existing);
+  awardedSet.add(record.level);
+
   const mergedRecord: JlptMockRecord = existing
     ? {
         level: record.level,
@@ -815,22 +844,28 @@ export function recordJlptMockResult(
       }
     : { ...record, attempts: Math.max(1, record.attempts) };
 
-  const safeXp = Math.max(0, Math.round(xpDelta));
+  const xpAwarded = alreadyAwarded ? 0 : Math.max(0, Math.round(xpDelta));
   const next: LearnerProgress = {
     ...rolled,
-    xp: rolled.xp + safeXp,
-    dailyXp: rolled.dailyXp + safeXp,
+    xp: rolled.xp + xpAwarded,
+    dailyXp: rolled.dailyXp + xpAwarded,
     skillMastery: {
       ...mastery,
       jlptMockHistory: {
         ...mastery.jlptMockHistory,
         [record.level]: mergedRecord,
       },
+      jlptMockAwardedLevels: Array.from(awardedSet),
     },
   };
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    awarded: !alreadyAwarded,
+    xpAwarded,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
 }
 
 const KANJI_INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
@@ -979,28 +1014,50 @@ export function recordKanjiAssessmentResult(
   scorePercent: number,
   xpDelta = 45,
   todayIso?: string
-): { progress: LearnerProgress; newlyUnlockedAchievements: AchievementDefinition[] } {
+): {
+  progress: LearnerProgress;
+  awarded: boolean;
+  xpAwarded: number;
+  newlyUnlockedAchievements: AchievementDefinition[];
+} {
   const rolled = applyDailyRollover(progress, todayIso);
   const mastery = ensureSkillMastery(rolled);
   const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
-  const prevBest = mastery.kanjiAssessmentsPassed?.[level] ?? 0;
-  const safeXp = Math.max(0, Math.round(xpDelta));
+  const existingScores = mastery.kanjiAssessmentsPassed ?? {};
+  const hasLegacyScore =
+    Object.prototype.hasOwnProperty.call(existingScores, level) &&
+    typeof existingScores[level] === 'number' &&
+    Number.isFinite(existingScores[level]);
+  const prevBest = hasLegacyScore ? (existingScores[level] as number) : 0;
+
+  const awardedSet = new Set(mastery.kanjiAssessmentAwardedLevels ?? []);
+  // Legacy progress with an existing recorded score for this level counts as already awarded
+  const alreadyAwarded = awardedSet.has(level) || hasLegacyScore;
+  awardedSet.add(level);
+
+  const xpAwarded = alreadyAwarded ? 0 : Math.max(0, Math.round(xpDelta));
 
   const next: LearnerProgress = {
     ...rolled,
-    xp: rolled.xp + safeXp,
-    dailyXp: rolled.dailyXp + safeXp,
+    xp: rolled.xp + xpAwarded,
+    dailyXp: rolled.dailyXp + xpAwarded,
     skillMastery: {
       ...mastery,
       kanjiAssessmentsPassed: {
-        ...(mastery.kanjiAssessmentsPassed ?? {}),
+        ...existingScores,
         [level]: Math.max(prevBest, clampedScore),
       },
+      kanjiAssessmentAwardedLevels: Array.from(awardedSet),
     },
   };
 
   const { updatedProgress, newlyUnlocked } = evaluateAchievements(next);
-  return { progress: updatedProgress, newlyUnlockedAchievements: newlyUnlocked };
+  return {
+    progress: updatedProgress,
+    awarded: !alreadyAwarded,
+    xpAwarded,
+    newlyUnlockedAchievements: newlyUnlocked,
+  };
 }
 
 export interface DomainMasterySummary {

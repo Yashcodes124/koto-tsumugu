@@ -455,6 +455,7 @@ test('Practice drills, Review Catalog, and FSRS scheduling integrate all expande
 test('Phase 5B/5D/5E/5F N5 reading, listening, and writing expansions preserve legacy IDs and have complete, unambiguous items', () => {
   const readingIds = new Set(READING_PASSAGES.map((p) => p.id));
   assert.equal(readingIds.size, READING_PASSAGES.length, 'Duplicate reading passage ID');
+  assert.equal(READING_PASSAGES.length, 37, 'Expected 37 reading passages with complete English translations');
 
   // Preserve Foundation, N4, N3, and all 8 original N5 passage IDs verbatim
   const preservedPassageIds = [
@@ -484,6 +485,10 @@ test('Phase 5B/5D/5E/5F N5 reading, listening, and writing expansions preserve l
     assert.ok(p.genre.trim().length > 0, `Missing genre on ${p.id}`);
     assert.ok(p.paragraphs.length >= 3, `Expected >= 3 paragraphs in ${p.id}`);
     assert.ok(p.romajiSummary.trim().length > 0, `Missing romajiSummary on ${p.id}`);
+    assert.ok(
+      typeof p.englishTranslation === 'string' && p.englishTranslation.trim().length > 0,
+      `Missing englishTranslation on ${p.id}`
+    );
     assert.ok(p.glossary.length >= 3, `Expected >= 3 glossary entries in ${p.id}`);
     assert.ok(p.questions.length >= 2, `Expected >= 2 questions in ${p.id}`);
 

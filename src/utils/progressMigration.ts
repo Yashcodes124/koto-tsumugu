@@ -135,6 +135,13 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     }
   }
 
+  const jlptMockAwardedLevels = sanitizeExamLevelList(
+    data.jlptMockAwardedLevels
+  );
+  const kanjiAssessmentAwardedLevels = sanitizeExamLevelList(
+    data.kanjiAssessmentAwardedLevels
+  );
+
   const readingAnswers = sanitizeStringMap(data.readingAnswers);
   const listeningAnswers = sanitizeStringMap(data.listeningAnswers);
   const kanaAwardedIds = sanitizeIdList(data.kanaAwardedIds, 500);
@@ -153,11 +160,13 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     kanaMasteredIds,
     skillStats,
     jlptMockHistory,
+    jlptMockAwardedLevels,
     kanjiProgress,
     dailyKanjiTarget,
     dailyKanjiDate,
     dailyKanjiIds,
     kanjiAssessmentsPassed,
+    kanjiAssessmentAwardedLevels,
     readingAnswers,
     listeningAnswers,
     kanaAwardedIds,
@@ -169,6 +178,17 @@ function sanitizeSkillMastery(raw: unknown): SkillMasteryData {
     writingDrafts,
     writingChecklist,
   };
+}
+
+function sanitizeExamLevelList(raw: unknown): JlptExamLevel[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set<JlptExamLevel>();
+  for (const item of raw) {
+    if (item === 'N5' || item === 'N4' || item === 'N3') {
+      valid.add(item);
+    }
+  }
+  return Array.from(valid);
 }
 
 function sanitizeIdList(raw: unknown, maxLen: number): string[] {
@@ -391,15 +411,32 @@ function mergeSkillMastery(
     ...(cloud.writingChecklist ?? {}),
   };
 
+  const jlptMockAwardedLevels = Array.from(
+    new Set([
+      ...(cloud.jlptMockAwardedLevels ?? []),
+      ...(local.jlptMockAwardedLevels ?? []),
+      ...(Object.keys(jlptMockHistory) as JlptExamLevel[]),
+    ])
+  );
+  const kanjiAssessmentAwardedLevels = Array.from(
+    new Set([
+      ...(cloud.kanjiAssessmentAwardedLevels ?? []),
+      ...(local.kanjiAssessmentAwardedLevels ?? []),
+      ...(Object.keys(kanjiAssessmentsPassed) as ('N5' | 'N4' | 'N3')[]),
+    ])
+  );
+
   return {
     kanaMasteredIds,
     skillStats,
     jlptMockHistory,
+    jlptMockAwardedLevels,
     kanjiProgress,
     dailyKanjiTarget: cloud.dailyKanjiTarget ?? local.dailyKanjiTarget ?? 5,
     dailyKanjiDate,
     dailyKanjiIds,
     kanjiAssessmentsPassed,
+    kanjiAssessmentAwardedLevels,
     readingAnswers,
     listeningAnswers,
     kanaAwardedIds,

@@ -295,11 +295,15 @@ export interface SkillMasteryData {
   kanaMasteredIds: string[];
   skillStats: Record<SkillDomain, SkillAttemptRecord>;
   jlptMockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>>;
+  /** JLPT mock exam levels that already earned their one-time completion XP award */
+  jlptMockAwardedLevels?: JlptExamLevel[];
   kanjiProgress?: Record<string, KanjiProgressRecord>;
   dailyKanjiTarget?: number;
   dailyKanjiDate?: string;
   dailyKanjiIds?: string[];
   kanjiAssessmentsPassed?: Partial<Record<'N5' | 'N4' | 'N3', number>>;
+  /** Kanji assessment levels that already earned their one-time completion XP award */
+  kanjiAssessmentAwardedLevels?: ('N5' | 'N4' | 'N3')[];
   /** Persisted per-question Reading comprehension answers (backward-compatible JSONB) */
   readingAnswers?: Record<string, string>;
   /** Persisted per-clip Listening comprehension answers (backward-compatible JSONB) */

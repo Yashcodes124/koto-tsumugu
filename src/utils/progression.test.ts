@@ -30,7 +30,7 @@ import {
   updateWritingDraft,
 } from './progression';
 import { LESSONS } from '../data/curriculum';
-import { sanitizeProgressPayload } from './progressMigration';
+import { mergeLearnerProgress, sanitizeProgressPayload } from './progressMigration';
 
 test('initial progress starts with hiragana-recognition active and locked later lessons', () => {
   const progress = createInitialProgress('2026-12-11');
@@ -425,4 +425,211 @@ test('Stage E: recordPracticeReward dedupes completed sessionIds, supports repla
   const keptIds = sanitized.skillMastery?.practiceCompletedSessionIds ?? [];
   assert.equal(keptIds.length, 500);
   assert.ok(keptIds.every((id) => typeof id === 'string' && id.trim().length > 0));
+});
+
+test('Subphase 1 Stage B: recordJlptMockResult awards completion XP once per level with exact XP, rollover, legacy, and malformed-data checks', () => {
+  const base = createInitialProgress('2026-12-20');
+  const makeRecord = (
+    level: 'N5' | 'N4' | 'N3',
+    score: number,
+    passed: boolean,
+    iso = '2026-12-20T10:00:00.000Z'
+  ) => ({
+    level,
+    bestScore: score,
+    totalQuestions: 6,
+    bestPercent: Math.round((score / 6) * 100),
+    attempts: 1,
+    passed,
+    lastTakenAt: iso,
+    sectionScores: { vocabulary: { correct: score > 0 ? 1 : 0, total: 1 } },
+  });
+
+  // 1) First completion (N5 fail): awards 45 XP once
+  const r1 = recordJlptMockResult(base, makeRecord('N5', 2, false), 45, '2026-12-20');
+  assert.equal(r1.awarded, true);
+  assert.equal(r1.xpAwarded, 45);
+  assert.equal(r1.progress.xp, 45);
+  assert.equal(r1.progress.dailyXp, 45);
+  assert.equal(r1.progress.skillMastery?.jlptMockHistory.N5?.attempts, 1);
+  assert.equal(r1.progress.skillMastery?.jlptMockHistory.N5?.bestScore, 2);
+  assert.equal(r1.progress.skillMastery?.jlptMockHistory.N5?.passed, false);
+  assert.deepEqual(r1.progress.skillMastery?.jlptMockAwardedLevels, ['N5']);
+
+  // 2) Repeated completion / replayed call (N5 fail again): 0 completion XP, attempts increments
+  const r2 = recordJlptMockResult(r1.progress, makeRecord('N5', 2, false), 45, '2026-12-20');
+  assert.equal(r2.awarded, false);
+  assert.equal(r2.xpAwarded, 0);
+  assert.equal(r2.progress.xp, 45);
+  assert.equal(r2.progress.dailyXp, 45);
+  assert.equal(r2.progress.skillMastery?.jlptMockHistory.N5?.attempts, 2);
+
+  // 3) Retake with better score & pass: 0 completion XP, updates best/passed, STILL unlocks n5-graduate (+150 bonus)
+  const r3 = recordJlptMockResult(r2.progress, makeRecord('N5', 5, true), 90, '2026-12-20');
+  assert.equal(r3.awarded, false);
+  assert.equal(r3.xpAwarded, 0);
+  assert.equal(r3.progress.dailyXp, 45);
+  assert.equal(r3.progress.xp, 45 + 150); // n5-graduate bonus only, zero repeat completion XP
+  assert.equal(r3.progress.skillMastery?.jlptMockHistory.N5?.attempts, 3);
+  assert.equal(r3.progress.skillMastery?.jlptMockHistory.N5?.bestScore, 5);
+  assert.equal(r3.progress.skillMastery?.jlptMockHistory.N5?.bestPercent, 83);
+  assert.equal(r3.progress.skillMastery?.jlptMockHistory.N5?.passed, true);
+  assert.ok(r3.progress.unlockedAchievementIds.includes('n5-graduate'));
+
+  // 4) Retake with lower score: 0 XP, bestScore/bestPercent/passed preserved, attempts increments
+  const r4 = recordJlptMockResult(r3.progress, makeRecord('N5', 1, false), 45, '2026-12-20');
+  assert.equal(r4.awarded, false);
+  assert.equal(r4.xpAwarded, 0);
+  assert.equal(r4.progress.xp, 195);
+  assert.equal(r4.progress.dailyXp, 45);
+  assert.equal(r4.progress.skillMastery?.jlptMockHistory.N5?.attempts, 4);
+  assert.equal(r4.progress.skillMastery?.jlptMockHistory.N5?.bestScore, 5);
+  assert.equal(r4.progress.skillMastery?.jlptMockHistory.N5?.bestPercent, 83);
+  assert.equal(r4.progress.skillMastery?.jlptMockHistory.N5?.passed, true);
+
+  // 5) Different JLPT level (N4 fail): awards 45 XP, dailyXp reaches 90 unlocking daily-spark (+30 bonus)
+  const r5 = recordJlptMockResult(r4.progress, makeRecord('N4', 3, false), 45, '2026-12-20');
+  assert.equal(r5.awarded, true);
+  assert.equal(r5.xpAwarded, 45);
+  assert.equal(r5.progress.dailyXp, 90);
+  assert.equal(r5.progress.xp, 195 + 45 + 30);
+  assert.deepEqual(r5.progress.skillMastery?.jlptMockAwardedLevels?.sort(), ['N4', 'N5']);
+
+  // N4 repeat awards 0 XP
+  const r5Repeat = recordJlptMockResult(r5.progress, makeRecord('N4', 3, false), 45, '2026-12-20');
+  assert.equal(r5Repeat.awarded, false);
+  assert.equal(r5Repeat.xpAwarded, 0);
+  assert.equal(r5Repeat.progress.xp, 270);
+
+  // 6) Daily rollover on retake: next day resets dailyXp to 0, increments streak, awards 0 completion XP
+  const r6 = recordJlptMockResult(
+    r5Repeat.progress,
+    makeRecord('N5', 6, true, '2026-12-21T09:00:00.000Z'),
+    90,
+    '2026-12-21'
+  );
+  assert.equal(r6.awarded, false);
+  assert.equal(r6.xpAwarded, 0);
+  assert.equal(r6.progress.dailyXp, 0);
+  assert.equal(r6.progress.streakDays, 2);
+  assert.equal(r6.progress.lastActiveDate, '2026-12-21');
+  assert.equal(r6.progress.xp, 270);
+  assert.equal(r6.progress.skillMastery?.jlptMockHistory.N5?.bestScore, 6);
+  assert.equal(r6.progress.skillMastery?.jlptMockHistory.N5?.bestPercent, 100);
+
+  // 7) Legacy snapshot with existing jlptMockHistory.N3 and NO jlptMockAwardedLevels field
+  const legacySanitized = sanitizeProgressPayload(
+    {
+      xp: 120,
+      dailyXp: 0,
+      lastActiveDate: '2026-12-20',
+      skillMastery: {
+        jlptMockHistory: {
+          N3: makeRecord('N3', 2, false),
+        },
+        // Malformed & duplicate tracking entries must be dropped safely
+        jlptMockAwardedLevels: ['N5', 'N5', 'N1', null, 123, ''],
+      },
+    },
+    'Aoi',
+    '2026-12-20'
+  );
+  assert.deepEqual(legacySanitized.skillMastery?.jlptMockAwardedLevels, ['N5']);
+  assert.equal(legacySanitized.xp, 120); // Sanitization never awards XP
+
+  const legacyRetake = recordJlptMockResult(
+    legacySanitized,
+    makeRecord('N3', 4, false),
+    45,
+    '2026-12-20'
+  );
+  assert.equal(legacyRetake.awarded, false);
+  assert.equal(legacyRetake.xpAwarded, 0);
+  assert.equal(legacyRetake.progress.xp, 120);
+  assert.equal(legacyRetake.progress.skillMastery?.jlptMockHistory.N3?.attempts, 2);
+  assert.equal(legacyRetake.progress.skillMastery?.jlptMockHistory.N3?.bestScore, 4);
+  assert.ok(legacyRetake.progress.skillMastery?.jlptMockAwardedLevels?.includes('N3'));
+
+  // 8) Merge unions awarded levels without awarding XP
+  const merged = mergeLearnerProgress(legacySanitized, r1.progress, 'Aoi');
+  assert.ok(merged.skillMastery?.jlptMockAwardedLevels?.includes('N5'));
+  assert.ok(merged.skillMastery?.jlptMockAwardedLevels?.includes('N3'));
+  assert.equal(merged.xp, 120);
+});
+
+test('Subphase 1 Stage B: recordKanjiAssessmentResult awards completion XP once per level with exact XP, rollover, legacy, and malformed-data checks', () => {
+  const base = createInitialProgress('2026-12-20');
+
+  // 1) First completion (N5 fail 50%): awards 25 XP once
+  const a1 = recordKanjiAssessmentResult(base, 'N5', 50, 25, '2026-12-20');
+  assert.equal(a1.awarded, true);
+  assert.equal(a1.xpAwarded, 25);
+  assert.equal(a1.progress.xp, 25);
+  assert.equal(a1.progress.dailyXp, 25);
+  assert.equal(a1.progress.skillMastery?.kanjiAssessmentsPassed?.N5, 50);
+  assert.deepEqual(a1.progress.skillMastery?.kanjiAssessmentAwardedLevels, ['N5']);
+
+  // 2) Repeated lower score (N5 33%): 0 XP, best remains 50
+  const a2 = recordKanjiAssessmentResult(a1.progress, 'N5', 33, 25, '2026-12-20');
+  assert.equal(a2.awarded, false);
+  assert.equal(a2.xpAwarded, 0);
+  assert.equal(a2.progress.xp, 25);
+  assert.equal(a2.progress.dailyXp, 25);
+  assert.equal(a2.progress.skillMastery?.kanjiAssessmentsPassed?.N5, 50);
+
+  // 3) Retake with better score (N5 92%): 0 XP, best updates to 92
+  const a3 = recordKanjiAssessmentResult(a2.progress, 'N5', 92, 60, '2026-12-20');
+  assert.equal(a3.awarded, false);
+  assert.equal(a3.xpAwarded, 0);
+  assert.equal(a3.progress.xp, 25);
+  assert.equal(a3.progress.dailyXp, 25);
+  assert.equal(a3.progress.skillMastery?.kanjiAssessmentsPassed?.N5, 92);
+
+  // 4) Different level (N4 83%): awards 60 XP once, dailyXp=85 triggers daily-spark (+30)
+  const a4 = recordKanjiAssessmentResult(a3.progress, 'N4', 83, 60, '2026-12-20');
+  assert.equal(a4.awarded, true);
+  assert.equal(a4.xpAwarded, 60);
+  assert.equal(a4.progress.dailyXp, 85);
+  assert.equal(a4.progress.xp, 25 + 60 + 30);
+  assert.deepEqual(a4.progress.skillMastery?.kanjiAssessmentAwardedLevels?.sort(), ['N4', 'N5']);
+
+  // 5) Replayed N4 call on next day triggers daily rollover without re-awarding XP
+  const a5 = recordKanjiAssessmentResult(a4.progress, 'N4', 100, 60, '2026-12-21');
+  assert.equal(a5.awarded, false);
+  assert.equal(a5.xpAwarded, 0);
+  assert.equal(a5.progress.dailyXp, 0);
+  assert.equal(a5.progress.streakDays, 2);
+  assert.equal(a5.progress.lastActiveDate, '2026-12-21');
+  assert.equal(a5.progress.xp, 115);
+  assert.equal(a5.progress.skillMastery?.kanjiAssessmentsPassed?.N4, 100);
+
+  // 6) Legacy snapshot with kanjiAssessmentsPassed.N3 = 0 and no tracking array
+  const legacySanitized = sanitizeProgressPayload(
+    {
+      xp: 80,
+      dailyXp: 0,
+      lastActiveDate: '2026-12-20',
+      skillMastery: {
+        kanjiAssessmentsPassed: { N3: 0 },
+        kanjiAssessmentAwardedLevels: ['N4', 'N4', 'N2', {}, null],
+      },
+    },
+    'Ren',
+    '2026-12-20'
+  );
+  assert.deepEqual(legacySanitized.skillMastery?.kanjiAssessmentAwardedLevels, ['N4']);
+  assert.equal(legacySanitized.xp, 80); // Sanitization never awards XP
+
+  const legacyRetake = recordKanjiAssessmentResult(
+    legacySanitized,
+    'N3',
+    75,
+    60,
+    '2026-12-20'
+  );
+  assert.equal(legacyRetake.awarded, false);
+  assert.equal(legacyRetake.xpAwarded, 0);
+  assert.equal(legacyRetake.progress.xp, 80);
+  assert.equal(legacyRetake.progress.skillMastery?.kanjiAssessmentsPassed?.N3, 75);
+  assert.ok(legacyRetake.progress.skillMastery?.kanjiAssessmentAwardedLevels?.includes('N3'));
 });

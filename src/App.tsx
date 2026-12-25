@@ -44,6 +44,7 @@ import {
   subscribeToAuthChanges,
   updateUserProfile,
 } from './services/authService';
+import { AuthHydrationController } from './services/authHydration';
 import {
   createInitialProgress,
   enrollDomainItems,
@@ -115,10 +116,9 @@ export default function App() {
   const [migrationError, setMigrationError] = useState<string | null>(null);
 
   // Guards against writing empty/guest state over cloud progress before hydration finishes
-  const hydratedUserIdRef = useRef<string | null>(null);
+  const hydrationControllerRef = useRef(new AuthHydrationController());
   const cloudRepoRef = useRef<SupabaseProgressRepository | null>(null);
   const callbackHandledRef = useRef(false);
-  const hydrationTokenRef = useRef(0);
   const reviewGuardRef = useRef(new ReviewSubmissionGuard());
   const progressRef = useRef(progress);
   progressRef.current = progress;
@@ -126,7 +126,7 @@ export default function App() {
   const handleRepositoryError = useCallback((err: unknown) => {
     if (err instanceof RepositoryError) {
       if (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED') {
-        hydratedUserIdRef.current = null;
+        hydrationControllerRef.current.clearHydratedUser();
         setSyncStatus('session_expired');
         setSyncError(err.message);
         return;
@@ -148,123 +148,30 @@ export default function App() {
    */
   const hydrateAuthenticatedSession = useCallback(
     async (session: Session) => {
-      const userId = session.user.id;
-      const email = session.user.email ?? '';
-      const metaName =
-        typeof session.user.user_metadata?.display_name === 'string'
-          ? session.user.user_metadata.display_name
-          : undefined;
-
-      // Avoid re-hydrating if already hydrated for this exact user
-      if (hydratedUserIdRef.current === userId) return;
-
-      const token = ++hydrationTokenRef.current;
-      let resolvedDisplayName = metaName ?? 'Traveler';
-
-      // Clear stale progress immediately when switching accounts so account B never sees account A's data
-      if (
-        (authUser && authUser.id !== userId) ||
-        (hydratedUserIdRef.current && hydratedUserIdRef.current !== userId)
-      ) {
-        setProgress(createInitialProgress());
-        setPendingMigration(null);
-        setAuthUser(null);
-        cloudRepoRef.current = null;
-      }
-
-      hydratedUserIdRef.current = null;
-      setSyncStatus('loading');
-      setSyncError(null);
-
-      try {
-        const profile = await fetchOrEnsureUserProfile(userId, email, metaName);
-        if (hydrationTokenRef.current !== token) return;
-        resolvedDisplayName = profile.displayName;
-
-        const repo = new SupabaseProgressRepository(userId, profile.displayName);
-        cloudRepoRef.current = repo;
-        setAuthUser({ id: userId, email, profile });
-
-        const cloudSnapshot = await repo.loadCloudSnapshot();
-        if (hydrationTokenRef.current !== token) return;
-
-        // Load ONLY this authenticated user's isolated offline cache (never guest data)
-        const userCache = loadUserCacheSync(userId, profile.displayName);
-        const localGuest = loadProgressSync();
-        const guestHasData = hasMeaningfulProgress(localGuest);
-
-        if (guestHasData) {
-          const reconciledCloud =
-            cloudSnapshot && userCache && hasMeaningfulProgress(userCache)
-              ? mergeLearnerProgress(cloudSnapshot, userCache, profile.displayName)
-              : (cloudSnapshot ?? (hasMeaningfulProgress(userCache) ? userCache : null));
-          // Present explicit user choice before modifying either cloud or local data
-          setPendingMigration({
-            userId,
-            userEmail: email,
-            displayName: profile.displayName,
-            localProgress: localGuest,
-            cloudProgress: reconciledCloud,
-          });
-          setSyncStatus('loading');
-          return;
-        }
-
-        const reconciled = reconcileAuthenticatedProgress({
-          displayName: profile.displayName,
-          cloudSnapshot,
-          cachedProgress: userCache,
-        });
-
-        setProgress(reconciled.progress);
-        saveUserCacheSync(userId, reconciled.progress);
-        hydratedUserIdRef.current = userId;
-
-        if (reconciled.shouldSyncCloud) {
-          setSyncStatus('syncing');
-          try {
-            await repo.save(reconciled.progress);
-            if (hydrationTokenRef.current !== token) return;
-            saveUserCacheSync(userId, reconciled.progress);
-            setSyncStatus('synced');
-          } catch (syncErr) {
-            if (hydrationTokenRef.current !== token) return;
-            handleRepositoryError(syncErr);
-          }
-        } else {
-          setSyncStatus('synced');
-        }
-      } catch (err) {
-        if (hydrationTokenRef.current !== token) return;
-        if (
-          err instanceof RepositoryError &&
-          (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED')
-        ) {
-          hydratedUserIdRef.current = null;
-          setProgress(createInitialProgress());
-          handleRepositoryError(err);
-          return;
-        }
-
-        // Cloud load failed (e.g. offline/network error): recover ONLY this user's isolated cache
-        const offlineCache = resolveAuthenticatedOfflineFallback(
-          userId,
-          resolvedDisplayName
-        );
-        if (offlineCache) {
-          if (!cloudRepoRef.current) {
-            cloudRepoRef.current = new SupabaseProgressRepository(
-              userId,
-              resolvedDisplayName
-            );
-          }
-          setProgress(offlineCache);
-          hydratedUserIdRef.current = userId;
-        }
-        handleRepositoryError(err);
-      }
+      await hydrationControllerRef.current.hydrate(session, {
+        fetchOrEnsureUserProfile,
+        createRepo: (userId, displayName) =>
+          new SupabaseProgressRepository(userId, displayName),
+        loadUserCache: loadUserCacheSync,
+        saveUserCache: saveUserCacheSync,
+        loadGuestProgress: loadProgressSync,
+        hasMeaningfulProgress,
+        mergeProgress: mergeLearnerProgress,
+        reconcileProgress: reconcileAuthenticatedProgress,
+        resolveOfflineFallback: resolveAuthenticatedOfflineFallback,
+        createFreshProgress: createInitialProgress,
+        onSetProgress: setProgress,
+        onSetAuthUser: setAuthUser,
+        onSetPendingMigration: setPendingMigration,
+        onSetSyncStatus: setSyncStatus,
+        onSetSyncError: setSyncError,
+        onSetRepo: (repo) => {
+          cloudRepoRef.current = repo as SupabaseProgressRepository | null;
+        },
+        onRepositoryError: handleRepositoryError,
+      });
     },
-    [authUser, handleRepositoryError]
+    [handleRepositoryError]
   );
 
   // Process incoming auth callback URLs, restore Supabase session, & subscribe to auth state changes
@@ -325,21 +232,24 @@ export default function App() {
             actionLabel: 'Set New Password',
           }
         );
-        if (session && hydratedUserIdRef.current !== session.user.id) {
+        if (session && !hydrationControllerRef.current.isHydratedFor(session.user.id)) {
           void hydrateAuthenticatedSession(session);
         }
         return;
       }
 
       if (event === 'SIGNED_OUT' || !session) {
-        hydrationTokenRef.current += 1;
-        hydratedUserIdRef.current = null;
-        cloudRepoRef.current = null;
-        setAuthUser(null);
-        setPendingMigration(null);
-        setSyncError(null);
-        setSyncStatus('local');
-        setProgress(loadProgressSync());
+        hydrationControllerRef.current.handleSignedOut({
+          loadGuestProgress: loadProgressSync,
+          onSetProgress: setProgress,
+          onSetAuthUser: setAuthUser,
+          onSetPendingMigration: setPendingMigration,
+          onSetSyncStatus: setSyncStatus,
+          onSetSyncError: setSyncError,
+          onSetRepo: (repo) => {
+            cloudRepoRef.current = repo as SupabaseProgressRepository | null;
+          },
+        });
         return;
       }
 
@@ -349,7 +259,7 @@ export default function App() {
         event === 'USER_UPDATED' ||
         event === 'INITIAL_SESSION'
       ) {
-        if (hydratedUserIdRef.current !== session.user.id) {
+        if (!hydrationControllerRef.current.isHydratedFor(session.user.id)) {
           void hydrateAuthenticatedSession(session);
         }
       }
@@ -398,7 +308,7 @@ export default function App() {
       if (
         authUser &&
         cloudRepoRef.current &&
-        hydratedUserIdRef.current === authUser.id
+        hydrationControllerRef.current.isHydratedFor(authUser.id)
       ) {
         setSyncStatus('syncing');
         setSyncError(null);
@@ -474,7 +384,7 @@ export default function App() {
       clearGuestLocalProgress();
       saveUserCacheSync(pendingMigration.userId, chosenProgress);
       setProgress(chosenProgress);
-      hydratedUserIdRef.current = pendingMigration.userId;
+      hydrationControllerRef.current.markHydrated(pendingMigration.userId);
       setPendingMigration(null);
       setSyncStatus('synced');
       setSyncError(null);
@@ -593,7 +503,7 @@ export default function App() {
         if (
           authUser &&
           cloudRepoRef.current &&
-          hydratedUserIdRef.current === authUser.id
+          hydrationControllerRef.current.isHydratedFor(authUser.id)
         ) {
           const updatedEntry = updated.reviewEntries[itemId];
           if (!updatedEntry) {
@@ -805,15 +715,16 @@ export default function App() {
     level: 'N5' | 'N4' | 'N3',
     scorePercent: number,
     xpDelta = 45
-  ) => {
-    const updated = recordKanjiAssessmentResult(
+  ): number => {
+    const res = recordKanjiAssessmentResult(
       progress,
       level,
       scorePercent,
       xpDelta
-    ).progress;
-    setProgress(updated);
-    void persistProgressUpdate(updated);
+    );
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
+    return res.xpAwarded;
   };
 
   const handleOpenKanaStudio = () => {
@@ -826,7 +737,7 @@ export default function App() {
     if (
       authUser &&
       cloudRepoRef.current &&
-      hydratedUserIdRef.current === authUser.id
+      hydrationControllerRef.current.isHydratedFor(authUser.id)
     ) {
       setSyncStatus('syncing');
       void cloudRepoRef.current
@@ -845,16 +756,19 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    hydrationTokenRef.current += 1;
-    await signOutAccount();
-    hydratedUserIdRef.current = null;
-    cloudRepoRef.current = null;
-    setAuthUser(null);
-    setPendingMigration(null);
-    setSyncError(null);
-    setSyncStatus('local');
     setActiveLesson(null);
-    setProgress(loadProgressSync());
+    hydrationControllerRef.current.handleSignedOut({
+      loadGuestProgress: loadProgressSync,
+      onSetProgress: setProgress,
+      onSetAuthUser: setAuthUser,
+      onSetPendingMigration: setPendingMigration,
+      onSetSyncStatus: setSyncStatus,
+      onSetSyncError: setSyncError,
+      onSetRepo: (repo) => {
+        cloudRepoRef.current = repo as SupabaseProgressRepository | null;
+      },
+    });
+    await signOutAccount();
   };
 
   const handleUpdateDisplayName = async (

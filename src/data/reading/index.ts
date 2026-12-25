@@ -16,6 +16,8 @@ export const READING_PASSAGES: ReadingPassage[] = [
     ],
     romajiSummary:
       'Ohayō gozaimasu. Watashi wa Mochi desu. Kyō wa ii tenki desu. Asa, umi no chikaku no kafe de atatakai ocha o nomimashita. Pan mo tabemashita. Totemo oishikatta desu. Kore kara eki e itte, tomodachi no Hana-san to aimasu.',
+    englishTranslation:
+      'Good morning. I am Mochi. The weather is nice today. In the morning, I drank warm green tea at a café near the sea. I also ate bread. It was very delicious. Next, I am going to the station to meet my friend Hana.',
     glossary: [
       { term: 'ちかく', reading: 'ちかく', meaning: 'nearby / near' },
       { term: 'あたたかい', reading: 'あたたかい', meaning: 'warm' },
@@ -1030,6 +1032,8 @@ export const READING_PASSAGES: ReadingPassage[] = [
     ],
     romajiSummary:
       'With remote work spreading, more people work from neighborhood cafés on weekdays because home feels distracting while libraries do not allow online meetings. Yet long stays lower table turnover. Rather than banning laptops outright and risking losing regulars, many cafés now add dedicated workspace seats or ask for a fresh order every two hours so both shops and guests benefit.',
+    englishTranslation:
+      'In recent years, as environments where people can work anywhere with just a laptop have become widespread, more people are using neighborhood cafés during weekday afternoons. Because it can be hard to concentrate at home while overly quiet libraries do not allow people to join online meetings, cafés with a moderate sense of liveliness appear to be the preferred choice. However, as more customers occupy seats for long periods, shops face the challenge of lower table turnover. Even so, banning laptop work outright could easily cause them to lose their weekday regular customers. For this reason, more cafés have recently been introducing creative solutions that let both shops and customers enjoy a comfortable stay, such as setting up dedicated workspace seats with power outlets and Wi-Fi or asking guests to place an additional order every two hours. Along with these new ways of working, the spaces in our neighborhoods seem to be gradually changing shape as well.',
     glossary: [
       { term: '回転率', reading: 'かいてんりつ', meaning: 'customer turnover rate' },
       { term: '〜なりかねない', reading: 'なりかねない', meaning: 'could easily end up (negative risk)' },
