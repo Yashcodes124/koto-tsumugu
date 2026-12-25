@@ -149,7 +149,9 @@ export interface ReadingPassage {
   genre: string;
   paragraphs: string[];
   furiganaParagraphs?: string[];
+  romajiParagraphs?: string[];
   romajiSummary: string;
+  englishParagraphs?: string[];
   englishTranslation?: string;
   glossary: { term: string; reading: string; meaning: string }[];
   questions: {

@@ -14,8 +14,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'あさ、うみの ちかくの カフェで あたたかい おちゃを のみました。パンも たべました。とても おいしかったです。',
       'これから えきへ いって、ともだちの はなさんと あいます。',
     ],
+    romajiParagraphs: [
+      'Ohayō gozaimasu. Watashi wa Mochi desu. Kyō wa ii tenki desu.',
+      'Asa, umi no chikaku no kafe de atatakai ocha o nomimashita. Pan mo tabemashita. Totemo oishikatta desu.',
+      'Kore kara eki e itte, tomodachi no Hana-san to aimasu.',
+    ],
     romajiSummary:
       'Ohayō gozaimasu. Watashi wa Mochi desu. Kyō wa ii tenki desu. Asa, umi no chikaku no kafe de atatakai ocha o nomimashita. Pan mo tabemashita. Totemo oishikatta desu. Kore kara eki e itte, tomodachi no Hana-san to aimasu.',
+    englishParagraphs: [
+      'Good morning. I am Mochi. The weather is nice today.',
+      'In the morning, I drank warm green tea at a café near the sea. I also ate bread. It was very delicious.',
+      'Next, I am going to the station to meet my friend Hana.',
+    ],
     englishTranslation:
       'Good morning. I am Mochi. The weather is nice today. In the morning, I drank warm green tea at a café near the sea. I also ate bread. It was very delicious. Next, I am going to the station to meet my friend Hana.',
     glossary: [
@@ -66,8 +76,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'こうえん の さくら は もう たくさん さいて いました。 わたしたち は き の した で しゃしん を とったり、 おいしい おべんとう を たべたり しました。',
       'ごご は すこし あめ が ふった ので、 ちかく の としょかん に はいって、 しずかに ほん を よみました。 とても たのしい いちにち でした。',
     ],
+    romajiParagraphs: [
+      'Senshū no doyōbi, tomodachi to futari de Sakura Kōen e ikimashita. Eki no higashiguchi kara kōen made aruite juppun gurai deshita.',
+      'Kōen no sakura wa mō takusan saite imashita. Watashitachi wa ki no shita de shashin o tottari, oishii obentō o tabetari shimashita.',
+      'Gogo wa sukoshi ame ga futta node, chikaku no toshokan ni haitte, shizuka ni hon o yomimashita. Totemo tanoshii ichinichi deshita.',
+    ],
     romajiSummary:
       'Senshū no doyōbi, tomodachi to futari de Sakura Kōen e ikimashita. Eki no higashiguchi kara kōen made aruite juppun gurai deshita. Kōen no sakura wa mō takusan saite imashita. Watashitachi wa ki no shita de shashin o tottari, oishii obentō o tabetari shimashita. Gogo wa sukoshi ame ga futta node, chikaku no toshokan ni haitte, shizuka ni hon o yomimashita. Totemo tanoshii ichinichi deshita.',
+    englishParagraphs: [
+      'Last Saturday, my friend and I went together to Sakura Park. It took about ten minutes on foot from the station’s east exit to the park.',
+      'Many cherry blossoms were already blooming there. We took photos under the trees and ate a delicious bento.',
+      'Because it rained a little in the afternoon, we went into a nearby library and read books quietly. It was a very fun day.',
+    ],
     englishTranslation:
       'Last Saturday, my friend and I went together to Sakura Park. It took about ten minutes on foot from the station’s east exit to the park. Many cherry blossoms were already blooming there. We took photos under the trees and ate a delicious bento. Because it rained a little in the afternoon, we went into a nearby library and read books quietly. It was a very fun day.',
     glossary: [
@@ -132,8 +152,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'ごぜん の じゅぎょう は くじ に はじまります。 きょうしつ で にほんご と れきし を べんきょう します。 じゅうにじはん に ともだち と しょくどう で ひるごはん を たべます。 かれーらいす が やすくて おいしい です。',
       'ごご は としょかん で しゅくだい を して、 よじ ごろ いえ に かえります。 まいにち いそがしい です が、 だいがく せいかつ は とても たのしい です。',
     ],
+    romajiParagraphs: [
+      'Watashi wa daigakusei desu. Getsuyōbi kara kin’yōbi made, mainichi densha de daigaku e kayotte imasu.',
+      'Gozen no jugyō wa kuji ni hajimarimasu. Kyōshitsu de Nihongo to rekishi o benkyō shimasu. Jūnijihan ni tomodachi to shokudō de hirugohan o tabemasu. Karē raisu ga yasukute oishii desu.',
+      'Gogo wa toshokan de shukudai o shite, yoji goro ie ni kaerimasu. Mainichi isogashii desu ga, daigaku seikatsu wa totemo tanoshii desu.',
+    ],
     romajiSummary:
       'Watashi wa daigakusei desu. Getsuyōbi kara kin’yōbi made, mainichi densha de daigaku e kayotte imasu. Gozen no jugyō wa kuji ni hajimarimasu. Kyōshitsu de Nihongo to rekishi o benkyō shimasu. Jūnijihan ni tomodachi to shokudō de hirugohan o tabemasu. Karē raisu ga yasukute oishii desu. Gogo wa toshokan de shukudai o shite, yoji goro ie ni kaerimasu. Mainichi isogashii desu ga, daigaku seikatsu wa totemo tanoshii desu.',
+    englishParagraphs: [
+      'I am a university student. From Monday to Friday, I commute to university by train every day.',
+      'Morning classes start at nine o’clock. I study Japanese and history in the classroom. At 12:30, I eat lunch with my friends in the cafeteria. The curry rice is inexpensive and delicious.',
+      'In the afternoon I do homework at the library and go home around four o’clock. Every day is busy, but university life is very enjoyable.',
+    ],
     englishTranslation:
       'I am a university student. From Monday to Friday, I commute to university by train every day. Morning classes start at nine o’clock. I study Japanese and history in the classroom. At 12:30, I eat lunch with my friends in the cafeteria. The curry rice is inexpensive and delicious. In the afternoon I do homework at the library and go home around four o’clock. Every day is busy, but university life is very enjoyable.',
     glossary: [
@@ -198,8 +228,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'しちじ ごろ あさごはん を つくります。 たいてい たまご と ぱん と くだもの を たべます。 それから、 あたたかい こーひー を のみながら、 すこし にほん の にゅーす を よみます。',
       'しちじ よんじゅうごふん に いえ を でます。 えき まで あるいて はっぷん かかります から、 いそぎません。',
     ],
+    romajiParagraphs: [
+      'Watashi wa maiasa rokujihan ni okimasu. Mazu kao o aratte, tsumetai mizu o nomimasu.',
+      'Shichiji goro asagohan o tsukurimasu. Taitei tamago to pan to kudamono o tabemasu. Sorekara, atatakai kōhī o nominagara, sukoshi Nihon no nyūsu o yomimasu.',
+      'Shichiji yonjūgofun ni ie o demasu. Eki made aruite happun kakarimasu kara, isogimasen.',
+    ],
     romajiSummary:
       'Watashi wa maiasa rokujihan ni okimasu. Mazu kao o aratte, tsumetai mizu o nomimasu. Shichiji goro asagohan o tsukurimasu. Taitei tamago to pan to kudamono o tabemasu. Sorekara, atatakai kōhī o nominagara, sukoshi Nihon no nyūsu o yomimasu. Shichiji yonjūgofun ni ie o demasu. Eki made aruite happun kakarimasu kara, isogimasen.',
+    englishParagraphs: [
+      'I wake up at 6:30 every morning. First I wash my face and drink cold water.',
+      'Around seven o’clock I make breakfast. Usually I eat eggs, bread, and fruit. After that, while drinking warm coffee, I read a bit of Japanese news.',
+      'I leave home at 7:45. Because it takes eight minutes on foot to the station, I don’t rush.',
+    ],
     englishTranslation:
       'I wake up at 6:30 every morning. First I wash my face and drink cold water. Around seven o’clock I make breakfast. Usually I eat eggs, bread, and fruit. After that, while drinking warm coffee, I read a bit of Japanese news. I leave home at 7:45. Because it takes eight minutes on foot to the station, I don’t rush.',
     glossary: [
@@ -263,8 +303,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'わたし は りんご を みっつ と、 りょくちゃ を いっぽん かいました。 りんご は ひとつ ひゃくにじゅうえん でした。 おちゃ は ひゃくごじゅうえん でした から、 ぜんぶ で ごひゃくじゅうえん でした。',
       'おみせ の ひと は とても しんせつ で、 「ふくろ は いります か」 と ききました。 わたし は じぶん の ばっぐ を もっていました から、 「いいえ、 だいじょうぶ です」 と いいました。',
     ],
+    romajiParagraphs: [
+      'Kyō, eki no chikaku ni aru atarashii omise e ikimashita. Kudamono ya yasai, sore ni yasui ocha mo utte imasu.',
+      'Watashi wa ringo o mittsu to, ryokucha o ippon kaimashita. Ringo wa hitotsu hyakunijū-en deshita. Ocha wa hyakugojū-en deshita kara, zenbu de gohyakujū-en deshita.',
+      'Omise no hito wa totemo shinsetsu de, "fukuro wa irimasu ka" to kikimashita. Watashi wa jibun no baggu o motte imashita kara, "iie, daijōbu desu" to iimashita.',
+    ],
     romajiSummary:
       'Kyō, eki no chikaku ni aru atarashii omise e ikimashita. Kudamono ya yasai, sore ni yasui ocha mo utte imasu. Watashi wa ringo o mittsu to, ryokucha o ippon kaimashita. Ringo wa hitotsu hyakunijū-en deshita. Ocha wa hyakugojū-en deshita kara, zenbu de gohyakujū-en deshita. Omise no hito wa totemo shinsetsu de, "fukuro wa irimasu ka" to kikimashita. Watashi wa jibun no baggu o motte imashita kara, "iie, daijōbu desu" to iimashita.',
+    englishParagraphs: [
+      'Today I went to a new shop near the station. They sell fruit, vegetables, and inexpensive tea too.',
+      'I bought three apples and one bottle of green tea. One apple was 120 yen. Since the tea was 150 yen, the total was 510 yen.',
+      'The store clerk was very kind and asked, "Do you need a bag?" Because I had my own bag, I said, "No, I’m fine."',
+    ],
     englishTranslation:
       'Today I went to a new shop near the station. They sell fruit, vegetables, and inexpensive tea too. I bought three apples and one bottle of green tea. One apple was 120 yen. Since the tea was 150 yen, the total was 510 yen. The store clerk was very kind and asked, "Do you need a bag?" Because I had my own bag, I said, "No, I’m fine."',
     glossary: [
@@ -329,8 +379,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'おおきい えき では、 きたぐち・ みなみぐち・ ひがしぐち・ にしぐち など、 でぐち が たくさん あります。 ともだち と あう とき は、 どの でぐち の まえ か きめて おく と あんしん です。',
       'えき から とおい びじゅつかん へ いく とき は、 えきまえ の ばすてい から にばん の ばす に のって ください。 じゅうごふん ぐらい で びじゅつかん の いりぐち に つきます。',
     ],
+    romajiParagraphs: [
+      'Nihon no densha wa jikandōri ni kimasu kara, totemo benri desu. Kippu o kau koto mo dekimasu ga, IC kādo o tsukau to kaisatsu ga hayakute raku desu.',
+      'Ōkii eki de wa, kitaguchi, minamiguchi, higashiguchi, nishiguchi nado, deguchi ga takusan arimasu. Tomodachi to au toki wa, dono deguchi no mae ka kimete oku to anshin desu.',
+      'Eki kara tōi bijutsukan e iku toki wa, ekimae no basutei kara niban no basu ni notte kudasai. Jūgofun gurai de bijutsukan no iriguchi ni tsukimasu.',
+    ],
     romajiSummary:
       'Nihon no densha wa jikandōri ni kimasu kara, totemo benri desu. Kippu o kau koto mo dekimasu ga, IC kādo o tsukau to kaisatsu ga hayakute raku desu. Ōkii eki de wa, kitaguchi, minamiguchi, higashiguchi, nishiguchi nado, deguchi ga takusan arimasu. Tomodachi to au toki wa, dono deguchi no mae ka kimete oku to anshin desu. Eki kara tōi bijutsukan e iku toki wa, ekimae no basutei kara niban no basu ni notte kudasai. Jūgofun gurai de bijutsukan no iriguchi ni tsukimasu.',
+    englishParagraphs: [
+      'Trains in Japan arrive on time, so they are very convenient. You can buy paper tickets, though using an IC card makes the ticket gates fast and easy.',
+      'Large stations have many exits such as North, South, East, and West. When meeting friends, deciding which exit beforehand gives peace of mind.',
+      'To reach the art museum far from the station, ride Bus #2 from the stop in front of the station; you arrive at the museum entrance in about fifteen minutes.',
+    ],
     englishTranslation:
       'Trains in Japan arrive on time, so they are very convenient. You can buy paper tickets, though using an IC card makes the ticket gates fast and easy. Large stations have many exits such as North, South, East, and West. When meeting friends, deciding which exit beforehand gives peace of mind. To reach the art museum far from the station, ride Bus #2 from the stop in front of the station; you arrive at the museum entrance in about fifteen minutes.',
     glossary: [
@@ -395,8 +455,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'ちち は とうきょう の かいしゃ で はたらいています。 りょうり が じょうず で、 にちようび に よく ばんごはん を つくります。 はは は しょうがっこう の せんせい です。 やさしくて、 いつも ほん を よんでいます。',
       'いもうと は いま じゅっさい で、 え を かく の が だいすき です。 かぞく みんな で ときどき うみ へ でかけます。',
     ],
+    romajiParagraphs: [
+      'Watashi no kazoku wa yonin desu. Chichi to haha to, chiisai imōto to watashi desu. Minna genki desu.',
+      'Chichi wa Tōkyō no kaisha de hataraite imasu. Ryōri ga jōzu de, nichiyōbi ni yoku bangohan o tsukurimasu. Haha wa shōgakkō no sensei desu. Yasashikute, itsumo hon o yonde imasu.',
+      'Imōto wa ima jussai de, e o kaku no ga daisuki desu. Kazoku minna de tokidoki umi e dekakemasu.',
+    ],
     romajiSummary:
       'Watashi no kazoku wa yonin desu. Chichi to haha to, chiisai imōto to watashi desu. Minna genki desu. Chichi wa Tōkyō no kaisha de hataraite imasu. Ryōri ga jōzu de, nichiyōbi ni yoku bangohan o tsukurimasu. Haha wa shōgakkō no sensei desu. Yasashikute, itsumo hon o yonde imasu. Imōto wa ima jussai de, e o kaku no ga daisuki desu. Kazoku minna de tokidoki umi e dekakemasu.',
+    englishParagraphs: [
+      'There are four people in my family: my father, my mother, my little sister, and me. Everyone is doing well.',
+      'My father works at a company in Tokyo. He is good at cooking and often makes dinner on Sundays. My mother is an elementary school teacher. She is kind and is always reading books.',
+      'My younger sister is ten years old now and loves drawing pictures. Sometimes the whole family goes out together to the sea.',
+    ],
     englishTranslation:
       'There are four people in my family: my father, my mother, my little sister, and me. Everyone is doing well. My father works at a company in Tokyo. He is good at cooking and often makes dinner on Sundays. My mother is an elementary school teacher. She is kind and is always reading books. My younger sister is ten years old now and loves drawing pictures. Sometimes the whole family goes out together to the sea.',
     glossary: [
@@ -460,8 +530,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'なつ は はちがつ が いちばん あつい です が、 よる は かわ の うえ で はなび を みる こと が できます。 あき は すずしい かぜ が ふいて、 やま が とても あかく なります。',
       'ふゆ は さむい です が、 そら が あおくて くうき が きれい です。 わたし は あき の さんぽ が いちばん すき です。',
     ],
+    romajiParagraphs: [
+      'Haru wa atatakakute, kirei na hana ga takusan sakimasu. Shigatsu ni naru to, ōku no hito ga kōen de ohanami o shimasu.',
+      'Natsu wa hachigatsu ga ichiban atsui desu ga, yoru wa kawa no ue de hanabi o miru koto ga dekimasu. Aki wa suzushii kaze ga fuite, yama ga totemo akaku narimasu.',
+      'Fuyu wa samui desu ga, sora ga aokute kūki ga kirei desu. Watashi wa aki no sanpo ga ichiban suki desu.',
+    ],
     romajiSummary:
       'Haru wa atatakakute, kirei na hana ga takusan sakimasu. Shigatsu ni naru to, ōku no hito ga kōen de ohanami o shimasu. Natsu wa hachigatsu ga ichiban atsui desu ga, yoru wa kawa no ue de hanabi o miru koto ga dekimasu. Aki wa suzushii kaze ga fuite, yama ga totemo akaku narimasu. Fuyu wa samui desu ga, sora ga aokute kūki ga kirei desu. Watashi wa aki no sanpo ga ichiban suki desu.',
+    englishParagraphs: [
+      'Spring is warm, and many pretty flowers bloom. When April comes, many people enjoy blossom viewing in the parks.',
+      'In summer, August is the hottest, though at night you can watch fireworks over the river. In autumn a cool breeze blows and the mountains turn bright red.',
+      'Winter is cold, yet the sky is blue and the air is crisp and clean. Walking in autumn is my favorite.',
+    ],
     englishTranslation:
       'Spring is warm, and many pretty flowers bloom. When April comes, many people enjoy blossom viewing in the parks. In summer, August is the hottest, though at night you can watch fireworks over the river. In autumn a cool breeze blows and the mountains turn bright red. Winter is cold, yet the sky is blue and the air is crisp and clean. Walking in autumn is my favorite.',
     glossary: [
@@ -525,8 +605,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'らいしゅう、 かんじ の てすと が あります から、 いっしょ に にじかん ぐらい れんしゅう したい です。 かふぇ は しずか で、 おいしい まっちゃ けーき も あります よ。',
       'つごう が よかったら、 きんようび の ゆうがた まで に へんじ を ください ね。 まっています。 ―― れん より',
     ],
+    romajiParagraphs: [
+      'Sakura-san e: Konshū no doyōbi no gogo niji ni, eki no kitaguchi ni aru chiisai kafe de aimasen ka.',
+      'Raishū, kanji no tesuto ga arimasu kara, issho ni nijikan gurai renshū shitai desu. Kafe wa shizuka de, oishii matcha kēki mo arimasu yo.',
+      'Tsugō ga yokattara, kin’yōbi no yūgata made ni henji o kudasai ne. Matte imasu. — Ren yori',
+    ],
     romajiSummary:
       'Sakura-san e: Konshū no doyōbi no gogo niji ni, eki no kitaguchi ni aru chiisai kafe de aimasen ka. Raishū, kanji no tesuto ga arimasu kara, issho ni nijikan gurai renshū shitai desu. Kafe wa shizuka de, oishii matcha kēki mo arimasu yo. Tsugō ga yokattara, kin’yōbi no yūgata made ni henji o kudasai ne. Matte imasu. — Ren yori',
+    englishParagraphs: [
+      'To Sakura: Would you like to meet at 2:00 PM this Saturday at the small café by the station’s north exit?',
+      'Since there is a Kanji test next week, I want to practice together for about two hours. The café is quiet and also has delicious matcha cake.',
+      'If it’s convenient for you, please reply by Friday evening. I’ll be waiting. — From Ren',
+    ],
     englishTranslation:
       'To Sakura: Would you like to meet at 2:00 PM this Saturday at the small café by the station’s north exit? Since there is a Kanji test next week, I want to practice together for about two hours. The café is quiet and also has delicious matcha cake. If it’s convenient for you, please reply by Friday evening. I’ll be waiting. — From Ren',
     glossary: [
@@ -591,8 +681,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'でも、 その ひ は いちじ まで ちち と ひるごはん を たべます から、 にじ ちょうど は すこし むずかしい です。 にじはん に きたぐち の かふぇ の まえ で あって も いい です か。',
       'かんじ の のーと と ちいさい じしょ を もって いきます。 まっちゃ けーき も たのしみ です ね。 ―― さくら より',
     ],
+    romajiParagraphs: [
+      'Ren-san e: Messēji arigatō gozaimasu. Doyōbi ni issho ni benkyō shitai desu.',
+      'Demo, sono hi wa ichiji made chichi to hirugohan o tabemasu kara, niji chōdo wa sukoshi muzukashii desu. Nijihan ni kitaguchi no kafe no mae de atte mo ii desu ka.',
+      'Kanji no nōto to chiisai jisho o motte ikimasu. Matcha kēki mo tanoshimi desu ne. — Sakura yori',
+    ],
     romajiSummary:
       'Ren-san e: Messēji arigatō gozaimasu. Doyōbi ni issho ni benkyō shitai desu. Demo, sono hi wa ichiji made chichi to hirugohan o tabemasu kara, niji chōdo wa sukoshi muzukashii desu. Nijihan ni kitaguchi no kafe no mae de atte mo ii desu ka. Kanji no nōto to chiisai jisho o motte ikimasu. Matcha kēki mo tanoshimi desu ne. — Sakura yori',
+    englishParagraphs: [
+      'To Ren: Thank you for your message. I want to study together on Saturday.',
+      'However, I am eating lunch with my father until 1:00 that day, so 2:00 sharp is a little difficult. Is it okay if we meet at 2:30 in front of the North Exit café?',
+      'I will bring my Kanji notebook and a small dictionary. I am looking forward to the matcha cake too! — From Sakura',
+    ],
     englishTranslation:
       'To Ren: Thank you for your message. I want to study together on Saturday. However, I am eating lunch with my father until 1:00 that day, so 2:00 sharp is a little difficult. Is it okay if we meet at 2:30 in front of the North Exit café? I will bring my Kanji notebook and a small dictionary. I am looking forward to the matcha cake too! — From Sakura',
     glossary: [
@@ -658,8 +758,20 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'はな：「そう です ね。 あたたかい おちゃ を のみませんか。 ここ の りんご けーき も やすくて おいしい です よ。」',
       'もち：「いい です ね！ でも、 よじ から えき で しごと が あります から、 さんじ よんじゅっぷん に でましょう。」',
     ],
+    romajiParagraphs: [
+      'Hana: "Mochi-san, omatase shimashita. Mō naka ni hairimashita ka."',
+      'Mochi: "Iie, ima kita tokoro desu. Kyō wa sukoshi samui desu ne."',
+      'Hana: "Sō desu ne. Atatakai ocha o nomimasen ka. Koko no ringo kēki mo yasukute oishii desu yo."',
+      'Mochi: "Ii desu ne! Demo, yoji kara eki de shigoto ga arimasu kara, sanji yonjuppun ni demashō."',
+    ],
     romajiSummary:
       'Hana: "Mochi-san, omatase shimashita. Mō naka ni hairimashita ka." Mochi: "Iie, ima kita tokoro desu. Kyō wa sukoshi samui desu ne." Hana: "Sō desu ne. Atatakai ocha o nomimasen ka. Koko no ringo kēki mo yasukute oishii desu yo." Mochi: "Ii desu ne! Demo, yoji kara eki de shigoto ga arimasu kara, sanji yonjuppun ni demashō."',
+    englishParagraphs: [
+      'Hana: "Mochi, sorry to keep you waiting. Have you already gone inside?"',
+      'Mochi: "No, I just got here. It’s a little cold today, isn’t it?"',
+      'Hana: "Yes, it is. Would you like to drink warm tea? The apple cake here is cheap and delicious too."',
+      'Mochi: "Sounds great! However, I have work at the station from four o’clock, so let’s leave at 3:40."',
+    ],
     englishTranslation:
       'Hana: "Mochi, sorry to keep you waiting. Have you already gone inside?" Mochi: "No, I just got here. It’s a little cold today, isn’t it?" Hana: "Yes, it is. Would you like to drink warm tea? The apple cake here is cheap and delicious too." Mochi: "Sounds great! However, I have work at the station from four o’clock, so let’s leave at 3:40."',
     glossary: [
@@ -722,8 +834,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'きんようび と どようび は、 あさ くじはん から よる はちじ まで あいています。 にちようび と げつようび は、 あさ じゅうじ から ゆうがた ごじ まで です。',
       'おやすみ の ひ に ほん を かえしたい ひと は、 ひがしぐち の しろい ぽすと に いれて ください。 あたらしい ほん の おしらせ は、 いっかい の てーぶる に あります。',
     ],
+    romajiParagraphs: [
+      'Oyasumi no oshirase: Konshū no mokuyōbi (jūgatsu tōka) wa, hon no seiri no tame ichinichi oyasumi desu. Hon o kariru koto wa dekimasen.',
+      'Kin’yōbi to doyōbi wa, asa kujihan kara yoru hachiji made aite imasu. Nichiyōbi to getsuyōbi wa, asa jūji kara yūgata goji made desu.',
+      'Oyasumi no hi ni hon o kaeshitai hito wa, higashiguchi no shiroi posuto ni irete kudasai. Atarashii hon no oshirase wa, ikkai no tēburu ni arimasu.',
+    ],
     romajiSummary:
       'Oyasumi no oshirase: Konshū no mokuyōbi (jūgatsu tōka) wa, hon no seiri no tame ichinichi oyasumi desu. Hon o kariru koto wa dekimasen. Kin’yōbi to doyōbi wa, asa kujihan kara yoru hachiji made aite imasu. Nichiyōbi to getsuyōbi wa, asa jūji kara yūgata goji made desu. Oyasumi no hi ni hon o kaeshitai hito wa, higashiguchi no shiroi posuto ni irete kudasai. Atarashii hon no oshirase wa, ikkai no tēburu ni arimasu.',
+    englishParagraphs: [
+      '[Closure Notice] This Thursday (October 10), the library is closed all day for book organizing. You cannot borrow books.',
+      'On Friday and Saturday, it is open from 9:30 AM to 8:00 PM. On Sunday and Monday, hours are 10:00 AM to 5:00 PM.',
+      'Anyone who wants to return books on the closed day should put them in the white box at the East Exit. Notices about new books are on the first-floor table.',
+    ],
     englishTranslation:
       '[Closure Notice] This Thursday (October 10), the library is closed all day for book organizing. You cannot borrow books. On Friday and Saturday, it is open from 9:30 AM to 8:00 PM. On Sunday and Monday, hours are 10:00 AM to 5:00 PM. Anyone who wants to return books on the closed day should put them in the white box at the East Exit. Notices about new books are on the first-floor table.',
     glossary: [
@@ -787,8 +909,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       '【がっこう の よてい】 くじ じゅっぷん 〜 くじ ごじゅっぷん こうちょうせんせい の はなし（おおきい きょうしつ）／ じゅうじ 〜 じゅういちじ さんじゅっぷん うた と おんがく の じかん ／ じゅういちじ よんじゅうごふん 〜 じゅうにじ さんじゅっぷん しょくどう で おべんとう',
       '※ くじ じゅっぷん の まえ に きょうしつ に はいって ください。 ばす の じかん は あめ の ひ に すこし おくれる こと が あります。',
     ],
+    romajiParagraphs: [
+      'Eki kara Sakura Gakkō (Doyōbi, asa): 1) 8:15 hatsu → 8:30 chaku. 2) 8:45 hatsu → 9:00 chaku. 3) 9:20 hatsu → 9:35 chaku.',
+      'Gakkō no yotei: 9:10–9:50 kōchōsensei no hanashi (ōkii kyōshitsu) / 10:00–11:30 uta to ongaku no jikan / 11:45–12:30 shokudō de obentō.',
+      'Kuji juppun no mae ni kyōshitsu ni haitte kudasai. Basu no jikan wa ame no hi ni sukoshi okureru koto ga arimasu.',
+    ],
     romajiSummary:
       'Eki kara Sakura Gakkō (Doyōbi, asa): 1) 8:15 hatsu → 8:30 chaku. 2) 8:45 hatsu → 9:00 chaku. 3) 9:20 hatsu → 9:35 chaku. Gakkō no yotei: 9:10–9:50 kōchōsensei no hanashi (ōkii kyōshitsu) / 10:00–11:30 uta to ongaku no jikan / 11:45–12:30 shokudō de obentō. Kuji juppun no mae ni kyōshitsu ni haitte kudasai. Basu no jikan wa ame no hi ni sukoshi okureru koto ga arimasu.',
+    englishParagraphs: [
+      '[Station → Sakura School (Saturday Morning)] (1) Departs 8:15 → Arrives 8:30  (2) Departs 8:45 → Arrives 9:00  (3) Departs 9:20 → Arrives 9:35.',
+      '[School Schedule] 9:10–9:50 Principal’s talk (large classroom) / 10:00–11:30 Song & music session / 11:45–12:30 Bento lunch in the cafeteria.',
+      '*Please enter the classroom before 9:10. Bus times may be slightly delayed on rainy days.',
+    ],
     englishTranslation:
       '[Station → Sakura School (Saturday Morning)] (1) Departs 8:15 → Arrives 8:30  (2) Departs 8:45 → Arrives 9:00  (3) Departs 9:20 → Arrives 9:35. [School Schedule] 9:10–9:50 Principal’s talk (large classroom) / 10:00–11:30 Song & music session / 11:45–12:30 Bento lunch in the cafeteria. *Please enter the classroom before 9:10. Bus times may be slightly delayed on rainy days.',
     glossary: [
@@ -852,8 +984,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       '② つぎ に、 きゅうす に ちゃば を すこし いれて ください。 おゆ を ゆっくり いれて、 いっぷん ぐらい まちます。',
       '③ さいご に、 かっぷ に すこし ずつ わけて いれて ください。 あまり ながく まつ と、 にがく なります。 あたたかい うち に のんで ください。',
     ],
+    romajiParagraphs: [
+      '1) Mazu, mizu o wakashite kudasai. Atsui mizu wa sukoshi dake samashimasu.',
+      '2) Tsugi ni, kyūsu ni chaba o sukoshi irete kudasai. Oyu o yukkuri irete, ippun gurai machimasu.',
+      '3) Saigo ni, kappu ni sukoshi zutsu wakete irete kudasai. Amari nagaku matsu to, nigaku narimasu. Atatakai uchi ni nonde kudasai.',
+    ],
     romajiSummary:
       '1) Mazu, mizu o wakashite kudasai. Atsui mizu wa sukoshi dake samashimasu. 2) Tsugi ni, kyūsu ni chaba o sukoshi irete kudasai. Oyu o yukkuri irete, ippun gurai machimasu. 3) Saigo ni, kappu ni sukoshi zutsu wakete irete kudasai. Amari nagaku matsu to, nigaku narimasu. Atatakai uchi ni nonde kudasai.',
+    englishParagraphs: [
+      '1) First, boil some water. Let the hot water cool down just a little.',
+      '2) Next, put a small amount of tea leaves into a teapot. Pour in the hot water slowly and wait about one minute.',
+      '3) Finally, divide the tea little by little into cups. If you wait too long, it becomes bitter. Please drink it while it is warm.',
+    ],
     englishTranslation:
       '1) First, boil some water. Let the hot water cool down just a little. 2) Next, put a small amount of tea leaves into a teapot. Pour in the hot water slowly and wait about one minute. 3) Finally, divide the tea little by little into cups. If you wait too long, it becomes bitter. Please drink it while it is warm.',
     glossary: [
@@ -917,8 +1059,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'きょう は あさ から あめ でした から、 あまり そと に でませんでした。 あさ は いえ で ふるい ほん を よみながら、 ゆっくり やすみました。',
       'ごご は はは と いっしょ に だいどころ で さかな と やさい の りょうり を つくりました。 すこし じかん が かかりました が、 とても おいしかったです。 あした は はれ です から、 ともだち と こうえん へ いきたい です。',
     ],
+    romajiParagraphs: [
+      'Jūgatsu jūninichi (nichi), ame.',
+      'Kyō wa asa kara ame deshita kara, amari soto ni demasen deshita. Asa wa ie de furui hon o yominagara, yukkuri yasumimashita.',
+      'Gogo wa haha to issho ni daidokoro de sakana to yasai no ryōri o tsukurimashita. Sukoshi jikan ga kakarimashita ga, totemo oishikatta desu. Ashita wa hare desu kara, tomodachi to kōen e ikitai desu.',
+    ],
     romajiSummary:
       'Jūgatsu jūninichi (nichi), ame. Kyō wa asa kara ame deshita kara, amari soto ni demasen deshita. Asa wa ie de furui hon o yominagara, yukkuri yasumimashita. Gogo wa haha to issho ni daidokoro de sakana to yasai no ryōri o tsukurimashita. Sukoshi jikan ga kakarimashita ga, totemo oishikatta desu. Ashita wa hare desu kara, tomodachi to kōen e ikitai desu.',
+    englishParagraphs: [
+      'October 12 (Sun) — Rain.',
+      'Because it rained from the morning today, I didn’t go outside much. In the morning I rested comfortably at home while reading an old book.',
+      'In the afternoon I cooked a fish and vegetable dish with my mother in the kitchen. It took a little time, but it was very delicious. Tomorrow will be sunny, so I want to go to the park with my friends.',
+    ],
     englishTranslation:
       'October 12 (Sun) — Rain. Because it rained from the morning today, I didn’t go outside much. In the morning I rested comfortably at home while reading an old book. In the afternoon I cooked a fish and vegetable dish with my mother in the kitchen. It took a little time, but it was very delicious. Tomorrow will be sunny, so I want to go to the park with my friends.',
     glossary: [
@@ -982,8 +1134,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'だいよくじょう は よる じゅういちじ まで ごりよう に なれます。 なお、 かんない で は おおきな こえ で はなしたり、 はしったり しない よう に ごきょうりょく を おねがい いたします。',
       'あした の あさごはん は しちじはん から くじ まで いっかい の しょくどう で ようい して おります。 わしょく か ようしょく か を こんや はちじ まで に フロント へ おしらせ ください。',
     ],
+    romajiParagraphs: [
+      'Honjitsu wa “Momiji Ryokan” o go-riyō itadaki, arigatō gozaimasu. Chekkuin wa gogo sanji kara desu ga, hayaku tsuita baai wa, furonto de o-nimotsu o o-azukari suru koto ga dekimasu.',
+      'Daiyokujō wa yoru jūichiji made go-riyō ni naremasu. Nao, kannai de wa ōkina koe de hanashitari, hashittari shinai yō ni go-kyōryoku o onegai itashimasu.',
+      'Ashita no asagohan wa shichijihan kara kuji made ikkai no shokudō de yōi shite orimasu. Washoku ka yōshoku ka o kon’ya hachiji made ni furonto e o-shirase kudasai.',
+    ],
     romajiSummary:
       'Honjitsu wa “Momiji Ryokan” o go-riyō itadaki, arigatō gozaimasu. Chekkuin wa gogo sanji kara desu ga, hayaku tsuita baai wa, furonto de o-nimotsu o o-azukari suru koto ga dekimasu. Daiyokujō wa yoru jūichiji made go-riyō ni naremasu. Nao, kannai de wa ōkina koe de hanashitari, hashittari shinai yō ni go-kyōryoku o onegai itashimasu. Ashita no asagohan wa shichijihan kara kuji made ikkai no shokudō de yōi shite orimasu. Washoku ka yōshoku ka o kon’ya hachiji made ni furonto e o-shirase kudasai.',
+    englishParagraphs: [
+      'Thank you for staying at Momiji Ryokan today. Check-in begins at 3:00 PM, though if you arrive early, we can hold your luggage at the front desk.',
+      'The large communal bath is open until 11:00 PM. We also kindly ask for your cooperation in refraining from speaking loudly or running inside the inn.',
+      'Tomorrow’s breakfast will be served from 7:30 to 9:00 AM in the first-floor dining hall. Please inform the front desk by 8:00 PM tonight whether you prefer Japanese-style or Western-style.',
+    ],
     englishTranslation:
       'Thank you for staying at Momiji Ryokan today. Check-in begins at 3:00 PM, though if you arrive early, we can hold your luggage at the front desk. The large communal bath is open until 11:00 PM. We also kindly ask for your cooperation in refraining from speaking loudly or running inside the inn. Tomorrow’s breakfast will be served from 7:30 to 9:00 AM in the first-floor dining hall. Please inform the front desk by 8:00 PM tonight whether you prefer Japanese-style or Western-style.',
     glossary: [
@@ -1030,8 +1192,18 @@ export const READING_PASSAGES: ReadingPassage[] = [
       'しかし、長時間席を占領する利用者が増えた結果、店側にとっては回転率が下がるという課題も生まれている。だからといって、パソコン作業を全面的に禁止すれば、平日の常連客を失うことになりかねない。',
       'そこで最近は、電源やWi-Fiを備えた作業専用席を設けたり、二時間ごとの追加注文をお願いしたりして、店と客の双方が気持ちよく過ごせる工夫を進める店が増えている。新しい働き方に合わせて、街の空間も少しずつ形を変えているようだ。',
     ],
+    romajiParagraphs: [
+      'Kinnen, pasokon hitotsu de doko demo shigoto ga dekiru kankyō ga hirogatta koto de, heijitsu no hiruma ni chiiki no kafe o riyō suru hito ga fuete iru. Jitaku da to shūchū shinikui ippō de, shizukasugiru toshokan de wa onrain kaigi ni sanka dekinai tame, tekido na kakki ga aru kafe ga erabarete iru rashii.',
+      'Shikashi, chōjikan seki o senryō suru riyōsha ga fueta kekka, misegawa ni totte wa kaitenritsu ga sagaru to iu kadai mo umarete iru. Dakara to itte, pasokon sagyō o zenmenteki ni kinshi sureba, heijitsu no jōrenkyaku o ushinau koto ni narikanenai.',
+      'Soko de saikin wa, dengen ya Wi-Fi o sonaeta sagyō sen’yō seki o mōketari, nijikan goto no tsuika chūmon o onegai shitari shite, mise to kyaku no sōhō ga kimochi yoku sugoseru kufū o susumeru mise ga fuete iru. Atarashii hatarakikata ni awasete, machi no kūkan mo sukoshi zutsu katachi o kaete iru yō da.',
+    ],
     romajiSummary:
       'With remote work spreading, more people work from neighborhood cafés on weekdays because home feels distracting while libraries do not allow online meetings. Yet long stays lower table turnover. Rather than banning laptops outright and risking losing regulars, many cafés now add dedicated workspace seats or ask for a fresh order every two hours so both shops and guests benefit.',
+    englishParagraphs: [
+      'In recent years, as environments where people can work anywhere with just a laptop have become widespread, more people are using neighborhood cafés during weekday afternoons. Because it can be hard to concentrate at home while overly quiet libraries do not allow people to join online meetings, cafés with a moderate sense of liveliness appear to be the preferred choice.',
+      'However, as more customers occupy seats for long periods, shops face the challenge of lower table turnover. Even so, banning laptop work outright could easily cause them to lose their weekday regular customers.',
+      'For this reason, more cafés have recently been introducing creative solutions that let both shops and customers enjoy a comfortable stay, such as setting up dedicated workspace seats with power outlets and Wi-Fi or asking guests to place an additional order every two hours. Along with these new ways of working, the spaces in our neighborhoods seem to be gradually changing shape as well.',
+    ],
     englishTranslation:
       'In recent years, as environments where people can work anywhere with just a laptop have become widespread, more people are using neighborhood cafés during weekday afternoons. Because it can be hard to concentrate at home while overly quiet libraries do not allow people to join online meetings, cafés with a moderate sense of liveliness appear to be the preferred choice. However, as more customers occupy seats for long periods, shops face the challenge of lower table turnover. Even so, banning laptop work outright could easily cause them to lose their weekday regular customers. For this reason, more cafés have recently been introducing creative solutions that let both shops and customers enjoy a comfortable stay, such as setting up dedicated workspace seats with power outlets and Wi-Fi or asking guests to place an additional order every two hours. Along with these new ways of working, the spaces in our neighborhoods seem to be gradually changing shape as well.',
     glossary: [

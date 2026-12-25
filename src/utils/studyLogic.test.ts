@@ -7,6 +7,7 @@ import {
   filterLessonsByMode,
   getContrastRatio,
   getWcagGrade,
+  resolveReadingParagraphs,
   summarizeArchiveProgress,
   validateWritingSubmission,
 } from './studyLogic';
@@ -169,3 +170,33 @@ test('orderOptionsDeterministically is stable, preserves options, and eliminates
   );
 });
 
+test('resolveReadingParagraphs prefers exact-length explicit arrays and falls back safely for legacy text', () => {
+  const explicit = ['Paragraph one.', 'Paragraph two.', 'Paragraph three.'];
+  assert.deepEqual(
+    resolveReadingParagraphs(explicit, 'Fallback block one. Fallback block two.', 3),
+    explicit
+  );
+
+  // Trims whitespace on valid explicit entries
+  assert.deepEqual(
+    resolveReadingParagraphs(['  Alpha.  ', '  Beta.  '], 'Legacy.', 2),
+    ['Alpha.', 'Beta.']
+  );
+
+  // Length mismatch falls back to splitReadableParagraphs
+  const mismatched = resolveReadingParagraphs(['Only one'], 'First sentence. Second sentence.', 2);
+  assert.deepEqual(mismatched, ['First sentence.', 'Second sentence.']);
+
+  // Empty entry falls back safely
+  const withEmpty = resolveReadingParagraphs(['First.', '   '], 'Alpha sentence. Beta sentence.', 2);
+  assert.deepEqual(withEmpty, ['Alpha sentence.', 'Beta sentence.']);
+
+  // Missing explicit array falls back to legacy block text
+  assert.deepEqual(
+    resolveReadingParagraphs(undefined, 'One. Two.', 2),
+    ['One.', 'Two.']
+  );
+
+  // Both empty returns empty array
+  assert.deepEqual(resolveReadingParagraphs(undefined, undefined, 2), []);
+});

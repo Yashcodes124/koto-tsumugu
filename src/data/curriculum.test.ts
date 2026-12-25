@@ -181,7 +181,7 @@ test('Structured Vocabulary, Grammar, Kanji, Reading, Listening, Speaking, Writi
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N5').length, 16);
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N4').length, 21);
   assert.equal(LISTENING_DIALOGUES.filter((d) => d.track === 'N3').length, 3);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 21);
   assert.equal(WRITING_PROMPTS.length, 39);
   assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'Foundation').length, 1);
   assert.equal(WRITING_PROMPTS.filter((w) => w.track === 'N5').length, 12);
@@ -765,7 +765,7 @@ test('Phase 5H deterministic option ordering removes index-0 answer bias across 
   assert.equal(n5LessonMcqs.length, 17);
   checkSurface(n5LessonMcqs, 'N5 Lesson MCQs');
 
-  // 3) JLPT Mock Exams (18 questions across N5, N4, N3)
+  // 3) JLPT Mock Exams (54 questions across N5, N4, N3)
   const mockItems = JLPT_MOCK_EXAMS.flatMap((exam) =>
     exam.questions.map((q) => ({
       seedKey: `${exam.id}:${q.id}`,
@@ -774,7 +774,7 @@ test('Phase 5H deterministic option ordering removes index-0 answer bias across 
       correctOptionId: q.correctOptionId,
     }))
   );
-  assert.equal(mockItems.length, 18);
+  assert.equal(mockItems.length, 54);
   checkSurface(mockItems, 'JLPT Mock Exams');
 });
 
@@ -1247,7 +1247,7 @@ test('Phase 6E N4 Listening expansion preserves existing dialogues, verifies aud
   assert.equal(ALL_KANJI.length, 235);
   assert.equal(READING_PASSAGES.length, 37);
   assert.equal(WRITING_PROMPTS.length, 39);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 21);
   assert.equal(JLPT_MOCK_EXAMS.length, 3);
   assert.equal(PRACTICE_QUESTIONS.length, 658);
   assert.equal(REVIEW_CATALOG_MAP.size, 886);
@@ -1342,7 +1342,7 @@ test('Phase 6F N4 Writing expansion preserves existing prompts, fixes experienti
   assert.equal(ALL_KANJI.length, 235);
   assert.equal(READING_PASSAGES.length, 37);
   assert.equal(LISTENING_DIALOGUES.length, 43);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 21);
   assert.equal(JLPT_MOCK_EXAMS.length, 3);
   assert.equal(PRACTICE_QUESTIONS.length, 658);
   assert.equal(REVIEW_CATALOG_MAP.size, 886);
@@ -1415,11 +1415,11 @@ test('Phase 6F N4 Writing expansion preserves existing prompts, fixes experienti
 
 test('Milestone 1 N4 Speaking expansion, distractor diversity, Kanji compound uniqueness, and Reading/Listening persistence', () => {
   // 1. Speaking counts & preserved IDs
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 15);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 21);
   assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'Foundation').length, 3);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N5').length, 1);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N5').length, 5);
   assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N4').length, 8);
-  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N3').length, 3);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N3').length, 5);
 
   const scenarioIds = new Set<string>();
   const turnIds = new Set<string>();
@@ -1542,4 +1542,209 @@ test('Milestone 1 N4 Speaking expansion, distractor diversity, Kanji compound un
   );
   assert.equal(merged.skillMastery?.readingAnswers?.['rq-n4-museum-1'], 'b');
   assert.equal(merged.skillMastery?.listeningAnswers?.['ld-n4-2'], 'c');
+});
+
+test('Subphase 2 Workstream A: JLPT mock exams have 18 questions each (3 per section), valid options, varied answer keys, and accurate scoring', () => {
+  assert.equal(JLPT_MOCK_EXAMS.length, 3);
+  const expectedSections = [
+    'vocabulary',
+    'kanji_reading',
+    'grammar',
+    'sentence_ordering',
+    'reading',
+    'listening',
+  ] as const;
+  const expectedTimers: Record<string, number> = { N5: 12, N4: 15, N3: 18 };
+  const allQuestionIds = new Set<string>();
+
+  for (const exam of JLPT_MOCK_EXAMS) {
+    assert.equal(exam.questions.length, 18, `Expected 18 questions in ${exam.id}`);
+    assert.equal(exam.timeLimitMinutes, expectedTimers[exam.level]);
+    assert.equal(exam.passingPercent, 65);
+    assert.ok(
+      exam.description.toLowerCase().includes('practice mock'),
+      `Expected practice mock disclaimer in ${exam.id} description`
+    );
+
+    const prefix = exam.level.toLowerCase();
+    for (let i = 1; i <= 6; i += 1) {
+      assert.ok(
+        exam.questions.some((q) => q.id === `${prefix}-q${i}`),
+        `Missing preserved legacy ID ${prefix}-q${i}`
+      );
+    }
+
+    const sectionCounts: Record<string, number> = {};
+    const prompts = new Set<string>();
+    const allAnswerDistribution: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+    const newAnswerDistribution: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+
+    for (const q of exam.questions) {
+      assert.ok(!allQuestionIds.has(q.id), `Duplicate JLPT question ID ${q.id}`);
+      allQuestionIds.add(q.id);
+      const promptKey = `${q.prompt.trim()}::${(q.japaneseCue ?? '').trim()}`;
+      assert.ok(!prompts.has(promptKey), `Duplicate prompt in ${exam.id}: ${promptKey}`);
+      prompts.add(promptKey);
+
+      sectionCounts[q.section] = (sectionCounts[q.section] || 0) + 1;
+      assert.equal(q.options.length, 4, `Expected 4 options on ${q.id}`);
+      const optIds = new Set(q.options.map((o) => o.id));
+      const optLabels = new Set(q.options.map((o) => o.label.trim().toLowerCase()));
+      assert.equal(optIds.size, 4, `Duplicate option ID on ${q.id}`);
+      assert.equal(optLabels.size, 4, `Duplicate option label on ${q.id}`);
+      assert.ok(optIds.has(q.correctOptionId), `Invalid correctOptionId on ${q.id}`);
+      assert.ok(q.explanation.trim().length > 0, `Missing explanation on ${q.id}`);
+
+      if (q.section === 'reading') {
+        assert.ok(q.passage && q.passage.trim().length > 0, `Missing passage on reading item ${q.id}`);
+      }
+      if (q.section === 'listening') {
+        assert.ok(q.audioText && q.audioText.trim().length > 0, `Missing audioText on listening item ${q.id}`);
+      }
+
+      allAnswerDistribution[q.correctOptionId] += 1;
+      const num = Number(q.id.split('-q')[1]);
+      if (num >= 7) {
+        newAnswerDistribution[q.correctOptionId] += 1;
+      }
+    }
+
+    for (const sec of expectedSections) {
+      assert.equal(sectionCounts[sec], 3, `Expected 3 ${sec} questions in ${exam.id}, got ${sectionCounts[sec]}`);
+    }
+    assert.ok(
+      Object.values(allAnswerDistribution).every((count) => count >= 2),
+      `Expected balanced answer keys (a/b/c/d >= 2 each) across all 18 ${exam.id} items, got ${JSON.stringify(allAnswerDistribution)}`
+    );
+    assert.ok(
+      Object.values(newAnswerDistribution).filter((count) => count >= 2).length >= 3,
+      `Expected newly added ${exam.id} items to span at least 3 answer keys, got ${JSON.stringify(newAnswerDistribution)}`
+    );
+
+    // Simulate scoring calculation: 12/18 = 67% (passes 65% threshold)
+    const sectionScores: Record<string, { correct: number; total: number }> = {};
+    let totalCorrect = 0;
+    exam.questions.forEach((q, idx) => {
+      const isCorrect = idx < 12;
+      if (!sectionScores[q.section]) sectionScores[q.section] = { correct: 0, total: 0 };
+      sectionScores[q.section].total += 1;
+      if (isCorrect) {
+        sectionScores[q.section].correct += 1;
+        totalCorrect += 1;
+      }
+    });
+    const percent = Math.round((totalCorrect / exam.questions.length) * 100);
+    assert.equal(totalCorrect, 12);
+    assert.equal(percent, 67);
+    assert.equal(percent >= exam.passingPercent, true);
+    assert.equal(Object.values(sectionScores).reduce((sum, s) => sum + s.total, 0), 18);
+  }
+});
+
+test('Subphase 2 Workstream B: Speaking curriculum has 21 scenarios, 63 turns, 189 choices, and preserves all 15 legacy IDs', () => {
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.length, 21);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'Foundation').length, 3);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N5').length, 5);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N4').length, 8);
+  assert.equal(PRACTICAL_SPEAKING_SCENARIOS.filter((s) => s.level === 'N3').length, 5);
+
+  const preservedIds = [
+    'speak-self-intro',
+    'speak-ordering-food',
+    'speak-shopping',
+    'speak-directions',
+    'speak-travel',
+    'speak-university',
+    'speak-n4-weekend-plans',
+    'speak-n4-parttime-shift',
+    'speak-n4-clarify-clinic',
+    'speak-n4-station-change',
+    'speak-n4-gift-decision',
+    'speak-n4-forgotten-bag',
+    'speak-workplace',
+    'speak-opinions',
+    'speak-experiences',
+  ];
+  const scenarioIds = new Set(PRACTICAL_SPEAKING_SCENARIOS.map((s) => s.id));
+  for (const id of preservedIds) {
+    assert.ok(scenarioIds.has(id), `Missing preserved speaking scenario ID ${id}`);
+  }
+
+  let totalTurns = 0;
+  let totalChoices = 0;
+  const turnIds = new Set<string>();
+  const addedScenarioIds = [
+    'speak-n5-cafe-order',
+    'speak-n5-weekend-friend',
+    'speak-n5-clinic-check',
+    'speak-n5-phone-schedule',
+    'speak-n3-project-negotiation',
+    'speak-n3-neighbor-issue',
+  ];
+
+  for (const s of PRACTICAL_SPEAKING_SCENARIOS) {
+    assert.ok(s.turns.length >= 3 && s.turns.length <= 5, `Expected 3-5 turns on ${s.id}, got ${s.turns.length}`);
+    for (const t of s.turns) {
+      totalTurns += 1;
+      assert.ok(!turnIds.has(t.id), `Duplicate turn ID ${t.id}`);
+      turnIds.add(t.id);
+      assert.ok(t.japanese.trim() && t.romaji.trim() && t.english.trim() && t.audioText.trim());
+      assert.ok(!t.japanese.includes('ご飯') && !t.japanese.includes('隣'), `House orthography violation on ${t.id}`);
+      assert.ok(t.choices.length >= 3, `Expected >= 3 choices on ${t.id}, got ${t.choices.length}`);
+
+      const choiceIds = new Set(t.choices.map((c) => c.id));
+      assert.equal(choiceIds.size, t.choices.length, `Duplicate choice ID on ${t.id}`);
+      assert.equal(t.choices.filter((c) => c.isNatural).length, 1, `Expected 1 natural choice on ${t.id}`);
+
+      for (const c of t.choices) {
+        totalChoices += 1;
+        assert.ok(c.japanese.trim() && c.romaji.trim() && c.english.trim() && c.feedback.trim());
+        assert.ok(!c.japanese.includes('ご飯') && !c.japanese.includes('隣'), `House orthography violation on ${t.id}:${c.id}`);
+      }
+    }
+  }
+
+  assert.equal(totalTurns, 63);
+  assert.equal(totalChoices, 189);
+
+  // Confirm newly added N5 and N3 scenarios use varied natural choice IDs
+  const addedWinners = new Set<string>();
+  for (const id of addedScenarioIds) {
+    const sc = PRACTICAL_SPEAKING_SCENARIOS.find((s) => s.id === id);
+    assert.ok(sc, `Missing new scenario ${id}`);
+    for (const t of sc.turns) {
+      const winner = t.choices.find((c) => c.isNatural);
+      assert.ok(winner);
+      addedWinners.add(winner.id);
+    }
+  }
+  assert.ok(addedWinners.size >= 2, `Expected varied natural choice positions across new scenarios, got ${Array.from(addedWinners)}`);
+});
+
+test('Subphase 2 Workstream C: All 37 Reading passages have exact 1:1 romajiParagraphs and englishParagraphs including true N3 Hepburn romaji', () => {
+  assert.equal(READING_PASSAGES.length, 37);
+  for (const p of READING_PASSAGES) {
+    assert.ok(
+      Array.isArray(p.romajiParagraphs) && p.romajiParagraphs.length === p.paragraphs.length,
+      `Missing or mismatched romajiParagraphs on ${p.id}`
+    );
+    assert.ok(
+      Array.isArray(p.englishParagraphs) && p.englishParagraphs.length === p.paragraphs.length,
+      `Missing or mismatched englishParagraphs on ${p.id}`
+    );
+    for (let i = 0; i < p.paragraphs.length; i += 1) {
+      assert.ok(p.romajiParagraphs![i].trim().length > 0, `Empty romajiParagraphs[${i}] on ${p.id}`);
+      assert.ok(p.englishParagraphs![i].trim().length > 0, `Empty englishParagraphs[${i}] on ${p.id}`);
+    }
+    assert.ok(p.englishTranslation && p.englishTranslation.trim().length > 0, `Missing englishTranslation on ${p.id}`);
+    assert.ok(p.romajiSummary && p.romajiSummary.trim().length > 0, `Missing romajiSummary on ${p.id}`);
+  }
+
+  const remoteWork = READING_PASSAGES.find((p) => p.id === 'read-n3-remote-work');
+  assert.ok(remoteWork);
+  // Legacy romajiSummary preserved, while explicit romajiParagraphs provides real Japanese Hepburn romaji
+  assert.ok(remoteWork.romajiSummary.includes('With remote work spreading'));
+  assert.ok(!remoteWork.romajiParagraphs!.join(' ').includes('With remote work spreading'));
+  assert.ok(remoteWork.romajiParagraphs![0].startsWith('Kinnen, pasokon hitotsu de'));
+  assert.ok(remoteWork.englishTranslation && remoteWork.englishTranslation.trim().length > 0);
 });

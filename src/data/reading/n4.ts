@@ -29,8 +29,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'てんじしつ の なか では、 しゃしん を とって は いけません。 おおきな にもつ は、 いっかい の ろっかー に いれて ください。',
       'にゅうかんりょう は おとな が はっぴゃくえん、 がくせい は がくせいしょう を みせれば ごひゃくえん に なります。',
     ],
+    romajiParagraphs: [
+      '"Aki no Fūkeiten" wa gozen kujihan kara gogo goji made aite imasu. Saishū nyūjō wa gogo yojihan desu. Getsuyōbi wa oyasumi desu.',
+      'Tenjishitsu no naka de wa, shashin o totte wa ikemasen. Ōkina nimotsu wa, ikkai no rokkā ni irete kudasai.',
+      'Nyūkanryō wa otona ga happyaku-en, gakusei wa gakuseishō o misereba gohyaku-en ni narimasu.',
+    ],
     romajiSummary:
       '"Aki no Fūkeiten" wa gozen kujihan kara gogo goji made aite imasu. Saishū nyūjō wa gogo yojihan desu. Getsuyōbi wa oyasumi desu. Tenjishitsu no naka de wa, shashin o totte wa ikemasen. Ōkina nimotsu wa, ikkai no rokkā ni irete kudasai. Nyūkanryō wa otona ga happyaku-en, gakusei wa gakuseishō o misereba gohyaku-en ni narimasu.',
+    englishParagraphs: [
+      'The "Autumn Scenery Exhibition" is open from 9:30 AM to 5:00 PM. Last admission is 4:30 PM. The museum is closed on Mondays.',
+      'You must not take photographs inside the exhibition rooms. Please place large luggage in the first-floor lockers.',
+      'Admission is 800 yen for adults, and 500 yen for students if they show a student ID card.',
+    ],
     englishTranslation:
       'The "Autumn Scenery Exhibition" is open from 9:30 AM to 5:00 PM. Last admission is 4:30 PM. The museum is closed on Mondays. You must not take photographs inside the exhibition rooms. Please place large luggage in the first-floor lockers. Admission is 800 yen for adults, and 500 yen for students if they show a student ID card.',
     glossary: [
@@ -94,8 +104,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'のりば も にばんせん から ごばんせん に かわりました ので、 おまちがい の ない ように ごちゅうい ください。',
       'おいそぎ の かた は、 さんばんせん の じゅうじ にじゅっぷん はつ の かくえきていしゃ を ごりよう ください。 とっきゅうりょうきん は うけつけ で おかえし します。',
     ],
+    romajiParagraphs: [
+      'Tsuyoi kaze no tame, Kyōto jūji jūgofun hatsu no tokkyū "Kamo go-gō" wa, nijuppun okurete jūji sanjūgofun ni shuppatsu suru yotei desu.',
+      'Noriba mo nibansen kara gobansen ni kawarimashita node, omachigai no nai yō ni gochūi kudasai.',
+      'Oisogi no kata wa, sanbansen no jūji nijuppun hatsu no kakuekiteisha o goriyō kudasai. Tokkyūryōkin wa uketsuke de okaeshi shimasu.',
+    ],
     romajiSummary:
       'Tsuyoi kaze no tame, Kyōto jūji jūgofun hatsu no tokkyū "Kamo go-gō" wa, nijuppun okurete jūji sanjūgofun ni shuppatsu suru yotei desu. Noriba mo nibansen kara gobansen ni kawarimashita node, omachigai no nai yō ni gochūi kudasai. Oisogi no kata wa, sanbansen no jūji nijuppun hatsu no kakuekiteisha o goriyō kudasai. Tokkyūryōkin wa uketsuke de okaeshi shimasu.',
+    englishParagraphs: [
+      'Due to strong winds, Limited Express "Kamo No. 5," scheduled to depart Kyoto at 10:15, is expected to leave twenty minutes late at 10:35.',
+      'The boarding platform has also changed from Track 2 to Track 5, so please be careful not to go to the wrong track.',
+      'Passengers in a hurry may take the 10:20 local train on Track 3. Limited express fees will be refunded at the service counter.',
+    ],
     englishTranslation:
       'Due to strong winds, Limited Express "Kamo No. 5," scheduled to depart Kyoto at 10:15, is expected to leave twenty minutes late at 10:35. The boarding platform has also changed from Track 2 to Track 5, so please be careful not to go to the wrong track. Passengers in a hurry may take the 10:20 local train on Track 3. Limited express fees will be refunded at the service counter.',
     glossary: [
@@ -160,8 +180,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'けんさん へ： らいしゅう の じゅういちがつ じゅうごにち（ど） の よる、 さくら ほーる で ぴあの の こんさーと が あります。 ろくじはん から はじまります が、 かいじょう は ろくじ に あきます。',
       'ちけっと が いちまい にせんごひゃくえん で、 まだ にまい のこっています。 いく つもり だったら、 じゅういちがつ じゅうににち（すい） の よる まで に へんじ を ください ね。 とうじつ は ごじ よんじゅうごふん に えき の ひがしぐち で あいましょう。 ―― ゆみ より',
     ],
+    romajiParagraphs: [
+      'Kenmei: Raishū no doyōbi, konsāto ni ikimasen ka.',
+      'Ken-san e: Raishū no jūichigatsu jūgonichi (do) no yoru, Sakura Hōru de piano no konsāto ga arimasu. Rokujihan kara hajimarimasu ga, kaijō wa rokuji ni akimasu.',
+      'Chiketto ga ichimai nisengohyaku-en de, mada nimai nokotte imasu. Iku tsumori dattara, jūichigatsu jūninichi (sui) no yoru made ni henji o kudasai ne. Tōjitsu wa goji yonjūgofun ni eki no higashiguchi de aimashō. — Yumi yori',
+    ],
     romajiSummary:
       'Kenmei: Raishū no doyōbi, konsāto ni ikimasen ka. Ken-san e: Raishū no jūichigatsu jūgonichi (do) no yoru, Sakura Hōru de piano no konsāto ga arimasu. Rokujihan kara hajimarimasu ga, kaijō wa rokuji ni akimasu. Chiketto ga ichimai nisengohyaku-en de, mada nimai nokotte imasu. Iku tsumori dattara, jūichigatsu jūnichi (sui) no yoru made ni henji o kudasai ne. Tōjitsu wa goji yonjūgofun ni eki no higashiguchi de aimashō. — Yumi yori',
+    englishParagraphs: [
+      'Subject: Would you like to go to a concert next Saturday?',
+      'To Ken: Next Saturday night, November 15, there is a piano concert at Sakura Hall. It starts at 6:30, and the hall opens at 6:00.',
+      'Tickets are 2,500 yen each, and two are still available. If you plan to go, please reply by Wednesday night, November 12. Let’s meet at the station’s East Exit at 5:45 on the day. — From Yumi',
+    ],
     englishTranslation:
       'Subject: Would you like to go to a concert next Saturday? To Ken: Next Saturday night, November 15, there is a piano concert at Sakura Hall. It starts at 6:30, and the hall opens at 6:00. Tickets are 2,500 yen each, and two are still available. If you plan to go, please reply by Wednesday night, November 12. Let’s meet at the station’s East Exit at 5:45 on the day. — From Yumi',
     glossary: [
@@ -225,8 +255,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'さっき びょういん で しらべて もらった ん です が、 かぜ だ そう です。 きょう は いえ で やすまなければ ならない ので、 ごご よじ の かいぎ に は いけません。 ほんとう に すみません。',
       'はっぴょう の しりょう は こんや まで に めーる で おくります。 あした の あさ に は すこし よく なっている はず です が、 また れんらく します。 ―― りん',
     ],
+    romajiParagraphs: [
+      'Satō-san, ohayō gozaimasu. Kesa kara nodo ga itakute, sanjūnanado hachibu no netsu ga dete shimaimashita.',
+      'Sakki byōin de shirabete moratta n desu ga, kaze da sō desu. Kyō wa ie de yasumanakereba naranai node, gogo yoji no kaigi ni wa ikemasen. Hontō ni sumimasen.',
+      'Happyō no shiryō wa kon’ya made ni mēru de okurimasu. Ashita no asa ni wa sukoshi yoku natte iru hazu desu ga, mata renraku shimasu. — Rin',
+    ],
     romajiSummary:
       'Satō-san, ohayō gozaimasu. Kesa kara nodo ga itakute, sanjūnanado hachibu no netsu ga dete shimaimashita. Sakki byōin de shirabete moratta n desu ga, kaze da sō desu. Kyō wa ie de yasumanakereba naranai node, gogo yoji no kaigi ni wa ikemasen. Hontō ni sumimasen. Happyō no shiryō wa kon’ya made ni mēru de okurimasu. Ashita no asa ni wa sukoshi yoku natte iru hazu desu ga, mata renraku shimasu. — Rin',
+    englishParagraphs: [
+      'Good morning, Sato. Since this morning my throat has hurt, and I have come down with a 37.8°C fever.',
+      'I just got checked at the hospital, and they said it’s a cold. Because I have to rest at home today, I can’t attend the 4:00 PM meeting. I’m really sorry.',
+      'I will send the presentation materials by email by tonight. I should be feeling a little better by tomorrow morning, and I’ll contact you again. — Rin',
+    ],
     englishTranslation:
       'Good morning, Sato. Since this morning my throat has hurt, and I have come down with a 37.8°C fever. I just got checked at the hospital, and they said it’s a cold. Because I have to rest at home today, I can’t attend the 4:00 PM meeting. I’m really sorry. I will send the presentation materials by email by tonight. I should be feeling a little better by tomorrow morning, and I’ll contact you again. — Rin',
     glossary: [
@@ -290,8 +330,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'きゅうな あるばいと が はいって しまい、 さんじ に いけなく なりました。 ほんとう に ごめんなさい。 かわり に、 きんようび の ごご よじはん から えきまえ の かふぇ で あう の は どう でしょうか。',
       'としょかん より すこし にぎやか です が、 おちついて はなせる せき が あります。 つごう が わるければ、 べつ の ひ に かえた ほう が いい と おもいます ので、 そうだん させて ください。 ―― あや',
     ],
+    romajiParagraphs: [
+      'Takeshi-san e: Ashita no mokuyōbi wa, gogo sanji kara toshokan no nikai de issho ni bunpō o benkyō suru yotei deshita ne.',
+      'Kyūna arubaito ga haitte shimai, sanji ni ikenaku narimashita. Hontō ni gomennasai. Kawari ni, kin’yōbi no gogo yojihan kara ekimae no kafe de au no wa dō deshō ka.',
+      'Toshokan yori sukoshi nigiyaka desu ga, ochitsuite hanaseru seki ga arimasu. Tsugō ga warukereba, betsu no hi ni kaeta hō ga ii to omoimasu node, sōdan sasete kudasai. — Aya',
+    ],
     romajiSummary:
       'Takeshi-san e: Ashita no mokuyōbi wa, gogo sanji kara toshokan no nikai de issho ni bunpō o benkyō suru yotei deshita ne. Kyūna arubaito ga haitte shimai, sanji ni ikenaku narimashita. Hontō ni gomennasai. Kawari ni, kin’yōbi no gogo yojihan kara ekimae no kafe de au no wa dō deshō ka. Toshokan yori sukoshi nigiyaka desu ga, ochitsuite hanaseru seki ga arimasu. Tsugō ga warukereba, betsu no hi ni kaeta hō ga ii to omoimasu node, sōdan sasete kudasai. — Aya',
+    englishParagraphs: [
+      'To Takeshi: Tomorrow (Thursday), we were planning to study grammar together at 3:00 PM on the second floor of the library, right?',
+      'A sudden part-time work shift came up, so I can’t make it at 3:00 anymore. I’m really sorry. Instead, how about meeting on Friday at 4:30 PM at the café in front of the station?',
+      'It’s a little livelier than the library, but it has seats where we can talk calmly. If that’s inconvenient, I think it’s better to change to another day, so let’s talk it over. — Aya',
+    ],
     englishTranslation:
       'To Takeshi: Tomorrow (Thursday), we were planning to study grammar together at 3:00 PM on the second floor of the library, right? A sudden part-time work shift came up, so I can’t make it at 3:00 anymore. I’m really sorry. Instead, how about meeting on Friday at 4:30 PM at the café in front of the station? It’s a little livelier than the library, but it has seats where we can talk calmly. If that’s inconvenient, I think it’s better to change to another day, so let’s talk it over. — Aya',
     glossary: [
@@ -359,8 +409,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'まず あさ はやく おきて、 こんざつ する まえ に ゆうめいな おてら を まわりました。 それから、 かわ の ちかく の ふるい まち を さんぽ して、 きれいな けしき を たくさん たのしみました。',
       'ごご は あめ が すこし ふりそう だった ので、 はやめ に えき へ もどって おみやげ を かって おきました。 かえり の でんしゃ で みんな とても ねむく なりました が、 いい おもいで に なりました。',
     ],
+    romajiParagraphs: [
+      'Senshū, hajimete kazoku to issho ni Kyōto e ryokō shimashita. Mae ni shashin o mita koto ga arimashita ga, jissai ni miru otera ya jinja wa totemo utsukushikatta desu.',
+      'Mazu asa hayaku okite, konzatsu suru mae ni yūmeina otera o mawarimashita. Sorekara, kawa no chikaku no furui machi o sanpo shite, kireina keshiki o takusan tanoshimimashita.',
+      'Gogo wa ame ga sukoshi furisō datta node, hayame ni eki e modotte omiyage o katte okimashita. Kaeri no densha de minna totemo nemuku narimashita ga, ii omoide ni narimashita.',
+    ],
     romajiSummary:
       'Senshū, hajimete kazoku to issho ni Kyōto e ryokō shimashita. Mae ni shashin o mita koto ga arimashita ga, jissai ni miru otera ya jinja wa totemo utsukushikatta desu. Mazu asa hayaku okite, konzatsu suru mae ni yūmeina otera o mawarimashita. Sorekara, kawa no chikaku no furui machi o sanpo shite, kireina keshiki o takusan tanoshimimashita. Gogo wa ame ga sukoshi furisō datta node, hayame ni eki e modotte omiyage o katte okimashita. Kaeri no densha de minna totemo nemuku narimashita ga, ii omoide ni narimashita.',
+    englishParagraphs: [
+      'Last week, I traveled to Kyoto with my family for the first time. I had seen photos before, but the temples and shrines looked even more beautiful in person.',
+      'First, we woke up early in the morning and visited famous temples before they got crowded. After that, we strolled through an old town near the river and enjoyed lots of lovely scenery.',
+      'Because it looked like it might rain a little in the afternoon, we returned to the station early and bought souvenirs in advance. Everyone got very sleepy on the train home, yet it became a wonderful memory.',
+    ],
     englishTranslation:
       'Last week, I traveled to Kyoto with my family for the first time. I had seen photos before, but the temples and shrines looked even more beautiful in person. First, we woke up early in the morning and visited famous temples before they got crowded. After that, we strolled through an old town near the river and enjoyed lots of lovely scenery. Because it looked like it might rain a little in the afternoon, we returned to the station early and bought souvenirs in advance. Everyone got very sleepy on the train home, yet it became a wonderful memory.',
     glossary: [
@@ -425,8 +485,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'でも、 せんぱい の てんいんさん が ていねい に おしえて くれた ので、 だんだん なれて きました。 「いらっしゃいませ」 と えがお で いいながら、 ふくろ に ぱん を いれる しごと が たのしかった です。',
       'おきゃくさん に 「りょうしゅうしょ を ください」 と いわれた とき は すこし おどろきました が、 ちゃんと わたす こと が できました。 これからも しごと を つづけたい と おもいます。',
     ],
+    romajiParagraphs: [
+      'Kinō, ie no chikaku no pan’ya de hajimete no arubaito o shimashita. Saisho wa reji no tsukaikata ga fukuzatsu de, sukoshi kinchō shimashita.',
+      'Demo, senpai no ten’in-san ga teinei ni oshiete kureta node, dandan narete kimashita. "Irasshaimase" to egao de iinagara, fukuro ni pan o ireru shigoto ga tanoshikatta desu.',
+      'Okyakusan ni "ryōshūsho o kudasai" to iwareta toki wa sukoshi odorokimashita ga, chanto watasu koto ga dekimashita. Korekara mo shigoto o tsuzuketai to omoimasu.',
+    ],
     romajiSummary:
       'Kinō, ie no chikaku no pan’ya de hajimete no arubaito o shimashita. Saisho wa reji no tsukaikata ga fukuzatsu de, sukoshi kinchō shimashita. Demo, senpai no ten’in-san ga teinei ni oshiete kureta node, dandan narete kimashita. "Irasshaimase" to egao de iinagara, fukuro ni pan o ireru shigoto ga tanoshikatta desu. Okyakusan ni "ryōshūsho o kudasai" to iwareta toki wa sukoshi odorokimashita ga, chanto watasu koto ga dekimashita. Korekara mo shigoto o tsuzuketai to omoimasu.',
+    englishParagraphs: [
+      'Yesterday, I worked my first part-time shift at a bakery near my home. At first the register was complicated to use, so I felt a little nervous.',
+      'However, because a senior clerk kindly taught me step by step, I gradually got used to it. I enjoyed packing bread into bags while smiling and saying "Welcome!"',
+      'When a customer asked me, "Please give me a receipt," I was a little surprised, but I managed to hand one over properly. I want to keep working here from now on too.',
+    ],
     englishTranslation:
       'Yesterday, I worked my first part-time shift at a bakery near my home. At first the register was complicated to use, so I felt a little nervous. However, because a senior clerk kindly taught me step by step, I gradually got used to it. I enjoyed packing bread into bags while smiling and saying "Welcome!" When a customer asked me, "Please give me a receipt," I was a little surprised, but I managed to hand one over properly. I want to keep working here from now on too.',
     glossary: [
@@ -491,8 +561,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'いえ で れしーと を みたら、 わりびき が はいって いない の に きづきました。 それで、 きょう もう いちど みせ に いって、 てんいんさん に せつめい しました。',
       'てんいんさん は すぐ に しらべて くれて、 「たいへん しつれい しました」 と いって、 さがく の にひゃくえん を かえして くれました。 れしーと は すぐ すてないで、 かくにん して おいた ほう が いい です ね。',
     ],
+    romajiParagraphs: [
+      'Kinō, ekimae no hon’ya de shōsetsu to nōto o kaimashita. Sēru datta node, shōsetsu wa niwaribiki ni naru hazu deshita.',
+      'Ie de reshīto o mitara, waribiki ga haitte inai no ni kizukimashita. Sorede, kyō mō ichido mise ni itte, ten’in-san ni setsumei shimashita.',
+      'Ten’in-san wa sugu ni shirabete kurete, "taihen shitsurei shimashita" to itte, sagaku no nihyaku-en o kaeshite kuremashita. Reshīto wa sugu sutenaide, kakunin shite oita hō ga ii desu ne.',
+    ],
     romajiSummary:
       'Kinō, ekimae no hon’ya de shōsetsu to nōto o kaimashita. Sēru datta node, shōsetsu wa niwaribiki ni naru hazu deshita. Ie de reshīto o mitara, waribiki ga haitte inai no ni kizukimashita. Sorede, kyō mō ichido mise ni itte, ten’in-san ni setsumei shimashita. Ten’in-san wa sugu ni shirabete kurete, "taihen shitsurei shimashita" to itte, sagaku no nihyaku-en o kaeshite kuremashita. Reshīto wa sugu sutenaide, kakunin shite oita hō ga ii desu ne.',
+    englishParagraphs: [
+      'Yesterday, I bought a novel and a notebook at the bookshop in front of the station. Since there was a sale, the novel was supposed to be 20% off.',
+      'When I checked the receipt at home, I noticed the discount hadn’t been applied. So today I went back to the store and explained it to a clerk.',
+      'The clerk checked right away, said "I am terribly sorry," and refunded the 200-yen difference. It’s best not to throw away receipts immediately and to check them.',
+    ],
     englishTranslation:
       'Yesterday, I bought a novel and a notebook at the bookshop in front of the station. Since there was a sale, the novel was supposed to be 20% off. When I checked the receipt at home, I noticed the discount hadn’t been applied. So today I went back to the store and explained it to a clerk. The clerk checked right away, said "I am terribly sorry," and refunded the 200-yen difference. It’s best not to throw away receipts immediately and to check them.',
     glossary: [
@@ -556,8 +636,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'つぎ に とりにく に すこし しお を ふって、 ふらいぱん で かわ の ほう から よんぷん ぐらい やきます。 いろ が ついたら うらがえして、 ふた を して さんぷん ほど むしやき に します。',
       'さいご に、 まぜて おいた たれ を いれて、 ぜんたい に からめながら やきます。 こげやすい ので、 ひ は つよく しすぎない ほう が いい です。 ごはん に よく あいます よ。',
     ],
+    romajiParagraphs: [
+      'Zairyō (futaribun): toriniku ichimai, shio sukoshi, shōyu ōsaji ni, satō ōsaji ichi, mirin ōsaji ni. Mazu, shōyu to satō to mirin o mazete okimasu.',
+      'Tsugi ni toriniku ni sukoshi shio o futte, furaipan de kawa no hō kara yonpun gurai yakimasu. Iro ga tsuitara uragaeshite, futa o shite sanpun hodo mushiyaki ni shimasu.',
+      'Saigo ni, mazete oita tare o irete, zentai ni karamenagara yakimasu. Kogeyasui node, hi wa tsuyoku shisuginai hō ga ii desu. Gohan ni yoku aimasu yo.',
+    ],
     romajiSummary:
       'Zairyō (futaribun): toriniku ichimai, shio sukoshi, shōyu ōsaji ni, satō ōsaji ichi, mirin ōsaji ni. Mazu, shōyu to satō to mirin o mazete okimasu. Tsugi ni toriniku ni sukoshi shio o futte, furaipan de kawa no hō kara yonpun gurai yakimasu. Iro ga tsuitara uragaeshite, futa o shite sanpun hodo mushiyaki ni shimasu. Saigo ni, mazete oita tare o irete, zentai ni karamenagara yakimasu. Kogeyasui node, hi wa tsuyoku shisuginai hō ga ii desu. Gohan ni yoku aimasu yo.',
+    englishParagraphs: [
+      '[Ingredients (serves 2)] 1 chicken thigh/piece, a pinch of salt, 2 tbsp soy sauce, 1 tbsp sugar, 2 tbsp mirin. First, mix the soy sauce, sugar, and mirin in advance.',
+      'Next, sprinkle a little salt on the chicken and pan-fry it skin-side down for about four minutes. When it gets browned, flip it over, put a lid on, and steam-cook for about three minutes.',
+      'Finally, add the prepared sauce and cook while coating the whole piece. Because it burns easily, it’s better not to turn the heat too high. It goes very well with rice!',
+    ],
     englishTranslation:
       '[Ingredients (serves 2)] 1 chicken thigh/piece, a pinch of salt, 2 tbsp soy sauce, 1 tbsp sugar, 2 tbsp mirin. First, mix the soy sauce, sugar, and mirin in advance. Next, sprinkle a little salt on the chicken and pan-fry it skin-side down for about four minutes. When it gets browned, flip it over, put a lid on, and steam-cook for about three minutes. Finally, add the prepared sauce and cook while coating the whole piece. Because it burns easily, it’s better not to turn the heat too high. It goes very well with rice!',
     glossary: [
@@ -621,8 +711,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'つぎ に、 ほん の なまえ を けんさく して、 うけとりたい としょかん を えらびます。 ほん が じゅんび できたら、 とうろく した めーるあどれす に れんらく が とどきます。',
       'れんらく が とどいて から いっしゅうかん いない に うけとり に いかなければ なりません。 もし きゃんせる したい とき は、 まどぐち に いかなくても いい です。 あぷり で かんたん に てつづき できます。',
     ],
+    romajiParagraphs: [
+      'Karitai hon ga kashidashichū no toki wa, pasokon ya sumaho no apuri kara yoyaku suru koto ga dekimasu. Mazu, toshokan no kādobangō de roguin shite kudasai.',
+      'Tsugi ni, hon no namae o kensaku shite, uketoritai toshokan o erabimasu. Hon ga junbi dekitara, tōroku shita mēru adoresu ni renraku ga todokimasu.',
+      'Renraku ga todoite kara isshūkan inai ni uketori ni ikanakereba narimasen. Moshi kyanseru shitai toki wa, madoguchi ni ikanakute mo ii desu. Apuri de kantan ni tetsuzuki dekimasu.',
+    ],
     romajiSummary:
       'Karitai hon ga kashidashichū no toki wa, pasokon ya sumaho no apuri kara yoyaku suru koto ga dekimasu. Mazu, toshokan no kādobangō de roguin shite kudasai. Tsugi ni, hon no namae o kensaku shite, uketoritai toshokan o erabimasu. Hon ga junbi dekitara, tōroku shita mēru adoresu ni renraku ga todokimasu. Renraku ga todoite kara isshūkan inai ni uketori ni ikanakereba narimasen. Moshi kyanseru shitai toki wa, madoguchi ni ikanakute mo ii desu. Apuri de kantan ni tetsuzuki dekimasu.',
+    englishParagraphs: [
+      'When a book you want to borrow is checked out, you can reserve it from a computer or smartphone app. First, please log in with your library card number.',
+      'Next, search the book’s title and choose the library where you want to pick it up. Once the book is ready, a notice will arrive at your registered email address.',
+      'You must pick it up within one week after receiving the notice. If you want to cancel, you don’t need to go to the counter—you can handle it easily in the app.',
+    ],
     englishTranslation:
       'When a book you want to borrow is checked out, you can reserve it from a computer or smartphone app. First, please log in with your library card number. Next, search the book’s title and choose the library where you want to pick it up. Once the book is ready, a notice will arrive at your registered email address. You must pick it up within one week after receiving the notice. If you want to cancel, you don’t need to go to the counter—you can handle it easily in the app.',
     glossary: [
@@ -690,8 +790,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'らいげつ の にほんご の しけん に むけて、 こんげつ から まいにち すこし ずつ べんきょう する こと に した。 まえ は しゅうまつ だけ まとめて べんきょう していた が、 すぐ いみ を わすれて しまう こと が おおかった。',
       'だから さいきん は、 あさごはん を たべる まえ に あたらしい たんご を じゅっこ おぼえ、 よる に ぶんぽう の もんだい を とく ように している。 おかげさまで、 みじかい ぶんしょう なら まえ より はやく よめる ように なって きた。 これからも むり なく つづけたい。',
     ],
+    romajiParagraphs: [
+      'Jūnigatsu yokka (moku), kumori.',
+      'Raigetsu no Nihongo no shiken ni mukete, kongetsu kara mainichi sukoshi zutsu benkyō suru koto ni shita. Mae wa shūmatsu dake matomete benkyō shite ita ga, sugu imi o wasurete shimau koto ga ōkatta.',
+      'Dakara saikin wa, asagohan o taberu mae ni atarashii tango o jukko oboe, yoru ni bunpō no mondai o toku yō ni shite iru. Okagesama de, mijikai bunshō nara mae yori hayaku yomeru yō ni natte kita. Korekara mo muri naku tsuzuketai.',
+    ],
     romajiSummary:
       'Jūnigatsu yokka (moku), kumori. Raigetsu no Nihongo no shiken ni mukete, kongetsu kara mainichi sukoshi zutsu benkyō suru koto ni shita. Mae wa shūmatsu dake matomete benkyō shite ita ga, sugu imi o wasurete shimau koto ga ōkatta. Dakara saikin wa, asagohan o taberu mae ni atarashii tango o jukko oboe, yoru ni bunpō no mondai o toku yō ni shite iru. Okagesama de, mijikai bunshō nara mae yori hayaku yomeru yō ni natte kita. Korekara mo muri naku tsuzuketai.',
+    englishParagraphs: [
+      'December 4 (Thu) — Cloudy.',
+      'Toward next month’s Japanese exam, I decided to study a little every day starting this month. Before, I used to cram only on weekends, but I often ended up forgetting the meanings right away.',
+      'So lately I make a habit of memorizing ten new words before breakfast and solving grammar questions at night. Thanks to that, I’ve started being able to read short passages faster than before. I want to keep this up without overdoing it.',
+    ],
     englishTranslation:
       'December 4 (Thu) — Cloudy. Toward next month’s Japanese exam, I decided to study a little every day starting this month. Before, I used to cram only on weekends, but I often ended up forgetting the meanings right away. So lately I make a habit of memorizing ten new words before breakfast and solving grammar questions at night. Thanks to that, I’ve started being able to read short passages faster than before. I want to keep this up without overdoing it.',
     glossary: [
@@ -755,8 +865,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'きょう、 あたらしい あぱーと に ひっこした。 えれべーたー が ない ので、 かいだん で おもい はこ を はこぶ の が たいへん だった けれど、 ともだち が ふたり てつだって くれて ほんとう に たすかった。',
       'ゆうがた まで に へや は だいたい かたづいて、 てーぶる や ほんだな も もう おいて ある。 でも、 もえる ごみ の ひ は まだ かくにん して いない ので、 あと で かんりしつ に きいて おこう と おもう。 きんじょ は しずか で、 こんびに も ちかい から あんしん だ。',
     ],
+    romajiParagraphs: [
+      'Sangatsu hatsuka (kin), hare.',
+      'Kyō, atarashii apāto ni hikkoshita. Erebētā ga nai node, kaidan de omoi hako o hakobu no ga taihen datta keredo, tomodachi ga futari tetsudatte kurete hontō ni tasukatta.',
+      'Yūgata made ni heya wa daitai katazuite, tēburu ya hondana mo mō oite aru. Demo, moeru gomi no hi wa mada kakunin shite inai node, ato de kanrishitsu ni kiite okō to omou. Kinjo wa shizuka de, konbini mo chikai kara anshin da.',
+    ],
     romajiSummary:
       'Sangatsu hatsuka (kin), hare. Kyō, atarashii apāto ni hikkoshita. Erebētā ga nai node, kaidan de omoi hako o hakobu no ga taihen datta keredo, tomodachi ga futari tetsudatte kurete hontō ni tasukatta. Yūgata made ni heya wa daitai katazuite, tēburu ya hondana mo mō oite aru. Demo, moeru gomi no hi wa mada kakunin shite inai node, ato de kanrishitsu ni kiite okō to omou. Kinjo wa shizuka de, konbini mo chikai kara anshin da.',
+    englishParagraphs: [
+      'March 20 (Fri) — Sunny.',
+      'Today I moved into a new apartment. Since there is no elevator, carrying heavy boxes up the stairs was hard, yet two friends helped me out and it was a huge relief.',
+      'By evening the room was mostly tidied up, and the table and bookshelf are already placed. However, I still haven’t checked which day is for burnable trash, so I plan to ask the management office later. The neighborhood is quiet and a convenience store is close, so I feel at ease.',
+    ],
     englishTranslation:
       'March 20 (Fri) — Sunny. Today I moved into a new apartment. Since there is no elevator, carrying heavy boxes up the stairs was hard, yet two friends helped me out and it was a huge relief. By evening the room was mostly tidied up, and the table and bookshelf are already placed. However, I still haven’t checked which day is for burnable trash, so I plan to ask the management office later. The neighborhood is quiet and a convenience store is close, so I feel at ease.',
     glossary: [
@@ -823,8 +943,20 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'みか：「それ、 たのしそう！ でも、 まだ りょかん の よやく を して いない から、 もう まんしつ かもしれない ね。」',
       'こうじ：「じゃあ、 こんや の うち に ちず と あいて いる りょかん を しらべて おく よ。 みつかったら、 すぐ れんらく する ね。」',
     ],
+    romajiParagraphs: [
+      'Mika: "Kondo no sanrenkyū, umi ka yama e asobi ni ikanai? Zutto shigoto ga isogashikatta kara, yukkuri shitai n da."',
+      'Kōji: "Ii ne! Umizoi no chiisai shima wa dō? Ferī de sanjuppun gurai de ikeru shi, sakana mo oishii tte kiita yo."',
+      'Mika: "Sore, tanoshisō! Demo, mada ryokan no yoyaku o shite inai kara, mō manshitsu kamo shirenai ne."',
+      'Kōji: "Jā, kon’ya no uchi ni chizu to aite iru ryokan o shirabete oku yo. Mitsukattara, sugu renraku suru ne."',
+    ],
     romajiSummary:
       'Mika: "Kondo no sanrenkyū, umi ka yama e asobi ni ikanai? Zutto shigoto ga isogashikatta kara, yukkuri shitai n da." Kōji: "Ii ne! Umizoi no chiisai shima wa dō? Ferī de sanjuppun gurai de ikeru shi, sakana mo oishii tte kiita yo." Mika: "Sore, tanoshisō! Demo, mada ryokan no yoyaku o shite inai kara, mō manshitsu kamo shirenai ne." Kōji: "Jā, kon’ya no uchi ni chizu to aite iru ryokan o shirabete oku yo. Mitsukattara, sugu renraku suru ne."',
+    englishParagraphs: [
+      'Mika: "For the coming three-day weekend, want to take a trip to the sea or mountains? Work has been busy nonstop, so I want to relax."',
+      'Koji: "Sounds good! How about a small island along the coast? You can reach it in about 30 minutes by ferry, and I heard the fish is delicious."',
+      'Mika: "That sounds fun! Though we haven’t reserved a ryokan yet, so they might already be fully booked."',
+      'Koji: "Then tonight I’ll look up maps and available ryokans in advance. Once I find one, I’ll contact you right away."',
+    ],
     englishTranslation:
       'Mika: "For the coming three-day weekend, want to take a trip to the sea or mountains? Work has been busy nonstop, so I want to relax." Koji: "Sounds good! How about a small island along the coast? You can reach it in about 30 minutes by ferry, and I heard the fish is delicious." Mika: "That sounds fun! Though we haven’t reserved a ryokan yet, so they might already be fully booked." Koji: "Then tonight I’ll look up maps and available ryokans in advance. Once I find one, I’ll contact you right away."',
     glossary: [
@@ -890,8 +1022,20 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       '（ごふんご） かかりいん：「みつかりました よ！ つぎ の しゅうてん に ついて から、 この じむしょ に とどけて くれる そう です。」',
       'きゃく：「ほんとう です か！ ほんとう に しんぱい していた ので、 あんしん しました。 ありがとう ございます。」',
     ],
+    romajiParagraphs: [
+      'Kyaku: "Sumimasen, sakki goban no basu o orita toki, aoi saifu o otoshite shimatta n desu."',
+      'Kakariin: "Aoi saifu desu ne. Sukoshi matte kudasai. Ima, untenshu-san ni renraku shite kakunin shimasu."',
+      '(Gofungo) Kakariin: "Mitsukarimashita yo! Tsugi no shūten ni tsuite kara, kono jimusho ni todokete kureru sō desu."',
+      'Kyaku: "Hontō desu ka! Hontō ni shinpai shite ita node, anshin shimashita. Arigatō gozaimasu."',
+    ],
     romajiSummary:
       'Kyaku: "Sumimasen, sakki goban no basu o orita toki, aoi saifu o otoshite shimatta n desu." Kakariin: "Aoi saifu desu ne. Sukoshi matte kudasai. Ima, untenshu-san ni renraku shite kakunin shimasu." (Gofungo) Kakariin: "Mitsukarimashita yo! Tsugi no shūten ni tsuite kara, kono jimusho ni todokete kureru sō desu." Kyaku: "Hontō desu ka! Hontō ni shinpai shite ita node, anshin shimashita. Arigatō gozaimasu."',
+    englishParagraphs: [
+      'Passenger: "Excuse me, when I got off Bus #5 a moment ago, I accidentally dropped my blue wallet."',
+      'Attendant: "A blue wallet, right? Please wait a moment. I’ll contact the driver and check now."',
+      '(Five minutes later) Attendant: "It’s been found! The driver said they’ll bring it to this office after reaching the next terminal."',
+      'Passenger: "Really?! I was so worried, so I’m relieved. Thank you very much."',
+    ],
     englishTranslation:
       'Passenger: "Excuse me, when I got off Bus #5 a moment ago, I accidentally dropped my blue wallet." Attendant: "A blue wallet, right? Please wait a moment. I’ll contact the driver and check now." (Five minutes later) Attendant: "It’s been found! The driver said they’ll bring it to this office after reaching the next terminal." Passenger: "Really?! I was so worried, so I’m relieved. Thank you very much."',
     glossary: [
@@ -959,8 +1103,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'また、 からだ が ひえる と ぐあい が わるく なりやすい ので、 あたたかい のみもの を のんだり、 かるい うんどう を つづけたり する こと も たいせつ です。 ねむい とき は むり に よる おそく まで おきないで、 しっかり ねる ように しましょう。',
       'それでも ねつ が でたり、 のど が いたく なったり した ばあい は、 じぶん で はんだん して くすり を のむ まえ に、 はやめ に おいしゃさん に そうだん する の が あんぜん です。',
     ],
+    romajiParagraphs: [
+      'Fuyu wa kion ga sagari, kūki mo kansō shiyasui kisetsu desu. Sono tame, soto kara kaetta toki wa sugu ni tearai to ugai o shita hō ga ii to iwarete imasu.',
+      'Mata, karada ga hieru to guai ga waruku nariyasui node, atatakai nomimono o nondari, karui undō o tsuzuketari suru koto mo taisetsu desu. Nemui toki wa muri ni yoru osoku made okinaide, shikkari neru yō ni shimashō.',
+      'Soredemo netsu ga detari, nodo ga itaku nattari shita baai wa, jibun de handan shite kusuri o nomu mae ni, hayame ni oishasan ni sōdan suru no ga anzen desu.',
+    ],
     romajiSummary:
       'Fuyu wa kion ga sagari, kūki mo kansō shiyasui kisetsu desu. Sono tame, soto kara kaetta toki wa sugu ni tearai to ugai o shita hō ga ii to iwarete imasu. Mata, karada ga hieru to guai ga waruku nariyasui node, atatakai nomimono o nondari, karui undō o tsuzuketari suru koto mo taisetsu desu. Nemui toki wa muri ni yoru osoku made okinaide, shikkari neru yō ni shimashō. Soredemo netsu ga detari, nodo ga itaku nattari shita baai wa, jibun de handan shite kusuri o nomu mae ni, hayame ni oishasan ni sōdan suru no ga anzen desu.',
+    englishParagraphs: [
+      'Winter is a season when temperatures drop and the air easily becomes dry. For that reason, it is said that you should wash your hands and gargle right after coming home from outside.',
+      'Also, since it is easy to feel unwell when your body gets cold, drinking warm beverages and continuing light exercise are important too. When you feel sleepy, don’t force yourself to stay up late—try to sleep well.',
+      'Even then, if you get a fever or sore throat, it is safest to consult a doctor early before deciding on medicine yourself.',
+    ],
     englishTranslation:
       'Winter is a season when temperatures drop and the air easily becomes dry. For that reason, it is said that you should wash your hands and gargle right after coming home from outside. Also, since it is easy to feel unwell when your body gets cold, drinking warm beverages and continuing light exercise are important too. When you feel sleepy, don’t force yourself to stay up late—try to sleep well. Even then, if you get a fever or sore throat, it is safest to consult a doctor early before deciding on medicine yourself.',
     glossary: [
@@ -1024,8 +1178,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'ひ が くれて くらく なる と、 かみ の あかり が かわ の そば に ならべられます。 じもと の ひと の はなし では、 むかし、 りょこう の あんぜん を いのる ため に はじまった そう です。',
       'あめ の ひ は すこし すべりやすい です が、 こさめ なら ひらく こと に なって います。 ただし、 たいふう や つよい かぜ の とき は あんぜん の ため ちゅうし に なります。 いく まえ に まち の あぷり で てんき を しらべて おく と べんり です。',
     ],
+    romajiParagraphs: [
+      '"Kawa no Akari Matsuri" wa, kono machi de gojūnen ijō tsuzuite iru aki no omatsuri desu. Maitoshi jūgatsu no owari ni hirakare, chikaku no jinja ya otera no mawari ni takusan no hito ga atsumarimasu.',
+      'Hi ga kurete kuraku naru to, kami no akari ga kawa no soba ni naraberaremasu. Jimoto no hito no hanashi de wa, mukashi, ryokō no anzen o inoru tame ni hajimatta sō desu.',
+      'Ame no hi wa sukoshi suberiyasui desu ga, kosame nara hiraku koto ni natte imasu. Tadashi, taifū ya tsuyoi kaze no toki wa anzen no tame chūshi ni narimasu. Iku mae ni machi no apuri de tenki o shirabete oku to benri desu.',
+    ],
     romajiSummary:
       '"Kawa no Akari Matsuri" wa, kono machi de gojūnen ijō tsuzuite iru aki no omatsuri desu. Maitoshi jūgatsu no owari ni hirakare, chikaku no jinja ya otera no mawari ni takusan no hito ga atsumarimasu. Hi ga kurete kuraku naru to, kami no akari ga kawa no soba ni naraberaremasu. Jimoto no hito no hanashi de wa, mukashi, ryokō no anzen o inoru tame ni hajimatta sō desu. Ame no hi wa sukoshi suberiyasui desu ga, kosame nara hiraku koto ni natte imasu. Tadashi, taifū ya tsuyoi kaze no toki wa anzen no tame chūshi ni narimasu. Iku mae ni machi no apuri de tenki o shirabete oku to benri desu.',
+    englishParagraphs: [
+      'The "River Lantern Festival" is an autumn festival that has continued for over fifty years in this town. It is held at the end of October every year, and many people gather around the nearby shrines and temples.',
+      'Once the sun sets and it gets dark, paper lanterns are lined up beside the river. According to local residents, it is said to have begun long ago to pray for safe travels.',
+      'On rainy days the paths are a little slippery, though in light rain the festival still goes ahead. However, during typhoons or strong winds, it is canceled for safety. It is convenient to check the weather in the town app before going.',
+    ],
     englishTranslation:
       'The "River Lantern Festival" is an autumn festival that has continued for over fifty years in this town. It is held at the end of October every year, and many people gather around the nearby shrines and temples. Once the sun sets and it gets dark, paper lanterns are lined up beside the river. According to local residents, it is said to have begun long ago to pray for safe travels. On rainy days the paths are a little slippery, though in light rain the festival still goes ahead. However, during typhoons or strong winds, it is canceled for safety. It is convenient to check the weather in the town app before going.',
     glossary: [
@@ -1089,8 +1253,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       'そこ で、 にかげつまえ から あさ さんじゅっぷん はやく おきて、 しずか な うち に よむ れんしゅう を する こと に しました。 さいしょ は ねむくて すこし つらかった です が、 いま は だいぶ なれて きました。',
       'よる は にじゅっぷん しか べんきょう できない ひ も あります が、 あさ なら あたま が はっきり して います。 しょうらい の もくひょう に むけて、 これからも あさ の じかん を たいせつ に つかって いきたい と おもいます。',
     ],
+    romajiParagraphs: [
+      'Watashi wa daigakusei ni natte kara, zutto yoru ni benkyō shite imashita. Shikashi, ichinichi no owari wa tsukarete iru noni, muzukashii kanji o oboeyō to shite, nakanaka shūchū dekimasen deshita.',
+      'Soko de, nikagetsu mae kara asa sanjuppun hayaku okite, shizukana uchi ni yomu renshū o suru koto ni shimashita. Saisho wa nemukute sukoshi tsurakatta desu ga, ima wa daibu narete kimashita.',
+      'Yoru wa nijuppun shika benkyō dekinai hi mo arimasu ga, asa nara atama ga hakkiri shite imasu. Shōrai no mokuhyō ni mukete, korekara mo asa no jikan o taisetsu ni tsukatte ikitai to omoimasu.',
+    ],
     romajiSummary:
       'Watashi wa daigakusei ni natte kara, zutto yoru ni benkyō shite imashita. Shikashi, ichinichi no owari wa tsukarete iru noni, muzukashii kanji o oboeyō to shite, nakanaka shūchū dekimasen deshita. Soko de, nikagetsu mae kara asa sanjuppun hayaku okite, shizukana uchi ni yomu renshū o suru koto ni shimashita. Saisho wa nemukute sukoshi tsurakatta desu ga, ima wa daibu narete kimashita. Yoru wa nijuppun shika benkyō dekinai hi mo arimasu ga, asa nara atama ga hakkiri shite imasu. Shōrai no mokuhyō ni mukete, korekara mo asa no jikan o taisetsu ni tsukatte ikitai to omoimasu.',
+    englishParagraphs: [
+      'Ever since becoming a university student, I had always studied at night. However, even though I was tired at the end of the day, I tried to memorize difficult Kanji and couldn’t focus very well.',
+      'So two months ago, I decided to wake up 30 minutes earlier and practice reading while it is still quiet. At first I was sleepy and it was a bit tough, but now I’ve gotten quite used to it.',
+      'On some days I can only study for 20 minutes at night, yet in the morning my mind is clear. Moving toward my future goals, I want to keep making good use of my morning time.',
+    ],
     englishTranslation:
       'Ever since becoming a university student, I had always studied at night. However, even though I was tired at the end of the day, I tried to memorize difficult Kanji and couldn’t focus very well. So two months ago, I decided to wake up 30 minutes earlier and practice reading while it is still quiet. At first I was sleepy and it was a bit tough, but now I’ve gotten quite used to it. On some days I can only study for 20 minutes at night, yet in the morning my mind is clear. Moving toward my future goals, I want to keep making good use of my morning time.',
     glossary: [
@@ -1158,8 +1332,18 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       '【うけつけ に ついて】 はじめて の かた は、 おわる じかん の さんじゅっぷん まえ まで（ごぜん は じゅうにじ、 ごご は じゅうしちじはん まで） に うけつけ を して、 ほけんしょう を かならず もって きて ください。',
       '【ねつ の ある かた へ】 さんじゅうななど ごぶ いじょう の ねつ が ある かた は、 びょういん に くる まえ に かならず でんわ で れんらく しなければ なりません。 ねつ の ない さいしん の かた は よやく は なくても いい です。',
     ],
+    romajiParagraphs: [
+      'Shinryō jikan: Getsu, Ka, Sui, Kin: gozen 9:00–12:30 / gogo 14:30–18:00. Moku, Do: gozen 9:00–12:30 nomi (gogo wa yasumi). Nichi, shukujitsu: ichinichi oyasumi.',
+      'Uketsuke ni tsuite: Hajimete no kata wa, owaru jikan no sanjuppun mae made (gozen wa 12:00, gogo wa 17:30 made) ni uketsuke o shite, hokenshō o kanarazu motte kite kudasai.',
+      'Netsu no aru kata e: Sanjūnanado gobu ijō no netsu ga aru kata wa, byōin ni kuru mae ni kanarazu denwa de renraku shinakereba narimasen. Netsu no nai saishin no kata wa yoyaku wa nakute mo ii desu.',
+    ],
     romajiSummary:
       'Shinryō jikan: Getsu, Ka, Sui, Kin: gozen 9:00–12:30 / gogo 14:30–18:00. Moku, Do: gozen 9:00–12:30 nomi (gogo wa yasumi). Nichi, shukujitsu: ichinichi oyasumi. Uketsuke ni tsuite: Hajimete no kata wa, owaru jikan no sanjuppun mae made (gozen wa 12:00, gogo wa 17:30 made) ni uketsuke o shite, hokenshō o kanarazu motte kite kudasai. Netsu no aru kata e: Sanjūnanado gobu ijō no netsu ga aru kata wa, byōin ni kuru mae ni kanarazu denwa de renraku shinakereba narimasen. Netsu no nai saishin no kata wa yoyaku wa nakute mo ii desu.',
+    englishParagraphs: [
+      '[Clinic Hours] Mon, Tue, Wed, Fri: 9:00–12:30 AM / 14:30–18:00 PM. Thu & Sat: 9:00–12:30 AM only (closed in the afternoon). Sun & Holidays: Closed all day.',
+      '[Reception] First-time visitors must check in at least 30 minutes before closing (by 12:00 in the morning, by 17:30 in the afternoon) and must bring their insurance card.',
+      '[For Patients with a Fever] Anyone with a fever of 37.5°C or higher must call before coming to the clinic. Returning patients without a fever do not need a reservation.',
+    ],
     englishTranslation:
       '[Clinic Hours] Mon, Tue, Wed, Fri: 9:00–12:30 AM / 14:30–18:00 PM. Thu & Sat: 9:00–12:30 AM only (closed in the afternoon). Sun & Holidays: Closed all day. [Reception] First-time visitors must check in at least 30 minutes before closing (by 12:00 in the morning, by 17:30 in the afternoon) and must bring their insurance card. [For Patients with a Fever] Anyone with a fever of 37.5°C or higher must call before coming to the clinic. Returning patients without a fever do not need a reservation.',
     glossary: [
@@ -1237,8 +1421,20 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       '【B： こうそくばす】 はちじ はつ → じゅういちじ よんじゅうごふん ちゃく（さんじかん よんじゅうごふん）。 のりかえ なし で、 りょうきん は さんぜんろっぴゃくえん です。 ただし、 にもつ ひとつ まで むりょう で、 ふたつめ は せんえん かかります。',
       'どちら も おひる の じゅうにじ まえ に つきます が、 A は いちじかんはん はやい です。 いっぽう、 B は ふたつめ の にもつだい を いれて も よんせんろっぴゃくえん なので、 A より にせんにひゃくえん やすい です。',
     ],
+    romajiParagraphs: [
+      'Konshū no doyōbi, Kyōto kara Kanazawa e iku tame ni, futatsu no ikikata o kurabemashita. Ohiru no jūniji made ni tsukitai shi, ōkii sūtsukēsu ga futatsu arimasu.',
+      '[A: Tokkyū ressha] 8:40 hatsu → 10:55 chaku (nijikan jūgofun). Norikae wa ikkai dake de, ryōkin wa 6,800-en desu. Ōkii nimotsu mo muryō de okemasu.',
+      '[B: Kōsoku basu] 8:00 hatsu → 11:45 chaku (sanjikan yonjūgofun). Norikae nashi de, ryōkin wa 3,600-en desu. Tadashi, nimotsu hitotsu made muryō de, futatsume wa 1,000-en kakarimasu.',
+      'Dochira mo ohiru no jūniji mae ni tsukimasu ga, A wa ichijikanhan hayai desu. Ippō, B wa futatsume no nimotsudai o irete mo 4,600-en nanode, A yori 2,200-en yasui desu.',
+    ],
     romajiSummary:
       'Konshū no doyōbi, Kyōto kara Kanazawa e iku tame ni, futatsu no ikikata o kurabemashita. Ohiru no jūniji made ni tsukitai shi, ōkii sūtsukēsu ga futatsu arimasu. [A: Tokkyū ressha] 8:40 hatsu → 10:55 chaku (nijikan jūgofun). Norikae wa ikkai dake de, ryōkin wa 6,800-en desu. Ōkii nimotsu mo muryō de okemasu. [B: Kōsoku basu] 8:00 hatsu → 11:45 chaku (sanjikan yonjūgofun). Norikae nashi de, ryōkin wa 3,600-en desu. Tadashi, nimotsu hitotsu made muryō de, futatsume wa 1,000-en kakarimasu. Dochira mo ohiru no jūniji mae ni tsukimasu ga, A wa ichijikanhan hayai desu. Ippō, B wa futatsume no nimotsudai o irete mo 4,600-en nanode, A yori 2,200-en yasui desu.',
+    englishParagraphs: [
+      'To go from Kyoto to Kanazawa this Saturday, I compared two travel options. I want to arrive by 12:00 noon, and I have two large suitcases.',
+      '[A: Limited Express Train] Departs 8:40 → Arrives 10:55 (2 hr 15 min). Just one transfer, and the fare is 6,800 yen. Large luggage can also be placed for free.',
+      '[B: Highway Bus] Departs 8:00 → Arrives 11:45 (3 hr 45 min). No transfers, and the fare is 3,600 yen. However, only one piece of luggage is free, and a second piece costs 1,000 yen.',
+      'Both arrive before noon, and A is 1.5 hours faster. On the other hand, even adding the second suitcase fee, B is 4,600 yen—2,200 yen cheaper than A.',
+    ],
     englishTranslation:
       'To go from Kyoto to Kanazawa this Saturday, I compared two travel options. I want to arrive by 12:00 noon, and I have two large suitcases. [A: Limited Express Train] Departs 8:40 → Arrives 10:55 (2 hr 15 min). Just one transfer, and the fare is 6,800 yen. Large luggage can also be placed for free. [B: Highway Bus] Departs 8:00 → Arrives 11:45 (3 hr 45 min). No transfers, and the fare is 3,600 yen. However, only one piece of luggage is free, and a second piece costs 1,000 yen. Both arrive before noon, and A is 1.5 hours faster. On the other hand, even adding the second suitcase fee, B is 4,600 yen—2,200 yen cheaper than A.',
     glossary: [
@@ -1316,8 +1512,20 @@ export const N4_NEW_READING_PASSAGES: ReadingPassage[] = [
       '【あおいほてる】 えき から あるいて さんぷん。 ふたり で いちまんさんぜんろっぴゃくえん です。 あさごはん は べつりょうきん で ひとり せんえん かかります が、 よる じゅういちじ まで ちぇっくいん できます。 えき に ちかく、 よる も あんぜん に あるけます。',
       'あおいほてる は ふたりぶん の あさごはん を つけて も いちまんごせんろっぴゃくえん なので、 よさん の なか に はいります。 とうちゃく じかん を かんがえる と、 やまだりょかん では まにあわない はず です。',
     ],
+    romajiParagraphs: [
+      'Tomodachi to futari de Kyōto ni ippaku suru yotei desu. Jōken wa mittsu arimasu. (1) Futari de ippaku 16,000-en ika de aru koto. (2) Asagohan ga tsuku koto. (3) Kyōto-eki ni tsuku no ga yoru hachijihan nanode, sono jikan ni chekkuin dekiru koto desu.',
+      '[Yamada Ryokan] Eki kara aruite jūnifun. Futari de 15,000-en (asagohan komi) de, shizukana washitsu desu. Tadashi, saishū chekkuin wa yoru hachiji made to natte imasu.',
+      '[Aoi Hoteru] Eki kara aruite sanpun. Futari de 13,600-en desu. Asagohan wa betsuryōkin de hitori 1,000-en kakarimasu ga, yoru jūichiji made chekkuin dekimasu. Eki ni chikaku, yoru mo anzen ni arukemasu.',
+      'Aoi Hoteru wa futaribun no asagohan o tsukete mo 15,600-en nanode, yosan no naka ni hairimasu. Tōchaku jikan o kangaeru to, Yamada Ryokan de wa maniawanai hazu desu.',
+    ],
     romajiSummary:
       'Tomodachi to futari de Kyōto ni ippaku suru yotei desu. Jōken wa mittsu arimasu. (1) Futari de ippaku 16,000-en ika de aru koto. (2) Asagohan ga tsuku koto. (3) Kyōto-eki ni tsuku no ga yoru hachijihan nanode, sono jikan ni chekkuin dekiru koto desu. [Yamada Ryokan] Eki kara aruite jūnifun. Futari de 15,000-en (asagohan komi) de, shizukana washitsu desu. Tadashi, saishū chekkuin wa yoru hachiji made to natte imasu. [Aoi Hoteru] Eki kara aruite sanpun. Futari de 13,600-en desu. Asagohan wa betsuryōkin de hitori 1,000-en kakarimasu ga, yoru jūichiji made chekkuin dekimasu. Eki ni chikaku, yoru mo anzen ni arukemasu. Aoi Hoteru wa futaribun no asagohan o tsukete mo 15,600-en nanode, yosan no naka ni hairimasu. Tōchaku jikan o kangaeru to, Yamada Ryokan de wa maniawanai hazu desu.',
+    englishParagraphs: [
+      'My friend and I plan to stay one night in Kyoto. We have three conditions: (1) 16,000 yen or less per night for two people, (2) breakfast included, and (3) able to check in at our arrival time, since we reach Kyoto Station at 8:30 PM.',
+      '[Yamada Ryokan] 12 minutes on foot from the station. 15,000 yen for two (breakfast included), with quiet Japanese-style rooms. However, final check-in is 8:00 PM.',
+      '[Aoi Hotel] 3 minutes on foot from the station. 13,600 yen for two. Breakfast costs an extra 1,000 yen per person, though check-in is open until 11:00 PM. It is close to the station and safe to walk at night.',
+      'Even adding breakfast for two, Aoi Hotel is 15,600 yen, so it fits the budget. Considering the arrival time, we wouldn’t make it in time for Yamada Ryokan.',
+    ],
     englishTranslation:
       'My friend and I plan to stay one night in Kyoto. We have three conditions: (1) 16,000 yen or less per night for two people, (2) breakfast included, and (3) able to check in at our arrival time, since we reach Kyoto Station at 8:30 PM. [Yamada Ryokan] 12 minutes on foot from the station. 15,000 yen for two (breakfast included), with quiet Japanese-style rooms. However, final check-in is 8:00 PM. [Aoi Hotel] 3 minutes on foot from the station. 13,600 yen for two. Breakfast costs an extra 1,000 yen per person, though check-in is open until 11:00 PM. It is close to the station and safe to walk at night. Even adding breakfast for two, Aoi Hotel is 15,600 yen, so it fits the budget. Considering the arrival time, we wouldn’t make it in time for Yamada Ryokan.',
     glossary: [

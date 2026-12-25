@@ -633,3 +633,63 @@ test('Subphase 1 Stage B: recordKanjiAssessmentResult awards completion XP once 
   assert.equal(legacyRetake.progress.skillMastery?.kanjiAssessmentsPassed?.N3, 75);
   assert.ok(legacyRetake.progress.skillMastery?.kanjiAssessmentAwardedLevels?.includes('N3'));
 });
+
+test('Subphase 2: 18-question JLPT mock exam records preserve XP idempotency and update best scores', () => {
+  const base = createInitialProgress('2026-12-25');
+  const firstAttempt = recordJlptMockResult(
+    base,
+    {
+      level: 'N4',
+      bestScore: 10,
+      totalQuestions: 18,
+      bestPercent: 56,
+      attempts: 1,
+      passed: false,
+      lastTakenAt: '2026-12-25T08:00:00.000Z',
+      sectionScores: {
+        vocabulary: { correct: 2, total: 3 },
+        kanji_reading: { correct: 2, total: 3 },
+        grammar: { correct: 1, total: 3 },
+        sentence_ordering: { correct: 2, total: 3 },
+        reading: { correct: 2, total: 3 },
+        listening: { correct: 1, total: 3 },
+      },
+    },
+    45,
+    '2026-12-25'
+  );
+  assert.equal(firstAttempt.awarded, true);
+  assert.equal(firstAttempt.xpAwarded, 45);
+  assert.equal(firstAttempt.progress.xp, 45);
+  assert.equal(firstAttempt.progress.skillMastery?.jlptMockHistory.N4?.totalQuestions, 18);
+
+  const passingRetake = recordJlptMockResult(
+    firstAttempt.progress,
+    {
+      level: 'N4',
+      bestScore: 14,
+      totalQuestions: 18,
+      bestPercent: 78,
+      attempts: 1,
+      passed: true,
+      lastTakenAt: '2026-12-25T09:00:00.000Z',
+      sectionScores: {
+        vocabulary: { correct: 3, total: 3 },
+        kanji_reading: { correct: 2, total: 3 },
+        grammar: { correct: 2, total: 3 },
+        sentence_ordering: { correct: 2, total: 3 },
+        reading: { correct: 3, total: 3 },
+        listening: { correct: 2, total: 3 },
+      },
+    },
+    90,
+    '2026-12-25'
+  );
+  assert.equal(passingRetake.awarded, false);
+  assert.equal(passingRetake.xpAwarded, 0);
+  assert.equal(passingRetake.progress.skillMastery?.jlptMockHistory.N4?.attempts, 2);
+  assert.equal(passingRetake.progress.skillMastery?.jlptMockHistory.N4?.bestScore, 14);
+  assert.equal(passingRetake.progress.skillMastery?.jlptMockHistory.N4?.bestPercent, 78);
+  assert.equal(passingRetake.progress.skillMastery?.jlptMockHistory.N4?.passed, true);
+  assert.equal(passingRetake.progress.dailyXp, 45);
+});

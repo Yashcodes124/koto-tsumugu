@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -42,6 +42,12 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [finished, setFinished] = useState(false);
+  const finalizedRef = useRef(false);
+  const answersRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   useEffect(() => {
     return () => {
@@ -51,6 +57,8 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
 
   const startExam = (exam: JlptMockExam) => {
     stopJapaneseSpeech();
+    finalizedRef.current = false;
+    answersRef.current = {};
     setActiveExam(exam);
     setQuestionIdx(0);
     setAnswers({});
@@ -59,6 +67,8 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
   };
 
   const finalizeExam = (exam: JlptMockExam, currentAnswers: Record<string, string>) => {
+    if (finalizedRef.current) return;
+    finalizedRef.current = true;
     const sectionScores: Record<string, { correct: number; total: number }> = {};
     let totalCorrect = 0;
 
@@ -97,7 +107,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
   useEffect(() => {
     if (!activeExam || finished) return;
     if (secondsLeft <= 0) {
-      finalizeExam(activeExam, answers);
+      finalizeExam(activeExam, answersRef.current);
       return;
     }
     const timer = window.setInterval(() => {
@@ -125,7 +135,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
               JLPT Mock Examination Center (N5 · N4 · N3)
             </h2>
             <p className="text-sm font-medium text-[#64748B] mt-1">
-              Intentionally separated from everyday Adventure lessons and Practical Speaking. Take timed multi-section simulations with diagnostic section breakdowns.
+              KOTO practice mock assessments (not full-length official JLPT exams). Take timed 18-question checks spanning all 6 JLPT skill areas with diagnostic breakdowns.
             </p>
           </div>
         </div>
@@ -153,7 +163,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-[#64748B]">
                       <Clock className="w-3.5 h-3.5" />
-                      {exam.timeLimitMinutes} min · {exam.questions.length} sections
+                      {exam.timeLimitMinutes} min · {exam.questions.length} Q · 6 sections
                     </span>
                   </div>
 
@@ -310,7 +320,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#E5484D]">
             <FileCheck2 className="w-4 h-4" />
-            {activeExam.title} · Section {questionIdx + 1} of {activeExam.questions.length}
+            {activeExam.title} · Question {questionIdx + 1} of {activeExam.questions.length}
           </span>
           <h3 className="text-lg font-extrabold text-[#1A2238] mt-0.5">
             {SECTION_LABELS[q.section]}
@@ -428,7 +438,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
             onClick={() => setQuestionIdx((i) => i + 1)}
             className="rounded-2xl bg-[#E5484D] text-white px-5 py-2.5 text-sm font-extrabold shadow-[0_4px_0_#B91C1C] disabled:opacity-40 cursor-pointer"
           >
-            Next Section →
+            Next Question →
           </button>
         )}
       </div>

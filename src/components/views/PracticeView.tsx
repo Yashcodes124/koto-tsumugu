@@ -28,7 +28,7 @@ import { WRITING_PROMPTS } from '../../data/writing';
 import { checkSentenceSequence } from '../../utils/progression';
 import { orderOptionsDeterministically } from '../../utils/optionOrder';
 import {
-  splitReadableParagraphs,
+  resolveReadingParagraphs,
   validateWritingSubmission,
 } from '../../utils/studyLogic';
 import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
@@ -958,34 +958,42 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   )}
                 </div>
               ))}
-              {showReadingRomaji && (
-                <div className="mt-3 space-y-3 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
-                  {activePassage.englishTranslation && (
-                    <div className="space-y-1.5">
-                      <p className="font-bold text-[#172033]">English Meaning</p>
-                      {splitReadableParagraphs(
-                        activePassage.englishTranslation,
-                        activePassage.paragraphs.length
-                      ).map((para, pIdx) => (
-                        <p key={`en-${pIdx}`} className="text-[#334155]">
-                          {para}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  <div className="space-y-1.5">
-                    <p className="font-bold text-[#172033]">Romaji Guide</p>
-                    {splitReadableParagraphs(
-                      activePassage.romajiSummary,
-                      activePassage.paragraphs.length
-                    ).map((para, pIdx) => (
-                      <p key={`ro-${pIdx}`} className="font-mono text-[11.5px] leading-relaxed text-[#475569]">
-                        {para}
-                      </p>
-                    ))}
+              {showReadingRomaji && (() => {
+                const englishParas = resolveReadingParagraphs(
+                  activePassage.englishParagraphs,
+                  activePassage.englishTranslation,
+                  activePassage.paragraphs.length
+                );
+                const romajiParas = resolveReadingParagraphs(
+                  activePassage.romajiParagraphs,
+                  activePassage.romajiSummary,
+                  activePassage.paragraphs.length
+                );
+                return (
+                  <div className="mt-3 space-y-3 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
+                    {englishParas.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="font-bold text-[#172033]">English Meaning</p>
+                        {englishParas.map((para, pIdx) => (
+                          <p key={`en-${pIdx}`} className="text-[#334155]">
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    {romajiParas.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="font-bold text-[#172033]">Romaji Guide</p>
+                        {romajiParas.map((para, pIdx) => (
+                          <p key={`ro-${pIdx}`} className="font-mono text-[11.5px] leading-relaxed text-[#475569]">
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Key Glossary */}

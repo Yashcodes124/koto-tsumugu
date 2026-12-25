@@ -394,7 +394,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                         ) : null}
                       </div>
                       <p className="line-clamp-2 font-display text-sm font-bold leading-snug text-[#172033]">
-                        {sc.title}
+                        {SPEAKING_SCENARIOS.findIndex((item) => item.id === sc.id) + 1}. {sc.title.replace(/^\d+\.\s*/, '')}
                       </p>
                     </div>
                   </button>
@@ -502,7 +502,7 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
                     <p className="mt-0.5 text-xs text-[#64748B]">
                       Tip: Say your choice aloud as you tap it to hear the model voice.
                     </p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className={`mt-3 grid gap-3 ${orderedTurnChoices.length === 3 ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
                       {orderedTurnChoices.map((ch) => {
                         const locked = Boolean(choiceFeedback?.isNatural);
                         const isPickedCorrect =

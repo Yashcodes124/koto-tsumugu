@@ -237,6 +237,27 @@ export function splitReadableParagraphs(
   return grouped;
 }
 
+/**
+ * Returns explicit paragraph-aligned support text when present and length-matched
+ * to `expectedCount`, falling back safely to `splitReadableParagraphs()` for
+ * legacy passages that only store block strings.
+ */
+export function resolveReadingParagraphs(
+  explicitParagraphs: string[] | undefined,
+  fallbackText: string | undefined,
+  expectedCount: number
+): string[] {
+  if (
+    Array.isArray(explicitParagraphs) &&
+    explicitParagraphs.length === expectedCount &&
+    explicitParagraphs.every((p) => typeof p === 'string' && p.trim().length > 0)
+  ) {
+    return explicitParagraphs.map((p) => p.trim());
+  }
+  if (!fallbackText) return [];
+  return splitReadableParagraphs(fallbackText, expectedCount);
+}
+
 export interface WritingValidationResult {
   valid: boolean;
   japaneseCharCount: number;
