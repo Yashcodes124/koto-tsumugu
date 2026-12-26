@@ -80,6 +80,11 @@
     line-height: 1;
     user-select: none;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-wave);
+    outline-offset: 2px;
+  }
 }
 
 .font-display {

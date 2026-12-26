@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
@@ -73,19 +73,60 @@ import {
 import { AppShell } from './components/layout/AppShell';
 import { EASE_OUT_EXPO } from './components/ui/AdventureMotion';
 import { HomeView } from './components/views/HomeView';
-import { JourneyMapView } from './components/views/JourneyMapView';
-import { KanjiCenterView } from './components/views/KanjiCenterView';
-import { PracticeView } from './components/views/PracticeView';
-import { SpeakingView } from './components/views/SpeakingView';
-import { ReviewView } from './components/views/ReviewView';
-import { CommunityLibraryView } from './components/views/CommunityLibraryView';
-import { ProfileView } from './components/views/ProfileView';
-import {
-  LessonCompletionOutcome,
-  LessonRunnerView,
-} from './components/lesson/LessonRunnerView';
+import type { LessonCompletionOutcome } from './components/lesson/LessonRunnerView';
 import { AuthModal } from './components/auth/AuthModal';
 import { MigrationModal } from './components/auth/MigrationModal';
+
+const JourneyMapView = lazy(() =>
+  import('./components/views/JourneyMapView').then((m) => ({
+    default: m.JourneyMapView,
+  }))
+);
+const KanjiCenterView = lazy(() =>
+  import('./components/views/KanjiCenterView').then((m) => ({
+    default: m.KanjiCenterView,
+  }))
+);
+const PracticeView = lazy(() =>
+  import('./components/views/PracticeView').then((m) => ({
+    default: m.PracticeView,
+  }))
+);
+const SpeakingView = lazy(() =>
+  import('./components/views/SpeakingView').then((m) => ({
+    default: m.SpeakingView,
+  }))
+);
+const ReviewView = lazy(() =>
+  import('./components/views/ReviewView').then((m) => ({
+    default: m.ReviewView,
+  }))
+);
+const CommunityLibraryView = lazy(() =>
+  import('./components/views/CommunityLibraryView').then((m) => ({
+    default: m.CommunityLibraryView,
+  }))
+);
+const ProfileView = lazy(() =>
+  import('./components/views/ProfileView').then((m) => ({
+    default: m.ProfileView,
+  }))
+);
+const LessonRunnerView = lazy(() =>
+  import('./components/lesson/LessonRunnerView').then((m) => ({
+    default: m.LessonRunnerView,
+  }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex min-h-[260px] items-center justify-center rounded-3xl border border-[#DCE4F0] bg-white p-8 text-sm font-semibold text-[#475569] shadow-sm"
+  >
+    Loading section...
+  </div>
+);
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -827,15 +868,17 @@ export default function App() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
             >
-              <LessonRunnerView
-                lesson={activeLesson}
-                onComplete={handleCompleteLesson}
-                onExit={() => {
-                  setActiveLesson(null);
-                  setActiveTab('journey');
-                }}
-                onStartNextLesson={(next) => handleStartLesson(next)}
-              />
+              <Suspense fallback={<ViewLoadingFallback />}>
+                <LessonRunnerView
+                  lesson={activeLesson}
+                  onComplete={handleCompleteLesson}
+                  onExit={() => {
+                    setActiveLesson(null);
+                    setActiveTab('journey');
+                  }}
+                  onStartNextLesson={(next) => handleStartLesson(next)}
+                />
+              </Suspense>
             </motion.div>
           ) : (
             <motion.div
@@ -854,87 +897,89 @@ export default function App() {
                 />
               ) : null}
 
-              {activeTab === 'journey' ? (
-                <JourneyMapView
-                  progress={progress}
-                  onStartLesson={handleStartLesson}
-                  onOpenKanaStudio={handleOpenKanaStudio}
-                />
-              ) : null}
+              <Suspense fallback={<ViewLoadingFallback />}>
+                {activeTab === 'journey' ? (
+                  <JourneyMapView
+                    progress={progress}
+                    onStartLesson={handleStartLesson}
+                    onOpenKanaStudio={handleOpenKanaStudio}
+                  />
+                ) : null}
 
-              {activeTab === 'kanji' ? (
-                <KanjiCenterView
-                  progress={progress}
-                  onRecordKanjiAttempt={handleRecordKanjiAttempt}
-                  onSetDailyTarget={handleSetDailyKanjiTarget}
-                  onRecordAssessment={handleRecordKanjiAssessment}
-                  onOpenKanjiReview={handleOpenKanjiReview}
-                />
-              ) : null}
+                {activeTab === 'kanji' ? (
+                  <KanjiCenterView
+                    progress={progress}
+                    onRecordKanjiAttempt={handleRecordKanjiAttempt}
+                    onSetDailyTarget={handleSetDailyKanjiTarget}
+                    onRecordAssessment={handleRecordKanjiAssessment}
+                    onOpenKanjiReview={handleOpenKanjiReview}
+                  />
+                ) : null}
 
-              {activeTab === 'practice' ? (
-                <PracticeView
-                  progress={progress}
-                  initialCategory={practiceInitialCategory}
-                  onEarnPracticeXp={handleEarnPracticeXp}
-                  onRecordSkillAttempt={handleRecordSkillAttempt}
-                  onRecordReadingAnswer={handleRecordReadingAnswer}
-                  onToggleKanaMastery={handleToggleKanaMastery}
-                  onCompleteWriting={handleCompleteWriting}
-                  onUpdateWritingDraft={handleUpdateWritingDraft}
-                  onToggleWritingChecklist={handleToggleWritingChecklist}
-                  onOpenKanjiCenter={() => handleSelectTab('kanji')}
-                />
-              ) : null}
+                {activeTab === 'practice' ? (
+                  <PracticeView
+                    progress={progress}
+                    initialCategory={practiceInitialCategory}
+                    onEarnPracticeXp={handleEarnPracticeXp}
+                    onRecordSkillAttempt={handleRecordSkillAttempt}
+                    onRecordReadingAnswer={handleRecordReadingAnswer}
+                    onToggleKanaMastery={handleToggleKanaMastery}
+                    onCompleteWriting={handleCompleteWriting}
+                    onUpdateWritingDraft={handleUpdateWritingDraft}
+                    onToggleWritingChecklist={handleToggleWritingChecklist}
+                    onOpenKanjiCenter={() => handleSelectTab('kanji')}
+                  />
+                ) : null}
 
-              {activeTab === 'speaking' ? (
-                <SpeakingView
-                  progress={progress}
-                  onCompleteSpeaking={handleCompleteSpeaking}
-                  onRecordSkillAttempt={handleRecordSkillAttempt}
-                  onRecordListeningAnswer={handleRecordListeningAnswer}
-                />
-              ) : null}
+                {activeTab === 'speaking' ? (
+                  <SpeakingView
+                    progress={progress}
+                    onCompleteSpeaking={handleCompleteSpeaking}
+                    onRecordSkillAttempt={handleRecordSkillAttempt}
+                    onRecordListeningAnswer={handleRecordListeningAnswer}
+                  />
+                ) : null}
 
-              {activeTab === 'review' ? (
-                <ReviewView
-                  progress={progress}
-                  initialDomainFilter={reviewInitialDomain}
-                  onRecordReview={handleRecordReview}
-                  onUpdateFsrsSettings={handleUpdateFsrsSettings}
-                  onEnrollDomain={handleEnrollReviewDomain}
-                  onGoToJourney={() => handleSelectTab('journey')}
-                />
-              ) : null}
+                {activeTab === 'review' ? (
+                  <ReviewView
+                    progress={progress}
+                    initialDomainFilter={reviewInitialDomain}
+                    onRecordReview={handleRecordReview}
+                    onUpdateFsrsSettings={handleUpdateFsrsSettings}
+                    onEnrollDomain={handleEnrollReviewDomain}
+                    onGoToJourney={() => handleSelectTab('journey')}
+                  />
+                ) : null}
 
-              {activeTab === 'library' ? (
-                <CommunityLibraryView
-                  authUser={
-                    authUser
-                      ? {
-                          id: authUser.id,
-                          email: authUser.email,
-                          displayName: authUser.profile.displayName,
-                        }
-                      : null
-                  }
-                  onOpenAuthModal={() => handleOpenAuthModal('login')}
-                />
-              ) : null}
+                {activeTab === 'library' ? (
+                  <CommunityLibraryView
+                    authUser={
+                      authUser
+                        ? {
+                            id: authUser.id,
+                            email: authUser.email,
+                            displayName: authUser.profile.displayName,
+                          }
+                        : null
+                    }
+                    onOpenAuthModal={() => handleOpenAuthModal('login')}
+                  />
+                ) : null}
 
-              {activeTab === 'profile' ? (
-                <ProfileView
-                  progress={progress}
-                  authUser={authUser}
-                  syncStatus={syncStatus}
-                  onOpenAuthModal={handleOpenAuthModal}
-                  onSignOut={handleSignOut}
-                  onUpdateDisplayName={handleUpdateDisplayName}
-                  onManualSync={handleManualSync}
-                  onResetProgress={handleResetProgress}
-                  onCompleteJlptMock={handleCompleteJlptMock}
-                />
-              ) : null}
+                {activeTab === 'profile' ? (
+                  <ProfileView
+                    progress={progress}
+                    authUser={authUser}
+                    syncStatus={syncStatus}
+                    onOpenAuthModal={handleOpenAuthModal}
+                    onSignOut={handleSignOut}
+                    onUpdateDisplayName={handleUpdateDisplayName}
+                    onManualSync={handleManualSync}
+                    onResetProgress={handleResetProgress}
+                    onCompleteJlptMock={handleCompleteJlptMock}
+                  />
+                ) : null}
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>

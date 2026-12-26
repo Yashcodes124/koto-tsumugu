@@ -162,7 +162,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
                       JLPT {exam.level}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-[#64748B]">
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                       {exam.timeLimitMinutes} min · {exam.questions.length} Q · 6 sections
                     </span>
                   </div>
@@ -203,7 +203,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
                   onClick={() => startExam(exam)}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1A2238] hover:bg-[#273352] text-white px-4 py-2.5 text-sm font-extrabold transition-colors cursor-pointer"
                 >
-                  <Play className="w-4 h-4" />
+                  <Play className="w-4 h-4" aria-hidden="true" />
                   {history ? `Retake JLPT ${exam.level} Mock` : `Start JLPT ${exam.level} Mock`}
                 </button>
               </div>
@@ -226,13 +226,13 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
     return (
       <section className="rounded-3xl bg-white/95 border-2 border-[#E7DCCD] p-5 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F1ECE2]">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3.5" role="status" aria-live="polite">
             <div
               className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
                 passed ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF3C7] text-[#D97706]'
               }`}
             >
-              <Award className="w-8 h-8" />
+              <Award className="w-8 h-8" aria-hidden="true" />
             </div>
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
@@ -250,7 +250,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
               onClick={() => startExam(activeExam)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF4E8] border-2 border-[#E7DCCD] px-3.5 py-2 text-xs font-extrabold text-[#1A2238] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Retake
             </button>
             <button
@@ -284,11 +284,11 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
                   </span>
                   {isCorrect ? (
                     <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#15803D]">
-                      <CheckCircle2 className="w-4 h-4" /> Correct
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Correct
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#BE123C]">
-                      <XCircle className="w-4 h-4" /> Review Needed
+                      <XCircle className="w-4 h-4" aria-hidden="true" /> Review Needed
                     </span>
                   )}
                 </div>
@@ -319,7 +319,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#F1ECE2]">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#E5484D]">
-            <FileCheck2 className="w-4 h-4" />
+            <FileCheck2 className="w-4 h-4" aria-hidden="true" />
             {activeExam.title} · Question {questionIdx + 1} of {activeExam.questions.length}
           </span>
           <h3 className="text-lg font-extrabold text-[#1A2238] mt-0.5">
@@ -335,7 +335,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
                 : 'bg-[#FEF3C7] border-[#FDE68A] text-[#B45309]'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             {formattedClock}
           </span>
           <button
@@ -371,7 +371,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
               onClick={() => speakJapanese(q.audioText!, { slow: false })}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#0284C7] text-white px-4 py-2.5 text-sm font-extrabold shadow-[0_3px_0_#0369A1] cursor-pointer"
             >
-              <Volume2 className="w-4 h-4" />
+              <Volume2 className="w-4 h-4" aria-hidden="true" />
               Play Listening Clip (Normal)
             </button>
             <button
@@ -379,7 +379,7 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
               onClick={() => speakJapanese(q.audioText!, { slow: true })}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#E0F2FE] border border-[#BAE6FD] text-[#0369A1] px-4 py-2.5 text-sm font-extrabold cursor-pointer"
             >
-              <Volume2 className="w-4 h-4" />
+              <Volume2 className="w-4 h-4" aria-hidden="true" />
               Slow Replay
             </button>
           </div>
@@ -392,13 +392,14 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={isPicked}
                 onClick={() =>
                   setAnswers((prev) => ({
                     ...prev,
                     [q.id]: opt.id,
                   }))
                 }
-                className={`text-left rounded-2xl border-2 px-4 py-3.5 text-sm font-extrabold transition-all cursor-pointer ${
+                className={`text-left rounded-2xl border-2 px-4 py-3.5 text-sm font-extrabold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
                   isPicked
                     ? 'bg-[#E0F2FE] border-[#0284C7] text-[#0C4A6E]'
                     : 'bg-[#FFFDF8] border-[#E7DCCD] text-[#1A2238] hover:border-[#0284C7]/60'

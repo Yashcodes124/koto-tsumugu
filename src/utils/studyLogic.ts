@@ -1,4 +1,5 @@
 import type { CuratedLesson, LearningModeId } from '../types/koto';
+import { normalizeWritingInput, getWritingMinJapaneseChars } from './writingEvaluator';
 
 export type PitchPatternName = 'Heiban' | 'Atamadaka' | 'Nakadaka' | 'Odaka';
 
@@ -270,7 +271,8 @@ const JAPANESE_SCRIPT_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/g;
 
 /**
  * Deterministic client-side input check for Japanese Writing submissions.
- * Rejects empty, whitespace-only, ASCII/Latin-only, and trivial inputs while
+ * Applies Unicode NFC and whitespace normalization, rejects empty,
+ * whitespace-only, malformed, Latin/ASCII-only, and trivial inputs while
  * honestly clarifying that this checks Japanese script presence and length —
  * not grammar or semantic quality.
  */
@@ -278,11 +280,11 @@ export function validateWritingSubmission(
   text: string,
   kind: 'message' | 'paragraph' | 'diary' = 'message'
 ): WritingValidationResult {
-  const trimmed = text.trim();
+  const trimmed = normalizeWritingInput(text);
   const nonWhitespaceLength = trimmed.replace(/\s+/g, '').length;
   const matches = trimmed.match(JAPANESE_SCRIPT_REGEX) ?? [];
   const japaneseCharCount = matches.length;
-  const minJapaneseChars = kind === 'message' ? 6 : 10;
+  const minJapaneseChars = getWritingMinJapaneseChars(kind);
 
   if (nonWhitespaceLength === 0) {
     return {
@@ -331,5 +333,3 @@ export function validateWritingSubmission(
     nonWhitespaceLength,
   };
 }
-
-

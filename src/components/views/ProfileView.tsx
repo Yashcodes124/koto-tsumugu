@@ -310,7 +310,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 required
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 py-2 text-sm text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
+                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 py-2 text-sm text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
               />
             </div>
 
@@ -325,7 +325,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 id="profile-preferred-level"
                 value={levelInput}
                 onChange={(e) => setLevelInput(e.target.value as JlptTrack)}
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 py-2 text-sm text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
+                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 py-2 text-sm text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
               >
                 <option value="Foundation">Foundation (Hiragana &amp; Basics)</option>
                 <option value="N5">JLPT N5 (Sakura District)</option>
@@ -346,7 +346,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             {profileMessage ? (
-              <p className="text-xs font-semibold text-[#15803D] sm:col-span-12">
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-semibold text-[#15803D] sm:col-span-12"
+              >
                 {profileMessage}
               </p>
             ) : null}

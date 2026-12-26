@@ -89,6 +89,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] text-[#172033]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-xl focus:bg-[#172033] focus:px-4 focus:py-2.5 focus:font-display focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
+      >
+        Skip to main content
+      </a>
       {/* Mobile slim top bar (height 52px, paired with 62px bottom nav = 114px < 15% of 844px) */}
       <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-[#DCE4F0] bg-white/95 px-4 backdrop-blur-sm lg:hidden">
         <button
@@ -115,7 +121,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 py-1 text-xs font-bold text-[#1D4ED8] whitespace-nowrap"
+              className="min-h-[36px] rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 py-1 text-xs font-bold text-[#1D4ED8] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
             >
               Sign In
             </button>
@@ -124,7 +130,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => onSelectTab('profile')}
               aria-label={`Account: ${authUser.profile.displayName}`}
-              className="max-w-[84px] truncate rounded-lg bg-[#EFF6FF] px-2 py-1 text-xs font-bold text-[#1D4ED8]"
+              className="min-h-[36px] max-w-[84px] truncate rounded-lg bg-[#EFF6FF] px-2 py-1 text-xs font-bold text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
             >
               {authUser.profile.displayName}
             </button>
@@ -257,7 +263,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         </aside>
 
         {/* Main stage */}
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-4 pt-5 pb-24 focus:outline-none sm:px-6 lg:px-10 lg:py-8"
+        >
           <div className="mx-auto max-w-[1060px]">
             {authNotice ? (
               <div

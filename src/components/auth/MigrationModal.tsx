@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -28,6 +28,56 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   error,
   onResolve,
 }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!pending) return;
+    const focusTimer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const firstAction = container.querySelector<HTMLElement>(
+        'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (firstAction) {
+        firstAction.focus();
+      } else {
+        container.focus();
+      }
+    }, 20);
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const container = dialogRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [pending]);
+
   if (!pending) return null;
 
   const hasCloud = Boolean(pending.cloudProgress);
@@ -45,11 +95,13 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
         aria-labelledby="koto-migration-title"
       >
         <motion.div
+          ref={dialogRef}
+          tabIndex={-1}
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           transition={SPRING_SNAPPY}
-          className="w-full max-w-lg overflow-hidden rounded-3xl border border-[#DCE4F0] bg-white shadow-xl"
+          className="w-full max-w-lg overflow-hidden rounded-3xl border border-[#DCE4F0] bg-white shadow-xl focus:outline-none"
         >
           <div className="flex items-center gap-4 border-b border-[#EDF2F9] bg-[#F8FAFD] px-6 py-5">
             <CompanionAvatar characterId="mochi" mood="explaining" size="md" />

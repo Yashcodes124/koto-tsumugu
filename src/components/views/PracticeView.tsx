@@ -27,10 +27,8 @@ import { READING_PASSAGES } from '../../data/reading';
 import { WRITING_PROMPTS } from '../../data/writing';
 import { checkSentenceSequence } from '../../utils/progression';
 import { orderOptionsDeterministically } from '../../utils/optionOrder';
-import {
-  resolveReadingParagraphs,
-  validateWritingSubmission,
-} from '../../utils/studyLogic';
+import { resolveReadingParagraphs } from '../../utils/studyLogic';
+import { evaluateWritingResponse } from '../../utils/writingEvaluator';
 import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import {
@@ -478,15 +476,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const supportsStudyGuide =
     category === 'vocabulary' || category === 'grammar';
 
-  const keywordMatches = activeWritingPrompt.requiredKeywords.map((kw) => ({
-    keyword: kw,
-    present: compositionText.includes(kw),
-  }));
-  const matchedKeywordCount = keywordMatches.filter((k) => k.present).length;
-  const writingValidation = validateWritingSubmission(
-    compositionText,
-    activeWritingPrompt.kind
+  const writingEvaluation = useMemo(
+    () => evaluateWritingResponse(compositionText, activeWritingPrompt),
+    [compositionText, activeWritingPrompt]
   );
+  const keywordMatches = writingEvaluation.expressionResults;
+  const matchedKeywordCount = writingEvaluation.matchedCount;
+  const writingValidation = writingEvaluation;
 
   return (
     <div className="space-y-6">
@@ -625,7 +621,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       : 'Search pattern or meaning...'
                   }
                   aria-label={`Search ${activeMeta.label} bank`}
-                  className="min-h-[38px] w-56 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3 py-1.5 text-xs font-medium text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
+                  className="min-h-[38px] w-56 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3 py-1.5 text-xs font-medium text-[#172033] outline-none focus-visible:border-[#2563EB] focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/30"
                 />
               )}
               <button
@@ -1387,7 +1383,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       value={compositionText}
                       onChange={(e) => updateCompositionText(e.target.value)}
                       placeholder="ここに日本語で書いてみましょう..."
-                      className="w-full rounded-2xl border-2 border-[#DCE4F0] bg-[#F8FAFD] p-4 font-sans text-base text-[#172033] outline-none focus:border-[#2563EB] focus:bg-white"
+                      aria-describedby="koto-writing-feedback"
+                      aria-invalid={
+                        compositionText.trim().length > 0 && !writingValidation.valid
+                      }
+                      className="w-full rounded-2xl border-2 border-[#DCE4F0] bg-[#F8FAFD] p-4 font-sans text-base text-[#172033] outline-none focus-visible:border-[#2563EB] focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/25"
                     />
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-[#64748B]">
@@ -1397,10 +1397,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         <button
                           key={mark}
                           type="button"
+                          aria-label={`Insert Japanese punctuation ${mark}`}
                           onClick={() =>
                             updateCompositionText((prev) => `${prev}${mark}`)
                           }
-                          className="min-h-[28px] min-w-[28px] rounded-md border border-[#DCE4F0] bg-white px-2 py-0.5 font-sans text-xs font-bold text-[#172033] hover:border-[#2563EB]"
+                          className="min-h-[36px] min-w-[36px] rounded-md border border-[#DCE4F0] bg-white px-2.5 py-1 font-sans text-sm font-bold text-[#172033] hover:border-[#2563EB]"
                         >
                           {mark}
                         </button>
@@ -1462,24 +1463,35 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       })}
                     </ul>
                     <div className="border-t border-[#E2E8F0] pt-3">
-                      <p className="text-[11px] font-bold text-[#64748B]">
-                        Structural form cues (self-practice indicator, not AI grading):
+                      <p className="text-[11px] font-bold text-[#475569]">
+                        Deterministic expression cues (not AI or full grammar grading):
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {keywordMatches.map((km) => (
                           <span
                             key={km.keyword}
+                            title={km.note}
                             className={`rounded-lg px-2.5 py-1 font-sans text-xs font-bold ${
                               km.present
-                                ? 'bg-[#DCFCE7] text-[#15803D]'
-                                : 'bg-white border border-[#DCE4F0] text-[#64748B]'
+                                ? km.matchKind === 'alternative'
+                                  ? 'bg-[#DBEAFE] text-[#1E40AF]'
+                                  : 'bg-[#DCFCE7] text-[#15803D]'
+                                : 'bg-white border border-[#DCE4F0] text-[#475569]'
                             }`}
                           >
-                            {km.present ? '✓ ' : ''}
-                            {km.keyword}
+                            {km.present
+                              ? km.matchKind === 'alternative' && km.matchedForm && km.matchedForm !== km.keyword
+                                ? `✓ ${km.keyword} (${km.matchedForm})`
+                                : `✓ ${km.keyword}`
+                              : km.keyword}
                           </span>
                         ))}
                       </div>
+                      {writingEvaluation.hasAmbiguousCue && (
+                        <p className="mt-2 text-[11px] leading-snug text-[#475569]">
+                          Includes particle cue(s) checked with boundary rules — compare with the model sentence for exact grammar.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1531,7 +1543,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         ? 'border-2 border-[#86EFAC] bg-[#ECFDF3] text-[#15803D]'
                         : writingValidation.valid
                           ? 'btn-tactile-matcha'
-                          : 'bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed'
+                          : 'bg-[#E2E8F0] text-[#475569] cursor-not-allowed'
                     }`}
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -1543,19 +1555,25 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   </button>
                 </div>
                 <p
-                  className={`text-[11px] ${
+                  id="koto-writing-feedback"
+                  role="status"
+                  aria-live="polite"
+                  className={`text-xs leading-relaxed ${
                     !completedPromptIds.includes(activeWritingPrompt.id) &&
                     compositionText.trim().length > 0 &&
                     !writingValidation.valid
                       ? 'font-semibold text-[#B45309]'
-                      : 'text-[#64748B]'
+                      : writingEvaluation.status === 'expected_present' ||
+                          writingEvaluation.status === 'alternative_match'
+                        ? 'font-semibold text-[#15803D]'
+                        : 'text-[#475569]'
                   }`}
                 >
                   {completedPromptIds.includes(activeWritingPrompt.id)
                     ? 'Entry completed and saved automatically with your drafts and checklist.'
-                    : !writingValidation.valid && writingValidation.reason
+                    : !writingValidation.valid
                       ? writingValidation.reason
-                      : `Japanese input check passed (${writingValidation.japaneseCharCount} Japanese chars). Drafts, checklists, and completion badges save automatically — this checks script presence and length, not grammar.`}
+                      : `${writingEvaluation.headline}. ${writingEvaluation.detail}`}
                 </p>
 
                 {showModelAnswer && (

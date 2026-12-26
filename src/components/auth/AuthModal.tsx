@@ -67,6 +67,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showResendOnLogin, setShowResendOnLogin] = useState(false);
 
   const submitLockRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const configStatus = getSupabaseConfigStatus();
 
   const clearFeedback = () => {
@@ -98,12 +100,70 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [resendCooldown]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (previousFocusRef.current) {
+        const el = previousFocusRef.current;
+        previousFocusRef.current = null;
+        window.requestAnimationFrame(() => {
+          if (el.isConnected) el.focus();
+        });
+      }
+      return;
+    }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const focusTimer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const firstInput = container.querySelector<HTMLElement>(
+        'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (firstInput) {
+        firstInput.focus();
+      } else {
+        container.focus();
+      }
+    }, 20);
+
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const container = dialogRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [open, onClose, submitting]);
 
   const switchMode = (nextMode: AuthModalMode) => {
@@ -243,11 +303,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           aria-labelledby="koto-auth-modal-title"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={SPRING_SNAPPY}
-            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-[#DCE4F0] bg-white shadow-xl"
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-[#DCE4F0] bg-white shadow-xl focus:outline-none"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[#EDF2F9] bg-[#F8FAFD] px-6 py-5">
@@ -477,7 +539,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           placeholder="e.g. Yuki"
                           value={displayName}
                           onChange={(e) => setDisplayName(e.target.value)}
-                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         />
                       </div>
                     </div>
@@ -504,7 +566,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           placeholder="you@example.com"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         />
                       </div>
                     </div>
@@ -549,7 +611,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           placeholder="At least 6 characters"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-11 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-11 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         />
                         <button
                           type="button"
@@ -591,7 +653,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           placeholder="Re-enter your new password"
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] py-2.5 pr-4 pl-10 text-sm text-[#172033] outline-none transition-colors focus:border-[#2563EB] focus:bg-white focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         />
                       </div>
                     </div>
@@ -608,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       submitting ||
                       !isSupabaseConfigured ||
                       (mode === 'reset' && resendCooldown > 0)
-                        ? 'cursor-not-allowed bg-[#E2E8F0] text-[#94A3B8]'
+                        ? 'cursor-not-allowed bg-[#E2E8F0] text-[#475569]'
                         : 'btn-tactile-torii'
                     }`}
                   >
