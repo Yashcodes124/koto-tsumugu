@@ -24,6 +24,7 @@ import {
   KATAKANA_RULES,
   KATAKANA_YOON,
 } from '../../data/kana/katakana';
+import { SupplementaryResourcesBar } from '../library/SupplementaryResourcesBar';
 import {
   buildKanaDrillQuestions,
   KANA_CONFUSING_PAIRS,
@@ -879,6 +880,12 @@ export const KanaStudio: React.FC<KanaStudioProps> = ({
           />
         </div>
       )}
+
+      <SupplementaryResourcesBar
+        domain="kana"
+        heading="Optional Kana study guides"
+        compact
+      />
     </div>
   );
 };

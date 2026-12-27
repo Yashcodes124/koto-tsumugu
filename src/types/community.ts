@@ -57,6 +57,27 @@ export type CommunityLibraryTab =
   | 'my_uploads'
   | 'moderation';
 
+export type ResourceAccessModel =
+  | 'Free'
+  | 'Freemium'
+  | 'Paid'
+  | 'Open-license';
+
+export type LearningSkillDomain =
+  | 'kana'
+  | 'vocabulary'
+  | 'grammar'
+  | 'kanji'
+  | 'reading'
+  | 'listening'
+  | 'speaking'
+  | 'jlpt';
+
+export type ResourceVerificationStatus =
+  | 'verified'
+  | 'maintenance_at_check'
+  | 'unverified';
+
 export interface CommunityResource {
   id: string;
   uploaderId: string;
@@ -86,6 +107,13 @@ export interface CommunityResource {
   updatedAt: string;
   /** True only for bundled editorial starter references clearly labeled in the UI */
   isCuratedShowcase?: boolean;
+  /** Curated external resource metadata (never fabricated for community uploads) */
+  accessModel?: ResourceAccessModel;
+  accountRequired?: boolean;
+  skills?: LearningSkillDomain[];
+  lastVerifiedAt?: string;
+  verificationStatus?: ResourceVerificationStatus;
+  accessNote?: string;
 }
 
 export interface ResourceSubmissionInput {
@@ -119,5 +147,7 @@ export interface CommunityLibraryFilters {
   category: CommunityResourceCategory | 'all';
   level: CommunityResourceLevel | 'all';
   resourceType: CommunityResourceType | 'all';
+  skill?: LearningSkillDomain | 'all';
+  accessModel?: ResourceAccessModel | 'all';
   tab: CommunityLibraryTab;
 }

@@ -62,7 +62,16 @@ The **KOTO Community Library** (`みんなの日本語図書館`) is a moderated
 
 ---
 
-## 5. Production Readiness Notice
+## 5. Curated External References vs. Live Community Uploads
+
+- **10 Verified Curated External References (`src/data/learningResources.ts`):** Bundled as optional supplementary links (`Free`, `Freemium`, `Open-license`) with explicit provider attribution, license summary, account requirement, `lastVerifiedAt`, and verification status (e.g., `maintenance_at_check` for the JLPT portal during the 2026-12-27 check).
+- **No Fabricated Metrics:** Curated references strictly carry `bookmarksCount: 0` and `downloadsCount: 0` and never display synthetic popularity numbers.
+- **Session-Only Pins:** Because `public.resource_bookmarks.resource_id` is a `uuid` foreign key referencing `public.community_resources(id)`, curated external references (string IDs) **cannot** be persisted in `resource_bookmarks`. The UI clearly distinguishes **DB-persisted bookmarks** (live community uploads) from **session-only pins** (curated references, cleared on reload). See [`docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`](./COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md) for the unapplied SQL proposal.
+- **Current Search & Pagination:** `listApprovedResources` supports sanitized PostgREST `ILIKE` substring matching on `title`/`description` and `offset`/`limit` range pagination (`DEFAULT_COMMUNITY_PAGE_SIZE = 50`). It does **not** currently invoke the expression GIN index `idx_community_resources_search_gin`; full-text search RPC requires the separate proposal.
+
+---
+
+## 6. Production Readiness Notice
 
 The Community Library frontend, validation logic, unit tests, and raw PostgreSQL SQL migrations (`004`–`006`) are implemented and verified locally. **Live production readiness requires:**
 1. Executing `004_community_library_schema.sql`, `005_community_library_functions.sql`, and `006_community_library_rls_and_storage.sql` in your Supabase SQL Editor.

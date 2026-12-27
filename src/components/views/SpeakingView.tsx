@@ -22,6 +22,7 @@ import { orderOptionsDeterministically } from '../../utils/optionOrder';
 import { playFeedbackTone, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { CompanionAvatar } from '../character/CompanionAvatar';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/AdventureMotion';
+import { SupplementaryResourcesBar } from '../library/SupplementaryResourcesBar';
 
 interface SpeakingViewProps {
   progress?: LearnerProgress;
@@ -1028,6 +1029,16 @@ export const SpeakingView: React.FC<SpeakingViewProps> = ({
           </motion.section>
         ) : null}
       </AnimatePresence>
+
+      <SupplementaryResourcesBar
+        domain={mode === 'listening' ? 'listening' : 'speaking'}
+        heading={
+          mode === 'listening'
+            ? 'Optional listening practice resources'
+            : 'Optional speaking & dialogue resources'
+        }
+        compact
+      />
     </div>
   );
 };

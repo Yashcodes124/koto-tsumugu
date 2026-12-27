@@ -105,11 +105,32 @@ function mapReportRow(row: ResourceReportRow): ResourceReportRecord {
   };
 }
 
+/**
+ * Escapes PostgREST filter/ILIKE special characters so user search input
+ * cannot inject OR clauses or unintended wildcards.
+ */
+export function sanitizeCommunitySearchTerm(raw: string): string {
+  return raw
+    .trim()
+    .slice(0, 100)
+    .replace(/[%_,()*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export interface CommunityLibraryLoadResult {
   resources: CommunityResource[];
   liveDatabaseConnected: boolean;
+  hasMore?: boolean;
   setupNotice?: string;
 }
+
+export interface CommunityLibraryQueryOptions {
+  limit?: number;
+  offset?: number;
+}
+
+export const DEFAULT_COMMUNITY_PAGE_SIZE = 50;
 
 export class SupabaseCommunityRepository {
   private readonly clientOverride?: SupabaseClient | null;
@@ -124,17 +145,25 @@ export class SupabaseCommunityRepository {
   }
 
   async listApprovedResources(
-    filters?: Partial<CommunityLibraryFilters>
+    filters?: Partial<CommunityLibraryFilters>,
+    options?: CommunityLibraryQueryOptions
   ): Promise<CommunityLibraryLoadResult> {
     const client = this.getClient();
     if (!client) {
       return {
         resources: [],
         liveDatabaseConnected: false,
+        hasMore: false,
         setupNotice:
           'Configure VITE_SUPABASE_URL & VITE_SUPABASE_PUBLISHABLE_KEY and run SQL migrations 004–006 to enable live community uploads.',
       };
     }
+
+    const limit = Math.min(
+      Math.max(1, options?.limit ?? DEFAULT_COMMUNITY_PAGE_SIZE),
+      100
+    );
+    const offset = Math.max(0, options?.offset ?? 0);
 
     let query = client
       .from('community_resources')
@@ -153,6 +182,16 @@ export class SupabaseCommunityRepository {
     if (filters?.tab === 'featured') {
       query = query.eq('editor_featured', true);
     }
+    if (filters?.search) {
+      const cleaned = sanitizeCommunitySearchTerm(filters.search);
+      if (cleaned.length > 0) {
+        // Note: Uses case-insensitive substring matching (ILIKE) on title/description.
+        // Server-side GIN FTS requires an RPC proposal (see docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md).
+        query = query.or(
+          `title.ilike.%${cleaned}%,description.ilike.%${cleaned}%`
+        );
+      }
+    }
 
     if (filters?.tab === 'popular') {
       query = query
@@ -162,7 +201,8 @@ export class SupabaseCommunityRepository {
       query = query.order('created_at', { ascending: false });
     }
 
-    const { data, error } = await query.limit(100);
+    // Fetch one extra row to determine hasMore honestly without a separate COUNT query
+    const { data, error } = await query.range(offset, offset + limit);
     if (error) {
       const missingTable =
         error.code === '42P01' ||
@@ -170,15 +210,21 @@ export class SupabaseCommunityRepository {
       return {
         resources: [],
         liveDatabaseConnected: false,
+        hasMore: false,
         setupNotice: missingTable
           ? 'Community Library tables are not provisioned in your Supabase project yet. Run SQL migrations 004, 005, and 006 in Supabase SQL Editor.'
           : error.message,
       };
     }
 
+    const rows = (data as CommunityResourceRow[]) ?? [];
+    const hasMore = rows.length > limit;
+    const slice = hasMore ? rows.slice(0, limit) : rows;
+
     return {
-      resources: ((data as CommunityResourceRow[]) ?? []).map(mapResourceRow),
+      resources: slice.map(mapResourceRow),
       liveDatabaseConnected: true,
+      hasMore,
     };
   }
 

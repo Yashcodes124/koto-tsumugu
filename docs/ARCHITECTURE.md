@@ -6,13 +6,15 @@ This document explains the navigation structure, decoupled data modules, progres
 
 ## 1. Navigation & Responsive Layout (`src/components/layout/AppShell.tsx`)
 
-KOTO implements six primary destinations (`AppTab`):
+KOTO implements eight primary destinations (`AppTab`), with lazy-loaded views registered in `src/app/lazyViews.tsx`:
 1. **Home (`home`)** — Mochi greeting, active quest hero, daily XP goal, streak, total XP, rank, Foundation-to-N3 track progress, and Daily Side Quests.
 2. **Learning Journey (`journey`)** — Illustrated interactive Japanese world map with six clickable region markers, quick region bar, environment showcase, local guide dialog, and region quest cards.
-3. **Practice (`practice`)** — Standalone interactive dojo with four segmented tabs: *Vocabulary*, *Grammar*, *Kanji*, and *Sentence Construction*.
-4. **Speaking (`speaking`)** — Three-mode studio for *Conversations* (multi-turn RPG roleplay), *Pronunciation & Pitch* (Tokyo pitch-accent SVG visualizer), and *Listening Check*.
-5. **Review (`review`)** — Intelligent `ts-fsrs` spaced-repetition *Review Sanctuary* supporting Vocabulary, Grammar, Kanji, Kana, and Lesson seeds, with 4-grade recall (`Again`, `Hard`, `Good`, `Easy`) showing live FSRS intervals, configurable desired retention (`85%`–`95%`), domain enrollment, 7-day workload forecasting, and real review-log analytics.
-6. **Profile (`profile`)** — Traveler rank, study statistics, Foundation → N3 mastery breakdown, Achievement Medal gallery, and a cleanly separated **JLPT N5/N4/N3 Readiness Assessment**.
+3. **Kanji Center (`kanji`)** — Dedicated 235-Kanji curriculum (`N5`, `N4`, `N3`, 47 units) with `KanjiStrokeAnimator` (56 verified KanjiVG vectors / 179 Guided Sequence fallbacks), tracing pad, focused drills, `KanjiTimedSprintPanel`, and `KanjiAssessmentPanel`.
+4. **Practice (`practice`)** — Standalone interactive dojo covering *Kana* (`KanaStudio`), *Vocabulary*, *Grammar*, *Reading* (`ReadingStudioPanel`), *Writing* (tracing + guided composition), and *Sentence Construction*.
+5. **Speaking (`speaking`)** — Three-mode studio for *Conversations* (21 RPG roleplays), *Pronunciation & Pitch* (Tokyo pitch-accent SVG visualizer), and *Listening Check* (43 dialogues).
+6. **Review (`review`)** — Intelligent `ts-fsrs` spaced-repetition *Review Sanctuary* supporting Vocabulary, Grammar, Kanji, Kana, and Lesson seeds, with 4-grade recall (`Again`, `Hard`, `Good`, `Easy`), configurable desired retention, domain enrollment, 7-day workload forecasting, and real review-log analytics.
+7. **Community Library (`library`)** — Approved moderated community uploads (private Supabase Storage + signed URLs + reporting) alongside 10 verified curated external learning references (`src/data/learningResources.ts`).
+8. **Profile (`profile`)** — Traveler rank, study statistics, Foundation → N3 mastery breakdown, Achievement Medal gallery, and a cleanly separated **JLPT N5/N4/N3 Mock Exam Center** (`JlptExamCenter.tsx`).
 
 ### Viewport Adaptation
 - **Desktop (`>= 1024px`):** Fixed `248px` left adventure rail with brand mark, navigation links (with live due-review count), and bottom level/streak/XP summary card.
@@ -45,9 +47,9 @@ Every playable Foundation-to-N3 lesson runs through four focused, bite-sized sta
 
 ---
 
-## 4. Pure Progression & FSRS Engine (`src/utils/progression.ts`, `src/utils/fsrsEngine.ts`, `src/utils/reviewCatalog.ts`)
+## 4. Pure Progression & FSRS Engine (`src/utils/progression.ts` barrel, `src/utils/fsrsEngine.ts`, `src/utils/reviewCatalog.ts`)
 
-All learning and scheduling rules are pure, deterministic functions independent from React and covered by `node:test` unit tests:
+`src/utils/progression.ts` re-exports four cohesive, acyclic modules (`progressionDates.ts`, `progressionCore.ts`, `progressionAwards.ts`, `progressionReviews.ts`) so existing callers keep stable imports. All learning and scheduling rules are pure, deterministic functions independent from React and covered by `node:test` unit tests:
 - **`fsrsEngine.ts` (`ts-fsrs`):** Wraps the official `ts-fsrs` scheduler (`fsrs`, `generatorParameters`, `createEmptyCard`, `State`, `Rating`) for card creation, difficulty/stability tracking, `Learning`/`Review`/`Relearning` transitions, 4-rating interval previews (`Again=1`, `Hard=2`, `Good=3`, `Easy=4`), configurable `desiredRetention` (`0.75`–`0.97`), timezone-safe local day boundaries (`getLocalDayBounds`, `classifyFsrsCardSchedule`), non-destructive legacy card migration (`migrateLegacyReviewEntry`), and honest review statistics (`computeFsrsStatistics`).
 - **`reviewCatalog.ts`:** Unifies Lesson `reviewSeeds`, Vocabulary, Grammar, Kanji, and Kana into a single deduplicated catalog (`isCatalogItemAlreadyEnrolled`) so studying any domain can enroll FSRS cards without creating duplicate entries.
 - **`computeLessonStatuses` & `computeRegionStatus`:** Derives `completed`, `active`, `available`, and `locked` states from completed prerequisites without hardcoding progress in JSX.
@@ -65,9 +67,9 @@ All learning and scheduling rules are pure, deterministic functions independent 
 
 ---
 
-## 6. Hybrid Persistence Layer (`src/services/progressRepository.ts`)
+## 6. Hybrid Persistence Layer (`src/services/progressRepository.ts`, `guestProgressStorage.ts`, `progressReconciliation.ts`)
 
-Data persistence is abstracted behind a minimal async `ProgressRepository` contract so all views and pure progression functions remain storage-agnostic:
+Guest localStorage/cache serialization lives in `guestProgressStorage.ts`, authenticated hydration/offline fallback logic lives in `progressReconciliation.ts`, and `progressRepository.ts` coordinates the async `ProgressRepository` contract and re-exports all helpers:
 
 ```ts
 export interface ProgressRepository {
@@ -97,6 +99,9 @@ export interface ProgressRepository {
   1. `001_initial_schema.sql` — `public.profiles` (`id`, `display_name`, `avatar_url`, `preferred_level`, `created_at`, `updated_at`), `public.learner_progress` (`user_id`, `progress_data`, `updated_at`), `public.review_cards` (`id`, `user_id`, `item_id`, `review_data`, `updated_at`), and `public.review_logs` (`id`, `user_id`, `item_id`, integer `rating` 1..4, `reviewed_at`) with constraints and indexes.
   2. `002_functions_and_triggers.sql` — `set_updated_at()` triggers, `handle_new_user()` (`SECURITY DEFINER SET search_path = public`) on `auth.users`, and `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`).
   3. `003_rls_policies.sql` — Revokes anonymous access, grants scoped `authenticated` permissions, enables Row Level Security on all four tables, and enforces `auth.uid()` ownership policies. Public curriculum content stays readable from local `src/data/` modules without exposing private learner records.
+  4. `004_community_library_schema.sql` — Community Resource Library schema, constraints, and indexes (`community_moderators`, `community_resources`, `resource_bookmarks`, `resource_reports`).
+  5. `005_community_library_functions.sql` — Community Library triggers and moderator/download RPC functions.
+  6. `006_community_library_rls_and_storage.sql` — Community Library RLS policies and private `community-resources` Storage bucket policies.
 
 ---
 

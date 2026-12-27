@@ -8,7 +8,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
 
 ## Product Highlights
 
-- **Original Illustrated World & Cast:** Custom Gemini-generated anime-inspired world map, companion portraits (default & celebratory), and illustrated Japanese environments paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
+- **Original Illustrated World & Cast:** Original illustrated world map, companion portraits (default & celebratory), and Japanese environments stored as static local JPGs paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
 - **Responsive Adventure Navigation:** Desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Kanji Center**, **Practice**, **Speaking**, **Review**, **Community Library**, and **Profile**.
 - **Supabase Authentication & Cloud Persistence (Zero ORMs):**
   - Email/password registration, login, password reset + in-app password update (`PASSWORD_RECOVERY`), PKCE & `token_hash` callback handling, session restoration across page reloads, and inline logout confirmation.
@@ -17,7 +17,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
   - **Raw PostgreSQL SQL Architecture:** Uses `@supabase/supabase-js` with parameterized PostgREST queries, atomic `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`), and strict `auth.uid()` Row Level Security policies.
   - **Configurable Redirects & Branded Emails:** Resolves confirmation/recovery redirects from `VITE_APP_URL` or live browser origin (never hardcoding `localhost` in production) and includes KOTO-branded HTML templates under `supabase/templates/`.
 - **Interactive Japanese Adventure Curriculum (Foundation → JLPT N3):**
-  - 36 playable structured lessons across 6 map regions, complete Kana Learning Studio, **176+ curated vocabulary entries (124 N5-oriented)**, **37 structured grammar patterns (20 N5-oriented)**, **165-character Dedicated Kanji Learning Center (105 N5-oriented across 21 units, with KanjiVG stroke animation & tracing)**, Practice Dojo (**17 graded Reading passages including 14 N5**, **17 Guided Writing prompts including 12 N5**), Speaking Studio (9 RPG conversations, Tokyo pitch-accent visualizer, **25 Listening dialogues including 16 N5**), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs` across Vocabulary, Grammar, Kanji, Kana & Lesson seeds), Community Resource Library, and Timed JLPT Examination Center.
+  - **36** playable structured lessons across **6** map regions (`Foundation: 12, N5: 8, N4: 8, N3: 8`), complete Kana Learning Studio, **306** vocabulary entries (`Foundation: 20, N5: 125, N4: 145, N3: 16`), **81** grammar patterns (`Foundation: 5, N5: 24, N4: 46, N3: 6`), **235** Kanji across **47** units (`N5: 105 / 21 units, N4: 100 / 20 units, N3: 30 / 6 units`) with **56** verified KanjiVG CC BY-SA 3.0 vector stroke-path entries (**179** Guided Sequence fallback), Practice Dojo (**37** graded Reading passages, **39** Guided Writing prompts, **658** practice questions), Speaking Studio (**21** RPG conversations, **12** Tokyo pitch-accent words, **43** Listening dialogues), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs`), **Community Resource Library** (with **10** verified curated external learning links & zero fabricated counters), and Timed JLPT Examination Center.
 
 ---
 
@@ -79,26 +79,46 @@ VITE_APP_URL=""
 │   ├── ARCHITECTURE.md                         # App shell, curriculum, auth, cloud sync & migration
 │   ├── DATABASE.md                             # Raw PostgreSQL tables, constraints, triggers, RPCs & RLS
 │   ├── SUPABASE_SETUP.md                       # Step-by-step Supabase project configuration guide
+│   ├── COMMUNITY_LIBRARY.md                    # Community Library workflow, moderation & persistence notes
+│   ├── LEARNING_RESOURCES.md                   # Verified free/freemium/open-license external catalog & KanjiVG coverage
+│   ├── COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md # Unapplied SQL proposal for FTS RPC & saved external bookmarks
+│   ├── MIGRATION_007_PROPOSAL.md               # Unapplied SQL proposal for RPC concurrency & idempotency
 │   ├── AUTH_AND_EMAIL_BRANDING.md              # Redirect handling, callback UX, email templates & SMTP
 │   └── PROGRESS_LOG.md                         # Milestone-by-milestone build & verification log
 └── src/
+    ├── app/
+    │   └── lazyViews.tsx                       # Lazy-loaded route view registrations & loading fallback
     ├── lib/
     │   └── supabaseClient.ts                   # Centralized PKCE Supabase browser client
+    ├── data/
+    │   ├── learningResources.ts                # Verified curated free/freemium/open-license resource catalog (10 sites)
+    │   ├── communityResources.ts               # Community categories, formats & curated catalog adapter
+    │   └── kanji/strokePaths.ts                # 56 verified KanjiVG CC BY-SA 3.0 vector stroke entries
     ├── services/
     │   ├── authService.ts                      # Auth flows, duplicate guards, callbacks & profile CRUD
-    │   ├── progressRepository.ts               # ProgressRepository, LocalStorageProgressRepository & SupabaseProgressRepository
-    │   └── communityRepository.ts              # Community Resource Library repository
+    │   ├── guestProgressStorage.ts             # Guest localStorage & user cache serialization/validation
+    │   ├── progressReconciliation.ts           # Authenticated cloud hydration & offline fallback logic
+    │   ├── progressRepository.ts               # ProgressRepository, GuestProgressRepository & SupabaseProgressRepository
+    │   └── communityRepository.ts              # Community Resource Library repository (sanitized ILIKE search + pagination)
     ├── utils/
     │   ├── fsrsEngine.ts                       # Pure ts-fsrs scheduler, timezone bounds & honest stats
     │   ├── reviewCatalog.ts                    # Deduplicated Vocabulary/Grammar/Kanji/Kana/Lesson catalog
-    │   ├── progression.ts                      # Pure unlock rules, XP/rank curve, review deck & achievements
+    │   ├── progressionDates.ts                 # Local date & streak helpers
+    │   ├── progressionCore.ts                  # Initial state, status derivation, deck & XP/rank helpers
+    │   ├── progressionAwards.ts                # Lesson, practice, Kanji, reading, writing & listening awards
+    │   ├── progressionReviews.ts               # FSRS enrollment & review grading handlers
+    │   ├── progression.ts                      # Backward-compatible barrel re-exporting progression* modules
     │   ├── progressMigration.ts                # Sanitization & anti-duplication cloud/guest merge engine
+    │   ├── kanjiVg.ts                          # KanjiVG SVG extraction, validation & coverage reporting
     │   ├── authRedirect.ts                     # Safe redirect resolver, callback parser & URL scrubber
     │   └── *.test.ts                           # Deterministic node:test unit tests
     └── components/
         ├── auth/
         │   ├── AuthModal.tsx                   # Login, Register, Forgot Password & Update Password modal
         │   └── MigrationModal.tsx              # Guest-to-account migration & merge chooser
+        ├── kanji/                              # KanjiStrokeAnimator, KanjiTimedSprintPanel, KanjiAssessmentPanel
+        ├── practice/                           # KanaStudio, ReadingStudioPanel, StrokeTracingPad
+        ├── library/                            # ResourceDetailModal, ResourceUploadModal, ModerationQueuePanel, SupplementaryResourcesBar
         ├── layout/AppShell.tsx                 # Responsive rail/nav, sync indicators & auth callback banner
         └── views/                              # Home, JourneyMap, KanjiCenter, Practice, Speaking, Review, Library, Profile
 ```
@@ -107,38 +127,38 @@ VITE_APP_URL=""
 
 ## Local Setup & Commands
 
+The project lockfile is `bun.lock` (**Bun** primary; `npm` commands remain compatible):
+
 ```bash
-# Install dependencies
-npm install
+# Install dependencies (recommended with bun.lock)
+bun install
 
 # Start local development server (http://localhost:3000)
 npm run dev
 
-# Type-check with TypeScript
-npm run lint
+# Type-check with TypeScript (incremental strict flags enabled)
+npm run typecheck
 
-# Run full unit test suite
-npx --yes tsx --test \
-  src/utils/fsrsEngine.test.ts \
-  src/utils/progression.test.ts \
-  src/utils/progressMigration.test.ts \
-  src/utils/studyLogic.test.ts \
-  src/utils/authRedirect.test.ts \
-  src/data/curriculum.test.ts \
-  src/data/kanji.test.ts \
-  src/services/communityLibrary.test.ts
+# Run full unit test suite (13 test files via tsx + node:test)
+npm test
 
-# Production build
+# Production build & local preview
 npm run build
+npm run preview
 ```
+
+> Note: `npm run typecheck` runs `tsc --noEmit`. ESLint is intentionally not installed.
 
 ---
 
 ## Documentation Index
 
-- **[`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md)** — Connecting your Supabase project, environment variables, and Auth URL configuration.
+- **[`docs/LEARNING_RESOURCES.md`](./docs/LEARNING_RESOURCES.md)** — Verified curated external Japanese-learning resources, license/access disclosures, KanjiVG stroke-path coverage (56/235), and asset pipeline notes.
+- **[`docs/COMMUNITY_LIBRARY.md`](./docs/COMMUNITY_LIBRARY.md)** — Community uploads, private storage, moderation, reporting, and honest session-pin vs. DB-bookmark behavior.
+- **[`docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`](./docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md)** — Unapplied SQL proposal for server-side FTS RPC and persistent curated resource bookmarks.
+- **[`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md)** — Connecting your Supabase project, environment variables, migrations `001`–`006`, and Auth URL configuration.
 - **[`docs/AUTH_AND_EMAIL_BRANDING.md`](./docs/AUTH_AND_EMAIL_BRANDING.md)** — Configurable redirects, PKCE/recovery callbacks, KOTO HTML email templates, and Custom SMTP setup.
 - **[`docs/DATABASE.md`](./docs/DATABASE.md)** — Full PostgreSQL schema, triggers, atomic RPCs, and `auth.uid()` RLS security reference.
-- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, progression engine, authentication lifecycle, and hybrid persistence layer.
+- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, decomposed modules, progression engine, authentication lifecycle, and hybrid persistence layer.
 - **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure color system, typography, tactile RPG buttons, and motion guidelines.
 - **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Complete milestone history and honest verification log.

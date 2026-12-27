@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ALL_KANJI, N3_KANJI, N4_KANJI, N5_KANJI } from './kanji';
 import { KANJI_STROKE_PATHS } from './kanji/strokePaths';
+import { validateKanjiStrokePaths } from '../utils/kanjiVg';
 import { State } from 'ts-fsrs';
 import {
   buildKanjiQuizQuestions,
@@ -82,13 +83,14 @@ test('N5, N4, and N3 Kanji curriculum contains 235 unique verified characters ac
     assert.ok(entry.exampleSentence.english.length > 0);
     assert.ok(entry.audioText.length > 0);
 
-    // Every KanjiVG vector path list must match the entry's verified stroke count exactly
+    // Every KanjiVG vector path list must be valid SVG geometry matching the exact stroke count
     const paths = KANJI_STROKE_PATHS[entry.character];
     if (paths) {
+      const validation = validateKanjiStrokePaths(paths, entry.strokes);
       assert.equal(
-        paths.length,
-        entry.strokes,
-        `Stroke path count (${paths.length}) mismatch for ${entry.character} (expected ${entry.strokes})`
+        validation.valid,
+        true,
+        `Invalid KanjiVG stroke paths for ${entry.character}: ${validation.errors.join('; ')}`
       );
     }
   }
@@ -292,9 +294,12 @@ test('Phase 6C N4 Kanji expansion preserves legacy entries, applies factual fixe
     if (KANJI_STROKE_PATHS[k.character]) n4VectorChars.push(k.character);
   }
 
-  // Exact honest KanjiVG vector count for N4 (4 verified, 96 Guided Sequence fallback)
-  assert.deepEqual(n4VectorChars.sort(), ['京', '味', '心', '考']);
-  assert.equal(Object.keys(KANJI_STROKE_PATHS).length, 36);
+  // Exact honest KanjiVG vector count for N4 (9 verified, 91 Guided Sequence fallback)
+  assert.deepEqual(
+    n4VectorChars.sort(),
+    ['京', '味', '店', '心', '考', '話', '語', '買', '駅']
+  );
+  assert.equal(Object.keys(KANJI_STROKE_PATHS).length, 56);
 
   // All 9 quiz/assessment modes generate valid 4-option N4 questions
   const modes: KanjiActivityMode[] = [

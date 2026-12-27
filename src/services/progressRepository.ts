@@ -9,396 +9,47 @@ import { supabase as defaultSupabaseClient } from '../lib/supabaseClient';
 import { createInitialProgress } from '../utils/progression';
 import { MAX_REVIEW_HISTORY_ENTRIES } from '../utils/fsrsEngine';
 import {
-  hasMeaningfulProgress,
-  mergeLearnerProgress,
   sanitizeProgressPayload,
   sanitizeReviewEntryPayload,
 } from '../utils/progressMigration';
+import {
+  GuestProgressRepository,
+  type ProgressRepository,
+} from './guestProgressStorage';
+import { RepositoryError, reviewRatingToInt } from './progressReconciliation';
 
-export const GUEST_STORAGE_KEY = 'koto_adventure_progress_v1';
-export const USER_CACHE_KEY_PREFIX = 'koto_adventure_progress_user_v1:';
+// Re-export cohesive submodules to preserve existing public module API
+export {
+  GUEST_STORAGE_KEY,
+  USER_CACHE_KEY_PREFIX,
+  getUserCacheStorageKey,
+  saveUserCacheSync,
+  loadUserCacheSync,
+  clearUserCache,
+  type ProgressRepository,
+  GuestProgressRepository,
+  LocalStorageProgressRepository,
+  loadProgressSync,
+  saveProgressSync,
+  clearGuestLocalProgress,
+} from './guestProgressStorage';
+
+export {
+  type AuthenticatedHydrationResult,
+  reconcileAuthenticatedProgress,
+  resolveAuthenticatedOfflineFallback,
+  type ReviewSubmissionOutcome,
+  ReviewSubmissionGuard,
+  type RepositoryErrorCode,
+  RepositoryError,
+  reviewRatingToInt,
+} from './progressReconciliation';
+
 export const REVIEW_LOGS_PAGE_SIZE = 200;
 export const REVIEW_LOGS_MAX_PAGES = Math.ceil(
   MAX_REVIEW_HISTORY_ENTRIES / REVIEW_LOGS_PAGE_SIZE
 );
 export const REVIEW_LOGS_LOAD_LIMIT = MAX_REVIEW_HISTORY_ENTRIES;
-
-export function getUserCacheStorageKey(userId: string): string {
-  const safeId = userId.trim();
-  if (!safeId) {
-    throw new Error('User ID is required to derive an isolated cache key.');
-  }
-  return `${USER_CACHE_KEY_PREFIX}${safeId}`;
-}
-
-export function saveUserCacheSync(userId: string, progress: LearnerProgress): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const key = getUserCacheStorageKey(userId);
-    window.localStorage.setItem(key, JSON.stringify(progress));
-  } catch {
-    // Ignore storage quota issues in restricted preview frames
-  }
-}
-
-export function loadUserCacheSync(
-  userId: string,
-  fallbackName = 'Traveler'
-): LearnerProgress | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const key = getUserCacheStorageKey(userId);
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    return sanitizeProgressPayload(JSON.parse(raw), fallbackName);
-  } catch {
-    return null;
-  }
-}
-
-export function clearUserCache(userId: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const key = getUserCacheStorageKey(userId);
-    window.localStorage.removeItem(key);
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export interface AuthenticatedHydrationResult {
-  progress: LearnerProgress;
-  source: 'cloud' | 'merged_cache' | 'fresh';
-  shouldSyncCloud: boolean;
-}
-
-function hasAdditionalProgress(
-  candidate: LearnerProgress,
-  baseline: LearnerProgress
-): boolean {
-  if (candidate.xp > baseline.xp) return true;
-  if (
-    candidate.lastActiveDate > baseline.lastActiveDate ||
-    (candidate.lastActiveDate === baseline.lastActiveDate &&
-      candidate.dailyXp > baseline.dailyXp)
-  ) {
-    return true;
-  }
-  if (candidate.streakDays > baseline.streakDays) return true;
-  if (candidate.practiceSessionsCompleted > baseline.practiceSessionsCompleted) {
-    return true;
-  }
-  if (candidate.speakingSessionsCompleted > baseline.speakingSessionsCompleted) {
-    return true;
-  }
-  if (
-    Object.keys(candidate.completedLessons).length >
-    Object.keys(baseline.completedLessons).length
-  ) {
-    return true;
-  }
-  if (
-    candidate.unlockedAchievementIds.length >
-    baseline.unlockedAchievementIds.length
-  ) {
-    return true;
-  }
-  if (
-    (candidate.reviewHistory?.length ?? 0) >
-    (baseline.reviewHistory?.length ?? 0)
-  ) {
-    return true;
-  }
-  if (
-    Object.keys(candidate.reviewEntries).length >
-    Object.keys(baseline.reviewEntries).length
-  ) {
-    return true;
-  }
-  for (const [id, entry] of Object.entries(candidate.reviewEntries)) {
-    const baseEntry = baseline.reviewEntries[id];
-    if (!baseEntry) return true;
-    const candReps = entry.fsrs?.reps ?? entry.correctStreak;
-    const baseReps = baseEntry.fsrs?.reps ?? baseEntry.correctStreak;
-    if (candReps > baseReps) return true;
-    if (
-      entry.lastReviewedAt &&
-      (!baseEntry.lastReviewedAt || entry.lastReviewedAt > baseEntry.lastReviewedAt)
-    ) {
-      return true;
-    }
-  }
-  const cm = candidate.skillMastery;
-  const bm = baseline.skillMastery;
-  if (cm && bm) {
-    if (cm.kanaMasteredIds.length > bm.kanaMasteredIds.length) return true;
-    if (
-      Object.keys(cm.kanjiProgress ?? {}).length >
-      Object.keys(bm.kanjiProgress ?? {}).length
-    ) {
-      return true;
-    }
-    if (
-      Object.keys(cm.readingAnswers ?? {}).length >
-      Object.keys(bm.readingAnswers ?? {}).length
-    ) {
-      return true;
-    }
-    if (
-      Object.keys(cm.listeningAnswers ?? {}).length >
-      Object.keys(bm.listeningAnswers ?? {}).length
-    ) {
-      return true;
-    }
-    if (
-      (cm.speakingCompletedIds?.length ?? 0) >
-      (bm.speakingCompletedIds?.length ?? 0)
-    ) {
-      return true;
-    }
-    if (
-      (cm.writingCompletedIds?.length ?? 0) >
-      (bm.writingCompletedIds?.length ?? 0)
-    ) {
-      return true;
-    }
-    if (
-      (cm.practiceCompletedSessionIds?.length ?? 0) >
-      (bm.practiceCompletedSessionIds?.length ?? 0)
-    ) {
-      return true;
-    }
-    if (
-      (cm.jlptMockAwardedLevels?.length ?? 0) >
-      (bm.jlptMockAwardedLevels?.length ?? 0)
-    ) {
-      return true;
-    }
-    if (
-      (cm.kanjiAssessmentAwardedLevels?.length ?? 0) >
-      (bm.kanjiAssessmentAwardedLevels?.length ?? 0)
-    ) {
-      return true;
-    }
-    for (const [k, v] of Object.entries(cm.writingDrafts ?? {})) {
-      if ((bm.writingDrafts ?? {})[k] !== v) return true;
-    }
-    for (const [k, v] of Object.entries(cm.writingChecklist ?? {})) {
-      if ((bm.writingChecklist ?? {})[k] !== v) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Pure reconciliation helper for hydrating an authenticated account from cloud
- * + its own isolated offline cache. Never reads guest localStorage.
- */
-export function reconcileAuthenticatedProgress(options: {
-  displayName: string;
-  cloudSnapshot: LearnerProgress | null;
-  cachedProgress: LearnerProgress | null;
-}): AuthenticatedHydrationResult {
-  const { displayName, cloudSnapshot, cachedProgress } = options;
-  const cacheHasData = hasMeaningfulProgress(cachedProgress);
-
-  if (cloudSnapshot && cachedProgress && cacheHasData) {
-    const merged = mergeLearnerProgress(cloudSnapshot, cachedProgress, displayName);
-    const cacheAddedChanges = hasAdditionalProgress(merged, cloudSnapshot);
-    return {
-      progress: merged,
-      source: cacheAddedChanges ? 'merged_cache' : 'cloud',
-      shouldSyncCloud: cacheAddedChanges,
-    };
-  }
-
-  if (cloudSnapshot) {
-    return {
-      progress: {
-        ...cloudSnapshot,
-        learnerName: displayName,
-      },
-      source: 'cloud',
-      shouldSyncCloud: false,
-    };
-  }
-
-  if (cachedProgress && cacheHasData) {
-    return {
-      progress: {
-        ...cachedProgress,
-        learnerName: displayName,
-      },
-      source: 'merged_cache',
-      shouldSyncCloud: true,
-    };
-  }
-
-  const fresh = createInitialProgress();
-  fresh.learnerName = displayName;
-  return {
-    progress: fresh,
-    source: 'fresh',
-    shouldSyncCloud: true,
-  };
-}
-
-/**
- * Loads ONLY the authenticated user's isolated offline cache (never guest data).
- */
-export function resolveAuthenticatedOfflineFallback(
-  userId: string,
-  displayName: string
-): LearnerProgress | null {
-  if (!userId.trim()) return null;
-  return loadUserCacheSync(userId, displayName);
-}
-
-export interface ReviewSubmissionOutcome {
-  ok: boolean;
-  duplicate?: boolean;
-  ambiguous?: boolean;
-  error?: string;
-}
-
-/**
- * Client-side in-flight submission guard for Review Sanctuary actions.
- * Prevents double-clicks and concurrent submissions for the same card/action
- * while allowing legitimate subsequent reviews after completion.
- *
- * NOTE: Because `record_review_attempt` RPC has no server-side idempotency key,
- * this guard cannot guarantee exactly-once semantics across ambiguous network
- * timeouts where commit status on the server is unknown. Callers must NOT
- * auto-retry ambiguous failures.
- */
-export class ReviewSubmissionGuard {
-  private readonly inFlight = new Set<string>();
-
-  isPending(key?: string): boolean {
-    if (key) return this.inFlight.has(key);
-    return this.inFlight.size > 0;
-  }
-
-  async run(
-    key: string,
-    operation: () => Promise<ReviewSubmissionOutcome>
-  ): Promise<ReviewSubmissionOutcome> {
-    if (this.inFlight.has(key)) {
-      return {
-        ok: false,
-        duplicate: true,
-        error: 'A review submission for this card is already in progress.',
-      };
-    }
-    this.inFlight.add(key);
-    try {
-      return await operation();
-    } catch (err) {
-      return {
-        ok: false,
-        ambiguous: true,
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Review submission status could not be confirmed. Refresh/sync before retrying.',
-      };
-    } finally {
-      this.inFlight.delete(key);
-    }
-  }
-}
-
-export type RepositoryErrorCode =
-  | 'SESSION_EXPIRED'
-  | 'NETWORK_ERROR'
-  | 'UNCONFIGURED'
-  | 'UNAUTHORIZED';
-
-export class RepositoryError extends Error {
-  code: RepositoryErrorCode;
-  constructor(code: RepositoryErrorCode, message: string) {
-    super(message);
-    this.name = 'RepositoryError';
-    this.code = code;
-  }
-}
-
-/**
- * Maps UI review ratings to PostgreSQL review_logs integer scale:
- * 1 = Again, 2 = Hard, 3 = Good, 4 = Easy.
- */
-export function reviewRatingToInt(
-  rating: ReviewLogRating | ReviewLogRatingInt
-): ReviewLogRatingInt {
-  if (rating === 1 || rating === 'again') return 1;
-  if (rating === 2 || rating === 'hard') return 2;
-  if (rating === 4 || rating === 'easy') return 4;
-  return 3;
-}
-
-/**
- * Abstract repository contract shared by both local guest storage and
- * authenticated Supabase PostgreSQL cloud storage.
- */
-export interface ProgressRepository {
-  load(): Promise<LearnerProgress>;
-  save(progress: LearnerProgress): Promise<void>;
-  reset(): Promise<LearnerProgress>;
-}
-
-/**
- * LocalStorage-backed repository for guest learners.
- * Preserves full offline learning without requiring authentication.
- */
-export class GuestProgressRepository implements ProgressRepository {
-  async load(): Promise<LearnerProgress> {
-    return loadProgressSync();
-  }
-
-  async save(progress: LearnerProgress): Promise<void> {
-    saveProgressSync(progress);
-  }
-
-  async reset(): Promise<LearnerProgress> {
-    const fresh = createInitialProgress();
-    saveProgressSync(fresh);
-    return fresh;
-  }
-}
-
-/** Backwards-compatible alias for GuestProgressRepository */
-export const LocalStorageProgressRepository = GuestProgressRepository;
-
-export function loadProgressSync(): LearnerProgress {
-  const fallback = createInitialProgress();
-  if (typeof window === 'undefined') return fallback;
-
-  try {
-    const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
-    if (!raw) return fallback;
-    return sanitizeProgressPayload(JSON.parse(raw));
-  } catch {
-    return fallback;
-  }
-}
-
-export function saveProgressSync(progress: LearnerProgress): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(progress));
-  } catch {
-    // Ignore storage quota issues in restricted preview frames
-  }
-}
-
-export function clearGuestLocalProgress(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(GUEST_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
-}
 
 function classifySupabaseError(error: {
   message?: string;
@@ -441,13 +92,6 @@ export interface PaginatedReviewLogsResult {
 /**
  * Fetches `review_logs` in deterministic, bounded pages ordered by
  * `(reviewed_at DESC, id DESC)` using `.range(from, to)`.
- *
- * - Fetches subsequent pages only when the current page is full.
- * - Deduplicates records across page boundaries by `id` or `item_id|iso|rating`.
- * - Throws immediately on any page failure so incomplete history is never returned
- *   as complete.
- * - When `maxPages` is reached with a full page, probes 1 extra row to detect
- *   truncation accurately instead of guessing.
  */
 export async function fetchAllReviewLogsPaginated(
   client: SupabaseClient,
@@ -514,7 +158,6 @@ export async function fetchAllReviewLogsPaginated(
     }
 
     if (pageIdx === maxPages - 1) {
-      // Probe one extra row beyond the safety cap to report truncation honestly
       const probeIndex = maxPages * pageSize;
       const { data: probeData, error: probeError } = await client
         .from('review_logs')
@@ -582,11 +225,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
     return this.client;
   }
 
-  /**
-   * Loads existing cloud progress snapshot or returns `null` if the user has
-   * no `learner_progress` row yet. Returning `null` prevents overwriting cloud
-   * data during sign-in or migration checks.
-   */
   async loadCloudSnapshot(): Promise<LearnerProgress | null> {
     const client = await this.requireAuthorizedClient();
 
@@ -619,7 +257,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
       this.displayName
     );
 
-    // Overlay authoritative review_cards rows (preserving full FSRS state)
     if (Array.isArray(cardsRes.data) && cardsRes.data.length > 0) {
       const mergedCards: Record<string, ReviewProgressEntry> = {
         ...sanitized.reviewEntries,
@@ -638,7 +275,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
       sanitized.reviewEntries = mergedCards;
     }
 
-    // Merge real paginated PostgreSQL review_logs with progress_data.reviewHistory
     if (paginatedLogs.entries.length > 0) {
       const seenKeys = new Set<string>();
       const seenIds = new Set<string>();
@@ -689,11 +325,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
     return fresh;
   }
 
-  /**
-   * Persists ONLY the `learner_progress` JSONB snapshot without bulk-upserting
-   * every `review_cards` row. Use for ordinary XP, lesson/skill, reading,
-   * listening, writing, and post-RPC progress updates.
-   */
   async saveSnapshot(progress: LearnerProgress): Promise<void> {
     const client = await this.requireAuthorizedClient();
     const sanitized = sanitizeProgressPayload(progress, this.displayName);
@@ -713,10 +344,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
     }
   }
 
-  /**
-   * Upserts only the explicitly supplied `review_cards` rows (e.g., newly
-   * enrolled cards from lessons, Kana mastery, Kanji study, or domain enroll).
-   */
   async upsertReviewCards(entries: ReviewProgressEntry[]): Promise<void> {
     if (entries.length === 0) return;
     const client = await this.requireAuthorizedClient();
@@ -742,21 +369,12 @@ export class SupabaseProgressRepository implements ProgressRepository {
     }
   }
 
-  /**
-   * Full sync used for initial account creation, explicit migration, or manual
-   * full reconciliation. Writes `learner_progress` and all `review_cards`.
-   */
   async save(progress: LearnerProgress): Promise<void> {
     const sanitized = sanitizeProgressPayload(progress, this.displayName);
     await this.saveSnapshot(sanitized);
     await this.upsertReviewCards(Object.values(sanitized.reviewEntries));
   }
 
-  /**
-   * Atomically updates the review card (with FSRS state) and records an integer
-   * rating log (1=Again, 2=Hard, 3=Good, 4=Easy) via PostgreSQL RPC
-   * `record_review_attempt`.
-   */
   async recordReviewLog(
     itemId: string,
     rating: ReviewLogRating | ReviewLogRatingInt,
@@ -776,10 +394,6 @@ export class SupabaseProgressRepository implements ProgressRepository {
     }
   }
 
-  /**
-   * Atomically clears cloud review_cards and resets learner_progress via
-   * PostgreSQL RPC `reset_learner_progress`.
-   */
   async reset(): Promise<LearnerProgress> {
     const client = await this.requireAuthorizedClient();
     const fresh = createInitialProgress();

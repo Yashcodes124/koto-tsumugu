@@ -8,13 +8,16 @@ KOTO uses **Supabase PostgreSQL** with **100% raw PostgreSQL SQL migrations** an
 
 ## 1. Required SQL Scripts to Execute in Supabase SQL Editor
 
-Before cloud sign-in and synchronization can run against your Supabase project, execute these three scripts **in exact numerical order** in **Supabase Dashboard → SQL Editor**:
+Before cloud sign-in and synchronization can run against your Supabase project, execute the core migrations (`001`–`003`) and, for the Community Library, migrations `004`–`006`, **in exact numerical order** inside **Supabase Dashboard → SQL Editor**:
 
-1. **`supabase/migrations/001_initial_schema.sql`** — Creates the `pgcrypto` extension, all 4 tables (`profiles`, `learner_progress`, `review_cards`, `review_logs`), primary/foreign keys, check constraints, unique constraints, and indexes.
+1. **`supabase/migrations/001_initial_schema.sql`** — Creates the `pgcrypto` extension, all 4 core tables (`profiles`, `learner_progress`, `review_cards`, `review_logs`), primary/foreign keys, check constraints, unique constraints, and indexes.
 2. **`supabase/migrations/002_functions_and_triggers.sql`** — Creates `set_updated_at()` triggers, the `on_auth_user_created` automatic profile trigger (`handle_new_user()`), and atomic PostgreSQL RPC functions (`record_review_attempt`, `reset_learner_progress`).
 3. **`supabase/migrations/003_rls_policies.sql`** — Revokes anonymous access, grants scoped `authenticated` privileges, enables Row Level Security on every user-owned table, and installs `auth.uid()` ownership policies.
+4. **`supabase/migrations/004_community_library_schema.sql`** — Community Resource Library schema (`community_moderators`, `community_resources`, `resource_bookmarks`, `resource_reports`).
+5. **`supabase/migrations/005_community_library_functions.sql`** — Community Library triggers and moderation/download RPCs.
+6. **`supabase/migrations/006_community_library_rls_and_storage.sql`** — Community Library RLS policies and private `community-resources` Storage bucket policies (detailed in [`docs/COMMUNITY_LIBRARY_DATABASE.md`](./COMMUNITY_LIBRARY_DATABASE.md)).
 
-All three migrations are idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, `DROP TRIGGER/POLICY IF EXISTS`) and can be re-run safely if needed. Future schema changes must be added as new numbered files (`004_*.sql`, `005_*.sql`, etc.) rather than mutating applied history.
+All six migrations are idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, `DROP TRIGGER/POLICY IF EXISTS`) and can be re-run safely if needed. Future schema changes must be added as new numbered files rather than mutating applied history. **`docs/MIGRATION_007_PROPOSAL.md` and `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` are unapplied proposals and must not be executed without separate approval.**
 
 ---
 

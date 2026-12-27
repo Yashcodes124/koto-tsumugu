@@ -18,6 +18,7 @@ import type {
 import { JLPT_MOCK_EXAMS } from '../../data/jlpt/mockExams';
 import { speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { orderOptionsDeterministically } from '../../utils/optionOrder';
+import { SupplementaryResourcesBar } from '../library/SupplementaryResourcesBar';
 
 interface JlptExamCenterProps {
   mockHistory: Partial<Record<JlptExamLevel, JlptMockRecord>>;
@@ -210,6 +211,12 @@ export const JlptExamCenter: React.FC<JlptExamCenterProps> = ({
             );
           })}
         </div>
+
+        <SupplementaryResourcesBar
+          domain="jlpt"
+          heading="Optional official JLPT & study resources"
+          compact
+        />
       </section>
     );
   }

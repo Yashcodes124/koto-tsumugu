@@ -28,9 +28,11 @@ Execute the SQL scripts under `supabase/migrations/` **in numerical order** insi
 1. `supabase/migrations/001_initial_schema.sql` — Tables (`profiles`, `learner_progress`, `review_cards`, `review_logs`), constraints, and indexes.
 2. `supabase/migrations/002_functions_and_triggers.sql` — `set_updated_at()` triggers, automatic `on_auth_user_created` profile creation trigger, and atomic RPC functions (`record_review_attempt`, `reset_learner_progress`).
 3. `supabase/migrations/003_rls_policies.sql` — Role privilege hardening and `auth.uid()` Row Level Security policies on every table.
-4. `supabase/migrations/004_community_resources.sql` — Community Resource Library schema & triggers.
-5. `supabase/migrations/005_community_resources_rls.sql` — Community Resource Library RLS policies.
-6. `supabase/migrations/006_community_resources_seed.sql` — Verified community study resources seed data.
+4. `supabase/migrations/004_community_library_schema.sql` — Community Resource Library tables (`community_moderators`, `community_resources`, `resource_bookmarks`, `resource_reports`), constraints, and indexes.
+5. `supabase/migrations/005_community_library_functions.sql` — Community Library triggers, moderation status protection, and RPC functions (`moderate_community_resource`, `resolve_resource_report`, `increment_resource_download`).
+6. `supabase/migrations/006_community_library_rls_and_storage.sql` — Community Library RLS policies and private `community-resources` Storage bucket policies.
+
+> **Do not apply unapproved proposals automatically:** `docs/MIGRATION_007_PROPOSAL.md` and `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` are proposal-only documents and are not included in `supabase/migrations/`.
 
 Or via Supabase CLI:
 ```bash

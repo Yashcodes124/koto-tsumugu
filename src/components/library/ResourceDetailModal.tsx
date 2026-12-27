@@ -154,9 +154,14 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
                   <Sparkles className="w-3 h-3" /> Editor Approved
                 </span>
               )}
+              {resource.accessModel && (
+                <span className="rounded-lg bg-[#ECFDF5] border border-[#BBF7D0] px-2.5 py-0.5 text-[11px] font-extrabold text-[#166534]">
+                  {resource.accessModel}
+                </span>
+              )}
               {resource.isCuratedShowcase && (
-                <span className="rounded-lg bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-bold text-[#475569]">
-                  Editorial Starter Reference
+                <span className="rounded-lg bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-bold text-[#475569]">
+                  Curated External Reference
                 </span>
               )}
             </div>
@@ -189,6 +194,16 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
             </div>
           )}
 
+          {resource.verificationStatus === 'maintenance_at_check' && (
+            <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] p-3.5 text-xs text-[#92400E] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+              <div>
+                <p className="font-extrabold">Notice from last check ({resource.lastVerifiedAt}):</p>
+                <p className="mt-0.5">{resource.accessNote ?? 'This official site redirected to a maintenance page during our last check.'}</p>
+              </div>
+            </div>
+          )}
+
           <p className="text-sm font-medium text-[#334155] leading-relaxed whitespace-pre-line">
             {resource.description}
           </p>
@@ -198,7 +213,9 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-[#0284C7] shrink-0" />
               <div>
-                <p className="text-[#64748B] font-bold">Shared By</p>
+                <p className="text-[#64748B] font-bold">
+                  {resource.isCuratedShowcase ? 'Provider' : 'Shared By'}
+                </p>
                 <p className="font-extrabold text-[#1A2238]">{resource.uploaderName}</p>
               </div>
             </div>
@@ -209,6 +226,30 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
                 {categoryMeta?.label ?? resource.category} · {resource.language}
               </p>
             </div>
+
+            {resource.accessModel && (
+              <div>
+                <p className="text-[#64748B] font-bold">Access & Account</p>
+                <p className="font-extrabold text-[#1A2238]">
+                  {resource.accessModel} ·{' '}
+                  {resource.accountRequired ? 'Account required' : 'No account required'}
+                </p>
+              </div>
+            )}
+
+            {resource.lastVerifiedAt && (
+              <div>
+                <p className="text-[#64748B] font-bold">Last Checked</p>
+                <p className="font-extrabold text-[#1A2238]">
+                  {resource.lastVerifiedAt}{' '}
+                  {resource.verificationStatus === 'maintenance_at_check'
+                    ? '(maintenance page)'
+                    : resource.verificationStatus === 'verified'
+                      ? '(reachable)'
+                      : '(unverified)'}
+                </p>
+              </div>
+            )}
 
             {resource.fileName && (
               <div>
@@ -224,6 +265,15 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
                 <p className="text-[#64748B] font-bold">Source Attribution</p>
                 <p className="font-extrabold text-[#1A2238]">
                   {resource.sourceAttribution}
+                </p>
+              </div>
+            )}
+
+            {resource.accessNote && resource.verificationStatus !== 'maintenance_at_check' && (
+              <div className="sm:col-span-2 pt-2 border-t border-[#E7DCCD]">
+                <p className="text-[#64748B] font-bold">Access Conditions</p>
+                <p className="font-semibold text-[#334155] mt-0.5">
+                  {resource.accessNote}
                 </p>
               </div>
             )}
@@ -293,7 +343,20 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
                 </a>
               ) : null}
 
-              {!resource.isCuratedShowcase && resource.status === 'approved' && (
+              {resource.isCuratedShowcase ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleBookmark(resource)}
+                  className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
+                    isBookmarked
+                      ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#B45309]'
+                      : 'bg-white border-[#E7DCCD] text-[#475569] hover:border-[#0284C7]'
+                  }`}
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  {isBookmarked ? 'Pinned (session only)' : 'Pin for session'}
+                </button>
+              ) : resource.status === 'approved' ? (
                 <button
                   type="button"
                   onClick={() => onToggleBookmark(resource)}
@@ -306,7 +369,7 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
                   <Bookmark className="w-3.5 h-3.5" />
                   {isBookmarked ? 'Saved' : 'Save'} ({resource.bookmarksCount})
                 </button>
-              )}
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">

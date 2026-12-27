@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
@@ -77,56 +77,17 @@ import type { LessonCompletionOutcome } from './components/lesson/LessonRunnerVi
 import { AuthModal } from './components/auth/AuthModal';
 import { MigrationModal } from './components/auth/MigrationModal';
 
-const JourneyMapView = lazy(() =>
-  import('./components/views/JourneyMapView').then((m) => ({
-    default: m.JourneyMapView,
-  }))
-);
-const KanjiCenterView = lazy(() =>
-  import('./components/views/KanjiCenterView').then((m) => ({
-    default: m.KanjiCenterView,
-  }))
-);
-const PracticeView = lazy(() =>
-  import('./components/views/PracticeView').then((m) => ({
-    default: m.PracticeView,
-  }))
-);
-const SpeakingView = lazy(() =>
-  import('./components/views/SpeakingView').then((m) => ({
-    default: m.SpeakingView,
-  }))
-);
-const ReviewView = lazy(() =>
-  import('./components/views/ReviewView').then((m) => ({
-    default: m.ReviewView,
-  }))
-);
-const CommunityLibraryView = lazy(() =>
-  import('./components/views/CommunityLibraryView').then((m) => ({
-    default: m.CommunityLibraryView,
-  }))
-);
-const ProfileView = lazy(() =>
-  import('./components/views/ProfileView').then((m) => ({
-    default: m.ProfileView,
-  }))
-);
-const LessonRunnerView = lazy(() =>
-  import('./components/lesson/LessonRunnerView').then((m) => ({
-    default: m.LessonRunnerView,
-  }))
-);
-
-const ViewLoadingFallback: React.FC = () => (
-  <div
-    role="status"
-    aria-live="polite"
-    className="flex min-h-[260px] items-center justify-center rounded-3xl border border-[#DCE4F0] bg-white p-8 text-sm font-semibold text-[#475569] shadow-sm"
-  >
-    Loading section...
-  </div>
-);
+import {
+  CommunityLibraryView,
+  JourneyMapView,
+  KanjiCenterView,
+  LessonRunnerView,
+  PracticeView,
+  ProfileView,
+  ReviewView,
+  SpeakingView,
+  ViewLoadingFallback,
+} from './app/lazyViews';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
