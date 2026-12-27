@@ -4,6 +4,39 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Engineering Closure Pass & Reproducible Verification (`Completed`)
+
+**Date:** 2026-12-27  
+**Goal:** Close remaining verified hygiene, lockfile, asset-pipeline, TypeScript, documentation, and CI items without starting a new feature phase or touching Supabase migrations `001`–`006` (Migration `007` and `COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` remain unapplied).
+
+### Key Deliverables Implemented
+- **Lockfile Consistency (`bun.lock`):** Regenerated lockfile natively via `bun install --lockfile-only` (Bun `1.4.5`, zero manual lockfile edits) so workspace name matches `koto-tsumugu` instead of stale `react-example`; confirmed `bun install --frozen-lockfile` exits `0` (`61` installs across `151` packages). Semver-compatible patch/minor updates resolved within declared ranges (`vite 8.4.2 → 8.4.6`, `typescript 7.0.2 → 7.1.2`, `tsx 4.23.15 → 4.23.16`, `@supabase/supabase-js → 2.121.0`, `@vitejs/plugin-react → 6.4.0`, `@types/react → 19.3.4`).
+- **Stale AI Config & Repository Hygiene (`.env.example`, `.gitignore`, `metadata.json`):** Removed unused `GEMINI_API_KEY` and server `APP_URL` placeholders from `.env.example` (zero references in `src/`); kept `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, commented `VITE_SUPABASE_PUBLISHABLE_KEY`, and optional `VITE_APP_URL`. Retained `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` in `metadata.json` to satisfy AI Studio Build runtime/preview platform requirements (documented honestly). Added `.aistudio/` and `*.tsbuildinfo` to `.gitignore` without deleting project evidence.
+- **Asset Pipeline & WebP Optimization (`public/images/`, `src/data/assets.ts`, `vite.config.ts`):** Converted all 7 active illustrations from JPEG (`6,991,662 B` / `6.99 MB`) to WebP (`1,402,908 B` / `1.40 MB`, `-80.0%`) via ImageMagick `libwebp 1.2.2` (`-strip -quality 82 -define webp:method=6`), preserving exact dimensions (`1376×768` map/environments, `1024×1024` portraits). Moved them to Vite's conventional `public/images/` directory, updated `src/data/assets.ts` to `/images/*.webp`, removed `src/assets/images/` originals, and removed the custom `copy-unbundled-src-assets` plugin and unused `fs` import from `vite.config.ts`.
+- **Resource Catalog & Code Quality (`src/data/learningResources.ts`, `src/components/views/CommunityLibraryView.tsx`):** Re-verified all 10 curated external URLs (`2026-12-27`: 9 returned HTTP `200`, Official JLPT returned HTTP `200` at final URL `https://www.jlpt.jp/maintenance.html` and remains flagged `maintenance_at_check`). Confirmed `catalogResources` appears once in `useMemo` dependencies (no duplicate), included `attribution` in `filterLearningResources()`, and reused `filterLearningResources()` directly in `CommunityLibraryView.tsx` instead of duplicating curated facet-filtering logic. Clarified approximate JLPT recommendations and access-model definitions in `docs/LEARNING_RESOURCES.md`.
+- **TypeScript Incremental Strictness (`tsconfig.json`):** Enabled `noImplicitAny: true` alongside existing `strictNullChecks`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and `forceConsistentCasingInFileNames` (not full `strict: true`).
+- **Deferred Decomposition Review:** Reviewed `App.tsx` (`972` lines), `PracticeView.tsx` (`1,726`), `KanjiCenterView.tsx` (`1,346`), and `SpeakingView.tsx` (`1,044`); further splits deferred to avoid unnecessary prop-drilling.
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Added zero-secret CI workflow running `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` (13 files via `tsx --test`), and `bun run build` on `push` (`main`/`master`) and `pull_request`.
+- **Docs Updated:** `README.md`, `docs/ARCHITECTURE.md`, `docs/LEARNING_RESOURCES.md`, `docs/COMMUNITY_LIBRARY.md`, `docs/SUPABASE_SETUP.md`, and `docs/PROGRESS_LOG.md`.
+- **Verification Snapshot:** `bun install --frozen-lockfile` exit `0`; `bun run typecheck` exit `0`; `bun run test` **114 / 114 pass** (`5,200ms`); `bun run build` **`1.14s`**, **`dist/` `4.0M`** (down from `11M`). Full desktop (`1440×900`) and mobile (`390×844`) browser checks verified post-build; live authenticated Supabase writes/community uploads remain **not verified** (remote DB lacks migrations `004`–`006`).
+
+---
+
+## Engineering Stabilization & Free Learning Resource Expansion (`Completed`)
+
+**Date:** 2026-12-27  
+**Goal:** Stabilize package hygiene, remove dead legacy modules and assets, decompose oversized modules along responsibility boundaries, expand verified free/freemium/open-license learning resources across KOTO, fix Community Library data integrity, and modestly expand verified KanjiVG CC BY-SA 3.0 stroke paths without modifying Supabase migrations `001`–`006`.
+
+### Key Deliverables Implemented
+- **Package & Legacy Cleanup:** Renamed `package.json` to `koto-tsumugu`, removed unused `express`, `dotenv`, `@types/express`, `autoprefixer`, and `esbuild`, replaced mislabeled `lint` with `typecheck` and added `test` covering all 13 test files. Deleted 10 confirmed unreachable legacy source files and 9 unreferenced JPGs (~7.1 MB), retaining active `practiceData.ts`, `speakingData.ts`, and `.aistudio/`.
+- **Safe Module Decompositions:** Split `progression.ts` into `progressionDates.ts`, `progressionCore.ts`, `progressionAwards.ts`, `progressionReviews.ts` (barrel preserved); split `progressRepository.ts` into `guestProgressStorage.ts` and `progressReconciliation.ts`; extracted `src/app/lazyViews.tsx`, `KanjiTimedSprintPanel.tsx`, `KanjiAssessmentPanel.tsx`, and `ReadingStudioPanel.tsx`.
+- **Free Learning Resource Ecosystem & Community Library Integrity:** Added typed 10-resource catalog (`src/data/learningResources.ts`) verified live on `2026-12-27` (`IRODORI`, `Minato`, `Tofugu`, `NHK News Web Easy`, `NHK World Easy Japanese`, `Satori Reader`, `JapanesePod101`, `KanjiVG`, `Jisho.org`, `Official JLPT`). Removed fabricated bookmark/open counts, separated DB-persisted bookmarks from session-only curated pins, added Skill & Access Model filters, sanitized PostgREST `ILIKE` search + range pagination (`DEFAULT_COMMUNITY_PAGE_SIZE = 50`), and wired `SupplementaryResourcesBar.tsx` across Kana, Practice, Reading, Speaking, Kanji, and JLPT views.
+- **KanjiVG Expansion (`src/utils/kanjiVg.ts`, `src/data/kanji/strokePaths.ts`):** Added and stroke-count-validated **20** official KanjiVG CC BY-SA 3.0 entries (`15` N5, `5` N4), expanding coverage from **36 → 56 / 235 Kanji (24%)** with `179` using Guided Sequence fallback.
+- **Docs & Unapplied Proposals:** Added `docs/LEARNING_RESOURCES.md` and unapplied `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`; synced `README.md`, `docs/SUPABASE_SETUP.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, and `docs/COMMUNITY_LIBRARY.md`.
+- **Tests:** Added `learningResources.test.ts` and `kanjiVg.test.ts`; updated `kanji.test.ts` (**104 → 114 passing tests**).
+
+---
+
 ## Phase 6F — N4 Writing Audit & Curriculum Expansion (`Completed`)
 
 **Date:** 2026-12-22  

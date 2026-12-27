@@ -35,6 +35,7 @@ import {
 } from '../../data/communityResources';
 import {
   CURATED_LEARNING_RESOURCES,
+  filterLearningResources,
   LEARNING_SKILL_LABELS,
   RESOURCE_ACCESS_MODELS,
 } from '../../data/learningResources';
@@ -87,10 +88,6 @@ const SKILL_FILTERS: (LearningSkillDomain | 'all')[] = [
   'speaking',
   'jlpt',
 ];
-
-const CURATED_LEVELS_BY_ID = new Map(
-  CURATED_LEARNING_RESOURCES.map((item) => [item.id, item.jlptLevels])
-);
 
 const ACCESS_BADGE_STYLES: Record<ResourceAccessModel, string> = {
   Free: 'bg-[#ECFDF5] text-[#166534] border border-[#BBF7D0]',
@@ -225,23 +222,34 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
       source = catalogResources;
     }
 
+    const matchingCuratedIds = new Set(
+      filterLearningResources(CURATED_LEARNING_RESOURCES, {
+        search: searchQuery,
+        category: categoryFilter,
+        jlptLevel: levelFilter,
+        skill: skillFilter,
+        resourceType: typeFilter,
+        accessModel: accessModelFilter,
+      }).map((item) => item.id)
+    );
+
     const q = searchQuery.trim().toLowerCase();
     const filtered = source.filter((item) => {
+      if (item.isCuratedShowcase) {
+        return matchingCuratedIds.has(item.id);
+      }
+
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
-      if (levelFilter !== 'all') {
-        const curatedLevels = CURATED_LEVELS_BY_ID.get(item.id);
-        if (curatedLevels) {
-          if (!curatedLevels.includes(levelFilter)) return false;
-        } else if (item.level !== levelFilter) {
-          return false;
-        }
-      }
+      if (levelFilter !== 'all' && item.level !== levelFilter) return false;
       if (typeFilter !== 'all' && item.resourceType !== typeFilter) return false;
-      if (skillFilter !== 'all') {
-        if (!item.skills || !item.skills.includes(skillFilter)) return false;
+      if (skillFilter !== 'all' && (!item.skills || !item.skills.includes(skillFilter))) {
+        return false;
       }
-      if (accessModelFilter !== 'all') {
-        if (!item.accessModel || item.accessModel !== accessModelFilter) return false;
+      if (
+        accessModelFilter !== 'all' &&
+        (!item.accessModel || item.accessModel !== accessModelFilter)
+      ) {
+        return false;
       }
       if (q) {
         const haystack = [

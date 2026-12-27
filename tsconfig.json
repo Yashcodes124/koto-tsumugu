@@ -23,6 +23,7 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "noImplicitAny": true,
     "strictNullChecks": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,

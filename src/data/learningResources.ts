@@ -369,6 +369,7 @@ export function filterLearningResources(
         item.title,
         item.description,
         item.provider,
+        item.attribution,
         item.accessModel,
         ...item.jlptLevels,
         ...item.skills,

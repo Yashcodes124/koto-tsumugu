@@ -115,3 +115,11 @@ When a guest signs up or logs in with local progress:
 5. **Anti-Duplication (`mergeLearnerProgress`):** Deduplicates completed lessons, counts, review cards, and unlocked achievements, keeping the highest best accuracy/strength per item and awarding XP only for non-overlapping completions.
 6. **Crash-Safe Commit Order:** Local guest progress is cleared (`clearGuestLocalProgress()`) only *after* the cloud save succeeds; if saving fails (e.g. network offline), local data stays intact and the user can retry.
 
+---
+
+## 9. Assets, TypeScript Settings, CI & Deferred Decomposition
+
+- **Static Artwork (`public/images/`):** All 7 active illustrations are served as optimized WebP files (`1.40 MB` total, down from `6.99 MB` JPEGs) referenced via `/images/*.webp` in `src/data/assets.ts`. Vite copies `public/` natively without any custom asset-copy plugin.
+- **TypeScript Strictness (`tsconfig.json`):** Enabled incremental flags: `noImplicitAny`, `strictNullChecks`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and `forceConsistentCasingInFileNames` (not full `strict: true`).
+- **Continuous Integration (`.github/workflows/ci.yml`):** GitHub Actions workflow running `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` (13 test files via `tsx --test`), and `bun run build` with no secrets required.
+- **Deferred Decomposition Review:** `App.tsx` (`972` lines), `PracticeView.tsx` (`1,726` lines), `KanjiCenterView.tsx` (`1,346` lines), and `SpeakingView.tsx` (`1,044` lines) retain cohesive view-local state after prior extractions (`app/lazyViews.tsx`, `ReadingStudioPanel.tsx`, `KanjiTimedSprintPanel.tsx`, `KanjiAssessmentPanel.tsx`). Further splitting was intentionally deferred to avoid excessive prop-drilling or speculative abstractions.

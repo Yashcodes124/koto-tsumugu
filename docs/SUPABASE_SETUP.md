@@ -12,12 +12,13 @@ In your local `.env` (or environment configuration), set your Supabase project U
 
 ```env
 VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-VITE_SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
+VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY"
+# Or: VITE_SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
 # Optional: set explicitly for production; leave empty to use the live browser origin
 VITE_APP_URL=""
 ```
 
-> **Security Rule:** **Never** place PostgreSQL connection strings, database passwords, Supabase `service_role` keys, SMTP credentials, or secret API keys in `VITE_*` variables or frontend code.
+> **Security Rule:** **Never** place PostgreSQL connection strings, database passwords, Supabase `service_role` keys, SMTP credentials, or secret API keys in `VITE_*` variables or frontend code. Unused `GEMINI_API_KEY` and server `APP_URL` placeholders were removed from `.env.example`.
 
 ---
 

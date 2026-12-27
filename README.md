@@ -8,7 +8,7 @@ Learners travel across an illustrated Japanese world alongside **Mochi** (モチ
 
 ## Product Highlights
 
-- **Original Illustrated World & Cast:** Original illustrated world map, companion portraits (default & celebratory), and Japanese environments stored as static local JPGs paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
+- **Original Illustrated World & Cast:** Original illustrated world map, companion portraits (default & celebratory), and Japanese environments served as optimized WebP static assets from `public/images/` (`1.40 MB` total, down from `6.99 MB` JPEGs) paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
 - **Responsive Adventure Navigation:** Desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Kanji Center**, **Practice**, **Speaking**, **Review**, **Community Library**, and **Profile**.
 - **Supabase Authentication & Cloud Persistence (Zero ORMs):**
   - Email/password registration, login, password reset + in-app password update (`PASSWORD_RECOVERY`), PKCE & `token_hash` callback handling, session restoration across page reloads, and inline logout confirmation.
@@ -62,7 +62,9 @@ VITE_APP_URL=""
 ├── .env.example                                # Public browser env template (zero secrets)
 ├── index.html                                  # Entry HTML, metadata & Google Fonts
 ├── package.json                                # Scripts & dependencies
-├── vite.config.ts                              # Vite + Tailwind v4 + asset copy plugin
+├── vite.config.ts                              # Vite + Tailwind v4 configuration
+├── .github/workflows/ci.yml                    # GitHub Actions CI (frozen install, typecheck, tests, build)
+├── public/images/                              # 7 optimized static WebP illustrations (1.40 MB total)
 ├── supabase/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql              # profiles, learner_progress, review_cards, review_logs
@@ -130,24 +132,24 @@ VITE_APP_URL=""
 The project lockfile is `bun.lock` (**Bun** primary; `npm` commands remain compatible):
 
 ```bash
-# Install dependencies (recommended with bun.lock)
-bun install
+# Install dependencies reproducibly (recommended with bun.lock)
+bun install --frozen-lockfile
 
 # Start local development server (http://localhost:3000)
-npm run dev
+bun run dev
 
-# Type-check with TypeScript (incremental strict flags enabled)
-npm run typecheck
+# Type-check with TypeScript (noImplicitAny + incremental strict flags; not full strict: true)
+bun run typecheck
 
 # Run full unit test suite (13 test files via tsx + node:test)
-npm test
+bun run test
 
 # Production build & local preview
-npm run build
-npm run preview
+bun run build
+bun run preview
 ```
 
-> Note: `npm run typecheck` runs `tsc --noEmit`. ESLint is intentionally not installed.
+> **CI & Linting:** `.github/workflows/ci.yml` runs `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`, and `bun run build` on push (`main`/`master`) and pull requests with zero Supabase secrets required. Note: `typecheck` runs `tsc --noEmit`; ESLint is intentionally not installed.
 
 ---
 

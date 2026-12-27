@@ -10,18 +10,26 @@ This document records the verified external Japanese-learning resource catalog (
 
 All URLs were checked via live HTTP request on **2026-12-27**:
 
-| ID | Title | Provider | URL | Access Model | Account? | JLPT Levels | Skills | Check Status (2026-12-27) |
+> **Important Level & Access Notice:** KOTO's suggested JLPT tags (`Foundation`, `N5`–`N1`, `General`) are **approximate editorial recommendations**, not official provider-issued JLPT equivalencies.
+>
+> **Access Model Definitions:**
+> - **Free:** Core content accessible at no cost (may still require a free provider account, noted explicitly).
+> - **Open-license:** Data/assets published under an explicit open license (e.g., CC BY-SA 3.0) permitting reuse with attribution/share-alike.
+> - **Freemium:** Free account or limited starter tier with a paid subscription required for full archives or features.
+> - **Paid:** Requires payment to access core learning content (none currently in KOTO's 10-resource curated catalog).
+
+| ID | Title | Provider | URL | Access Model | Account? | Approx. JLPT Rec. | Skills | Check Status (`2026-12-27`) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `curated-irodori-jpf` | IRODORI: Japanese for Life in Japan | The Japan Foundation | `https://www.irodori.jpf.go.jp/en/` | Free | No | Foundation, N5, N4 | Grammar, Vocab, Reading, Listening, Speaking | `verified` (HTTP 200) |
 | `curated-minato-jf` | JF Japanese e-Learning Minato | The Japan Foundation | `https://minato-jf.jp/` | Free | Yes (free) | Foundation, N5, N4 | Kana, Grammar, Vocab, Listening, Speaking, JLPT | `verified` (HTTP 200) |
 | `curated-tofugu-japanese` | Tofugu — Learn Japanese Guides | Tofugu | `https://www.tofugu.com/japanese/` | Free | No | Foundation, N5, N4 | Kana, Grammar, Vocab, Kanji | `verified` (HTTP 200) |
-| `curated-nhk-news-web-easy` | NHK News Web Easy | NHK | `https://news.web.nhk/news/easy/` | Free | No | N4, N3 | Reading, Listening, Vocab | `verified` (redirected from legacy `www3.nhk.or.jp/news/easy/`) |
-| `curated-nhk-easy-japanese` | NHK World — Easy Japanese | NHK World-Japan | `https://www3.nhk.or.jp/nhkworld/lesson/en/` | Free | No | Foundation, N5 | Listening, Speaking, Vocab | `verified` (redirected from legacy `www.nhk.or.jp/lesson/en/`) |
+| `curated-nhk-news-web-easy` | NHK News Web Easy | NHK | `https://news.web.nhk/news/easy/` | Free | No | N4, N3 | Reading, Listening, Vocab | `verified` (HTTP 200; redirected from legacy `www3.nhk.or.jp/news/easy/`) |
+| `curated-nhk-easy-japanese` | NHK World — Easy Japanese | NHK World-Japan | `https://www3.nhk.or.jp/nhkworld/lesson/en/` | Free | No | Foundation, N5 | Listening, Speaking, Vocab | `verified` (HTTP 200; redirected from legacy `www.nhk.or.jp/lesson/en/`) |
 | `curated-satori-reader` | Satori Reader | Satori Reader (Human Japanese) | `https://www.satorireader.com/` | Freemium | Yes | N4, N3, N2 | Reading, Listening, Vocab, Grammar | `verified` (HTTP 200; limited free starter episodes) |
 | `curated-japanesepod101` | JapanesePod101 | Innovative Language Learning | `https://www.japanesepod101.com/` | Freemium | Yes | Foundation, N5, N4, N3 | Listening, Speaking, Vocab | `verified` (HTTP 200; starter & weekly free tier) |
 | `curated-kanjivg-project` | KanjiVG Open Stroke-Order Archive | KanjiVG Project (Ulrich Apel) | `https://kanjivg.tagaini.net/` | Open-license | No | General, N5, N4, N3 | Kanji, Kana | `verified` (HTTP 200; CC BY-SA 3.0) |
 | `curated-jisho-dictionary` | Jisho.org Japanese Dictionary | Jisho.org | `https://jisho.org/` | Free | No | General, Foundation, N5–N1 | Kanji, Vocab, Grammar, Reading | `verified` (HTTP 200; JMdict/KANJIDIC2/Tatoeba) |
-| `curated-jlpt-official-samples` | Official JLPT Sample Questions Portal (N5–N1) | The Japan Foundation & JEES | `https://www.jlpt.jp/e/samples/forlearners.html` | Free | No | N5–N1 | JLPT, Reading, Listening, Grammar, Vocab, Kanji | `maintenance_at_check` (redirected to `jlpt.jp/maintenance.html`) |
+| `curated-jlpt-official-samples` | Official JLPT Sample Questions Portal (N5–N1) | The Japan Foundation & JEES | `https://www.jlpt.jp/e/samples/forlearners.html` | Free | No | N5–N1 | JLPT, Reading, Listening, Grammar, Vocab, Kanji | `maintenance_at_check` (HTTP 200 final URL `https://www.jlpt.jp/maintenance.html`) |
 
 ---
 
@@ -64,6 +72,6 @@ Newly added official KanjiVG characters (validated exact stroke count & SVG synt
 
 ---
 
-## 5. Asset Pipeline Note (`src/data/assets.ts`)
+## 5. Asset Pipeline (`public/images/` WebP)
 
-`src/data/assets.ts` references the 7 active static JPGs via root-relative `/src/assets/images/...` strings copied by `vite.config.ts` (`copy-unbundled-src-assets`). Converting those strings to ES `.jpg` imports would break `src/data/curriculum.test.ts` when executed directly under `node:test`/`tsx` (which has no image asset loader). The 9 unused JPGs (~7.1 MB) were removed while keeping the 7 active JPGs and `assets.ts` contract intact.
+All 7 active illustrated assets were converted from JPEG (`6,991,662 B` / `6.99 MB`) to WebP (`1,402,908 B` / `1.40 MB`, `-80.0%`) via ImageMagick `libwebp` (`-strip -quality 82 -define webp:method=6`) while preserving exact dimensions (`1376x768` environments/map, `1024x1024` companion portraits) and aspect ratios. They now reside in Vite's conventional `public/images/` directory and are referenced from `src/data/assets.ts` as `/images/*.webp`—so both Vite builds and direct `node:test`/`tsx` executions work cleanly, and the legacy `copy-unbundled-src-assets` plugin in `vite.config.ts` was removed.
