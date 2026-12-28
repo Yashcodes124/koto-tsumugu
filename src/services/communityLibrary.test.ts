@@ -11,7 +11,10 @@ import {
   validateResourceSubmission,
   validateUploadFile,
 } from '../utils/communityValidation';
-import { SupabaseCommunityRepository } from './communityRepository';
+import {
+  classifyCommunityError,
+  SupabaseCommunityRepository,
+} from './communityRepository';
 
 function makeResource(overrides: Partial<CommunityResource>): CommunityResource {
   return {
@@ -271,3 +274,305 @@ test('SupabaseCommunityRepository forces pending status on upload and cleans up 
   assert.equal(removedPaths.length, 1, 'Orphaned storage object must be cleaned up on DB failure');
   assert.ok(result.error?.includes('Simulated RLS failure'));
 });
+
+test('Phase 7: classifyCommunityError and listApprovedResources distinguish missing schema, RLS, session expiry, and network failures', async () => {
+  assert.equal(
+    classifyCommunityError({ code: '42P01', message: 'relation "community_resources" does not exist' }).kind,
+    'missing_schema'
+  );
+  assert.equal(
+    classifyCommunityError({ code: 'PGRST205', message: 'Could not find the table public.community_resources in the schema cache' }).kind,
+    'missing_schema'
+  );
+  // Regression check: permission denied mentioning table name must NOT be misclassified as missing_schema
+  assert.equal(
+    classifyCommunityError({ code: '42501', message: 'permission denied for table community_resources' }).kind,
+    'permission_denied'
+  );
+  assert.equal(
+    classifyCommunityError({ code: 'PGRST301', status: 401, message: 'JWT expired' }).kind,
+    'session_expired'
+  );
+  assert.equal(
+    classifyCommunityError({ message: 'TypeError: Failed to fetch' }).kind,
+    'network_error'
+  );
+
+  // Unconfigured client reports not_configured honestly
+  const unconfiguredRepo = new SupabaseCommunityRepository(null);
+  const unconfiguredRes = await unconfiguredRepo.listApprovedResources();
+  assert.equal(unconfiguredRes.liveDatabaseConnected, false);
+  assert.equal(unconfiguredRes.errorKind, 'not_configured');
+
+  // Permission-denied response on listApprovedResources keeps permission_denied kind
+  const rlsClient = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            range: async () => ({
+              data: null,
+              error: { code: '42501', message: 'permission denied for table community_resources' },
+            }),
+          }),
+        }),
+      }),
+    }),
+  };
+  const rlsRepo = new SupabaseCommunityRepository(rlsClient as never);
+  const rlsRes = await rlsRepo.listApprovedResources();
+  assert.equal(rlsRes.liveDatabaseConnected, false);
+  assert.equal(rlsRes.errorKind, 'permission_denied');
+  assert.ok(rlsRes.setupNotice?.includes('Access denied'));
+});
+
+test('Phase 7: error-aware query methods surface DB failures while checkModeratorStatus fails closed', async () => {
+  const failingClient = {
+    from: () => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        in: () => chain,
+        order: () => chain,
+        limit: async () => ({
+          data: null,
+          error: { code: '42501', message: 'permission denied by policy' },
+        }),
+        maybeSingle: async () => ({
+          data: null,
+          error: { code: 'PGRST301', status: 401, message: 'JWT expired' },
+        }),
+        then: (resolve: (val: unknown) => void) =>
+          resolve({
+            data: null,
+            error: { message: 'Failed to fetch' },
+          }),
+      };
+      return chain;
+    },
+  };
+
+  const repo = new SupabaseCommunityRepository(failingClient as never);
+
+  const uploads = await repo.listMyUploadsResult('user-a');
+  assert.deepEqual(uploads.data, []);
+  assert.equal(uploads.errorKind, 'permission_denied');
+  assert.ok(uploads.error);
+
+  const modStatus = await repo.checkModeratorStatus('user-a');
+  assert.equal(modStatus.isModerator, false, 'Moderator check must fail closed on error');
+  assert.equal(modStatus.errorKind, 'session_expired');
+  assert.ok(modStatus.error);
+
+  const queue = await repo.listModerationQueueResult();
+  assert.deepEqual(queue.data, []);
+  assert.equal(queue.errorKind, 'permission_denied');
+
+  const reports = await repo.listOpenReportsResult();
+  assert.deepEqual(reports.data, []);
+  assert.equal(reports.errorKind, 'permission_denied');
+
+  const bookmarks = await repo.listMyBookmarkIdsResult('user-a');
+  assert.deepEqual(bookmarks.data, []);
+  assert.equal(bookmarks.errorKind, 'network_error');
+});
+
+test('Phase 7: submitCommunityResource skips DB insert on upload error and surfaces orphan cleanup failures', async () => {
+  let dbInserted = false;
+  const uploadFailClient = {
+    storage: {
+      from: () => ({
+        upload: async () => ({ error: { message: 'Bucket missing' } }),
+      }),
+    },
+    from: () => ({
+      insert: () => {
+        dbInserted = true;
+        return { select: () => ({ single: async () => ({ data: null, error: null }) }) };
+      },
+    }),
+  };
+
+  const fakeFile = {
+    name: 'notes.pdf',
+    size: 1024,
+    type: 'application/pdf',
+  } as unknown as File;
+
+  const submission = {
+    title: 'N5 Kanji Summary',
+    description: 'Compact review guide for the first 50 JLPT N5 kanji.',
+    category: 'kanji_worksheets' as const,
+    level: 'N5' as const,
+    resourceType: 'pdf' as const,
+    language: 'English / Japanese',
+    tags: ['kanji'],
+    licenseDeclaration: 'Original work under CC BY 4.0',
+  };
+
+  const uploadFailRepo = new SupabaseCommunityRepository(uploadFailClient as never);
+  const uploadFailRes = await uploadFailRepo.submitCommunityResource(
+    'user-a',
+    'Aiko',
+    submission,
+    fakeFile
+  );
+  assert.equal(dbInserted, false);
+  assert.ok(uploadFailRes.error?.includes('Bucket missing'));
+
+  const cleanupFailClient = {
+    storage: {
+      from: () => ({
+        upload: async () => ({ error: null }),
+        remove: async () => ({ error: { message: 'Storage delete denied' } }),
+      }),
+    },
+    from: () => ({
+      insert: () => ({
+        select: () => ({
+          single: async () => ({ data: null, error: { message: 'DB insert rejected' } }),
+        }),
+      }),
+    }),
+  };
+
+  const cleanupFailRepo = new SupabaseCommunityRepository(cleanupFailClient as never);
+  const cleanupFailRes = await cleanupFailRepo.submitCommunityResource(
+    'user-a',
+    'Aiko',
+    submission,
+    fakeFile
+  );
+  assert.ok(cleanupFailRes.error?.includes('DB insert rejected'));
+  assert.ok(cleanupFailRes.error?.includes('orphaned file cleanup failed'));
+  assert.ok(cleanupFailRes.error?.includes('Storage delete denied'));
+});
+
+test('Phase 7: deleteOwnResource detects zero deleted rows and reports storage cleanup failures', async () => {
+  let storageRemoveCalled = false;
+  const zeroRowClient = {
+    storage: {
+      from: () => ({
+        remove: async () => {
+          storageRemoveCalled = true;
+          return { error: null };
+        },
+      }),
+    },
+    from: () => ({
+      delete: () => ({
+        eq: () => ({
+          eq: () => ({
+            select: async () => ({ data: [], error: null }),
+          }),
+        }),
+      }),
+    }),
+  };
+
+  const resource = makeResource({ id: 'res-a', uploaderId: 'user-a' });
+  const zeroRowRepo = new SupabaseCommunityRepository(zeroRowClient as never);
+  const zeroRowRes = await zeroRowRepo.deleteOwnResource('user-b', resource);
+  assert.ok(zeroRowRes.error?.includes('not deleted'));
+  assert.equal(storageRemoveCalled, false, 'Must not delete storage object when DB row was not deleted');
+
+  const partialCleanupClient = {
+    storage: {
+      from: () => ({
+        remove: async () => ({ error: { message: 'Object locked' } }),
+      }),
+    },
+    from: () => ({
+      delete: () => ({
+        eq: () => ({
+          eq: () => ({
+            select: async () => ({ data: [{ id: 'res-a' }], error: null }),
+          }),
+        }),
+      }),
+    }),
+  };
+
+  const partialRepo = new SupabaseCommunityRepository(partialCleanupClient as never);
+  const partialRes = await partialRepo.deleteOwnResource('user-a', resource);
+  assert.ok(partialRes.error?.includes('attached file cleanup failed'));
+  assert.ok(partialRes.error?.includes('Object locked'));
+});
+
+test('Phase 7: reportResource, moderateResource, and resolveReport propagate errors and validate inputs', async () => {
+  const errClient = {
+    from: () => ({
+      insert: async () => ({ error: { message: 'Report insert denied' } }),
+    }),
+    rpc: async (name: string) => ({
+      data: null,
+      error: { message: `${name} failed: not a moderator` },
+    }),
+  };
+
+  const repo = new SupabaseCommunityRepository(errClient as never);
+
+  const shortReport = await repo.reportResource('user-a', 'res-1', 'spam', 'short');
+  assert.ok(shortReport.error?.includes('10 characters'));
+
+  const dbReport = await repo.reportResource(
+    'user-a',
+    'res-1',
+    'copyright',
+    'This appears to be a scanned commercial textbook page.'
+  );
+  assert.ok(dbReport.error?.includes('Report insert denied'));
+
+  const modErr = await repo.moderateResource('res-1', 'approved');
+  assert.ok(modErr.error?.includes('moderate_community_resource failed'));
+
+  const resolveErr = await repo.resolveReport('rep-1', 'dismissed', 'Reviewed');
+  assert.ok(resolveErr.error?.includes('resolve_resource_report failed'));
+});
+
+test('Phase 7: getSignedDownloadUrl reports signing failure and absorbs rejected download counter RPC', async () => {
+  const signFailClient = {
+    storage: {
+      from: () => ({
+        createSignedUrl: async () => ({ data: null, error: { message: 'Access denied to pending object' } }),
+      }),
+    },
+    rpc: async () => ({ data: null, error: null }),
+  };
+
+  const pendingResource = makeResource({ status: 'pending' });
+  const signFailRepo = new SupabaseCommunityRepository(signFailClient as never);
+  const signFailRes = await signFailRepo.getSignedDownloadUrl(pendingResource);
+  assert.equal(signFailRes.url, undefined);
+  assert.ok(signFailRes.error?.includes('Access denied to pending object'));
+
+  let rpcCalled = false;
+  const approvedWithRejectedRpcClient = {
+    storage: {
+      from: () => ({
+        createSignedUrl: async () => ({
+          data: { signedUrl: 'https://example.supabase.co/storage/v1/object/sign/ok?token=abc' },
+          error: null,
+        }),
+      }),
+    },
+    rpc: () => {
+      rpcCalled = true;
+      return Promise.reject(new Error('Telemetry RPC offline'));
+    },
+  };
+
+  const approvedResource = makeResource({ status: 'approved' });
+  const okRepo = new SupabaseCommunityRepository(approvedWithRejectedRpcClient as never);
+  const okRes = await okRepo.getSignedDownloadUrl(approvedResource);
+  assert.equal(
+    okRes.url,
+    'https://example.supabase.co/storage/v1/object/sign/ok?token=abc'
+  );
+  assert.equal(okRes.error, undefined);
+  assert.equal(rpcCalled, true);
+
+  // Yield a microtask so any unhandled rejection would surface inside this test
+  await Promise.resolve();
+});
+

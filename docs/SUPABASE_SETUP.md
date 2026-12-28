@@ -64,3 +64,25 @@ For complete redirect allowlist rules, email branding setup, and Custom SMTP req
   - If the account has **no cloud progress yet**, KOTO offers to save the guest progress to the cloud (or start fresh).
   - If the account **already has cloud progress**, KOTO lets the learner choose between **Merging Progress** (deduplicating completed lessons and XP so nothing is double-counted) or **Using Cloud Progress**.
   - Local guest progress is cleared only after the cloud save succeeds.
+
+---
+
+## 5. Safe Manual Rollout Sequence (Migrations `004`–`006` Verification)
+
+Use this exact sequence when enabling Community Library tables on a live Supabase project (do **not** apply Migration `007` or `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` as part of this rollout):
+
+1. Back up your database (or confirm point-in-time recovery / snapshot availability in Supabase Dashboard).
+2. Confirm `.env` points to the intended project (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`). Never commit secrets or place `service_role` keys in `VITE_*`.
+3. Run [`supabase/verification/00_preflight_read_only.sql`](../supabase/verification/00_preflight_read_only.sql) in **Supabase SQL Editor** and save the baseline output.
+4. Confirm migrations `001`–`003` (`profiles`, `learner_progress`, `review_cards`, `review_logs`, triggers, RPCs, and RLS policies) are present and RLS is enabled.
+5. Run `supabase/migrations/004_community_library_schema.sql` in **Supabase SQL Editor** (if not yet applied).
+6. Run `supabase/migrations/005_community_library_functions.sql` in **Supabase SQL Editor**.
+7. Run `supabase/migrations/006_community_library_rls_and_storage.sql` in **Supabase SQL Editor**.
+8. Run [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql) and verify every expected table, RLS flag, policy, trigger, function, `anon` grant check, and private Storage bucket returns `PASS`.
+9. Verify `storage.buckets` lists `community-resources` with `public = false` and `file_size_limit = 15728640` (15 MB).
+10. Sign up your designated admin account in KOTO, copy its UUID from **Authentication → Users**, and insert it into `public.community_moderators` (see [`docs/COMMUNITY_LIBRARY_DATABASE.md`](./COMMUNITY_LIBRARY_DATABASE.md)).
+11. Confirm moderator count via `select count(*) from public.community_moderators;` and confirm the **Moderation** tab appears for that account only.
+12. Create two non-moderator test learner accounts (**User A** and **User B**) and execute every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md), recording actual results honestly.
+13. Confirm Auth **Site URL**, **Redirect URLs**, email templates, and SMTP settings match your deployed origin ([`docs/AUTH_AND_EMAIL_BRANDING.md`](./AUTH_AND_EMAIL_BRANDING.md)).
+14. Only after **all** matrix rows pass on the live project, remove temporary test uploads/rows and mark the Community Library ready for production use.
+

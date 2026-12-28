@@ -71,9 +71,16 @@ The **KOTO Community Library** (`みんなの日本語図書館`) is a moderated
 
 ---
 
-## 6. Production Readiness Notice
+## 6. Error Handling & Production Readiness Notice
 
-The Community Library frontend, validation logic, unit tests, and raw PostgreSQL SQL migrations (`004`–`006`) are implemented and verified locally. **Live production readiness requires:**
-1. Executing `004_community_library_schema.sql`, `005_community_library_functions.sql`, and `006_community_library_rls_and_storage.sql` in your Supabase SQL Editor.
+The Community Library client (`src/services/communityRepository.ts` and `src/components/views/CommunityLibraryView.tsx`) enforces explicit failure handling:
+- Distinguishes missing tables (`42P01` / `PGRST205`), expired sessions (`401` / `PGRST301`), database policy denials (`42501` / `403`), and network failures instead of reporting permission errors as missing setup.
+- Fails closed on moderator-check errors (`isModerator = false`) while surfacing the error explicitly instead of silently hiding failures behind empty states.
+- Checks orphan file cleanup results after failed metadata inserts and verifies deleted database rows (`.select('id')`) before deleting attached Storage files.
+- Absorbs rejected non-fatal download-counter RPC calls so signed URLs and external links continue to open cleanly.
+
+**Not yet production-ready for live community uploads.** Live production readiness requires:
+1. Running [`supabase/verification/00_preflight_read_only.sql`](../supabase/verification/00_preflight_read_only.sql), executing `004`–`006` in Supabase SQL Editor, and confirming [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql) returns `PASS` (see [`docs/SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) Section 5).
 2. Adding at least one moderator UUID into `public.community_moderators`.
-3. End-to-end verification in your live Supabase project of file upload, private pending storage isolation, moderator approval, signed public download, bookmarking, and reporting across two real accounts.
+3. Completing every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md) across Anonymous, User A, User B, and Moderator accounts on the live Supabase project.
+

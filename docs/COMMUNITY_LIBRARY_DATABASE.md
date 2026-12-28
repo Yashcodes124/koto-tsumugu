@@ -66,3 +66,22 @@ on conflict (user_id) do update set role = 'admin';
 ```
 
 Reload KOTO while signed in as that account to unlock the **Moderation** tab inside Community Library.
+
+---
+
+## 5. Verification Tooling & Read-Only Audit Notes (Phase 7)
+
+Migrations `001`–`006` remain **unchanged** and Migration `007` plus `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` remain **unapplied**.
+
+### Verification Scripts
+- **Preflight (read-only):** [`supabase/verification/00_preflight_read_only.sql`](../supabase/verification/00_preflight_read_only.sql)
+- **Postflight (read-only):** [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql)
+- **Manual Live RLS Matrix:** [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md)
+
+### Documented Review Observations (Require Separate Approved Migration to Change)
+1. **Storage file extension validation (`006`):** `allowed_mime_types` includes `application/octet-stream` (needed for `.apkg`). The Storage `INSERT` policy checks bucket, uploader folder, and `..` traversal, but does not enforce allowed file extensions server-side. Uploads remain private and require moderator approval before public signed-URL access.
+2. **Moderator check RPC visibility (`005`):** `public.is_community_moderator(p_uid uuid)` is currently granted to `anon, authenticated` and accepts an arbitrary UUID. A future approved hardening migration can restrict it to `authenticated` comparing against `auth.uid()` where not required internally by RLS.
+3. **Download counter abuse (`005`):** `increment_resource_download(p_resource_id uuid)` is granted to `anon, authenticated` without rate limiting or deduplication (non-blocking technical debt).
+4. **Unused full-text GIN index (`004`):** `idx_community_resources_search_gin` is not currently used by the client's PostgREST `ILIKE` filter (tracked in `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`).
+5. **Owner delete vs. Storage object (`006`):** Direct API callers deleting a Storage object without deleting its DB row could leave a dangling `storage_path`. Inside KOTO, `deleteOwnResource` verifies row deletion via `.select('id')` first and explicitly reports any follow-up Storage cleanup failure.
+

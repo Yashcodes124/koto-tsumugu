@@ -355,7 +355,10 @@ test('Phase 6C N4 Kanji expansion preserves legacy entries, applies factual fixe
 
 test('Stage D: migrateLegacyKanjiScheduleToFsrs transitions legacy records safely, idempotently, and aligns due counts', () => {
   const now = new Date('2026-12-20T12:00:00.000Z');
-  const futureDueIso = '2026-12-28T12:00:00.000Z';
+  // Keep futureDueIso genuinely in the future relative to both fixture `now` and wall-clock `sanitizeProgressPayload`
+  const futureDueIso = new Date(
+    Math.max(now.getTime(), Date.now()) + 30 * 24 * 60 * 60 * 1000
+  ).toISOString();
   const pastDueIso = '2026-12-10T12:00:00.000Z';
 
   // Existing enrolled FSRS entry that MUST NOT be overwritten

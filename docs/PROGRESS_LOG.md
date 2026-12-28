@@ -4,6 +4,21 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 7 — Workspace Recovery, Reconciliation & Supabase Integration Hardening (`Completed`)
+
+**Date:** 2026-12-28  
+**Goal:** Recover and verify workspace state sequentially, harden Community Library failure handling without altering Supabase migrations `001`–`006` (Migration `007` and `COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md` remain unapplied), add read-only SQL verification tooling and a manual live RLS matrix, expand unit tests, and reconcile setup/database docs with honest verification classifications.
+
+### Key Deliverables Implemented
+- **Workspace Recovery & Baseline Integrity:** Verified migrations `001`–`006`, `bun.lock`, `.env.example`, `.github/workflows/ci.yml`, `public/images/*.webp`, `src/data/assets.ts`, `tsconfig.json`, and `.aistudio/` remain intact with zero empty files.
+- **Community Library Error-Handling Hardening (`src/services/communityRepository.ts`, `src/components/views/CommunityLibraryView.tsx`):** Added `classifyCommunityError()` so `42P01`/`PGRST205` (`missing_schema`), `401`/`PGRST301` (`session_expired`), `42501`/`403` (`permission_denied`), and network errors are classified accurately instead of misreporting RLS failures as missing tables. Added backward-compatible `*Result` / `checkModeratorStatus` methods that surface failures explicitly (failing closed on moderator-check errors), wired a retryable error banner in `CommunityLibraryView.tsx`, surfaced orphan Storage cleanup failures in `submitCommunityResource()`, verified deleted DB rows via `.select('id')` before Storage removal in `deleteOwnResource()`, and safely caught non-fatal `increment_resource_download` RPC rejections in `getSignedDownloadUrl()`.
+- **Read-Only Supabase Verification Suite (`supabase/verification/`):** Created strictly read-only `00_preflight_read_only.sql`, `01_postflight_read_only.sql` (`PASS`/`WARN`/`NOT FOUND` checks covering tables, RLS, indexes, functions, `search_path`, triggers, policies, `anon` grants, and private Storage bucket), and `02_live_rls_test_matrix.md` (all rows marked `Not yet executed` pending live execution).
+- **Tests (`src/services/communityLibrary.test.ts`, `src/data/kanji.test.ts`):** Added **6** targeted Phase 7 Community Library tests (covering error classification, fail-closed moderator check, upload/orphan cleanup failures, zero-row/partial delete, report/moderation error propagation, and rejected download-counter RPC). Fixed a pre-existing date-expiration issue in `src/data/kanji.test.ts` line 358 (`futureDueIso` hardcoded to `'2026-12-28T12:00:00.000Z'`, which had just passed UTC wall-clock time) by computing it dynamically 30 days ahead of `max(now, Date.now())`.
+- **Documentation Sync:** Updated `docs/SUPABASE_SETUP.md` (14-step safe manual rollout sequence), `docs/COMMUNITY_LIBRARY_DATABASE.md` (read-only SQL audit observations & links), `docs/COMMUNITY_LIBRARY.md` (error-handling guarantees & non-production-ready status until live `004`–`006` + RLS verification), and `docs/PROGRESS_LOG.md`.
+- **Verification Snapshot:** `bun install --frozen-lockfile` exit `0` (`61` installs / `151` packages); `bun run typecheck` exit `0`; `bun run test` **120 / 120 pass** (`4,042ms`); `bun run build` **`1.15s`** (`dist/` `4.0M`); `bun audit` **0 vulnerabilities** (`148` packages); headless Chromium (`playwright-cli`) Desktop (`1440×900`) and Mobile (`390×844`) verified across Home, Learning Journey, Kanji Center, Practice Studio, Reading, Speaking, Review Sanctuary, Profile, and Community Library with zero runtime errors and zero overflow (only expected remote Supabase HTTP `404` on unprovisioned `/rest/v1/community_resources`, accurately classified as `missing_schema`). Live authenticated Supabase writes, moderator approval, and RLS matrix execution remain **not verified**.
+
+---
+
 ## Engineering Closure Pass & Reproducible Verification (`Completed`)
 
 **Date:** 2026-12-27  

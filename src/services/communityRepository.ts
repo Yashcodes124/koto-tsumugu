@@ -118,11 +118,141 @@ export function sanitizeCommunitySearchTerm(raw: string): string {
     .trim();
 }
 
+export type CommunityErrorKind =
+  | 'not_configured'
+  | 'missing_schema'
+  | 'session_expired'
+  | 'permission_denied'
+  | 'network_error'
+  | 'unknown';
+
+export interface ClassifiedCommunityError {
+  kind: CommunityErrorKind;
+  message: string;
+  code?: string;
+}
+
+export interface CommunityDataResult<T> {
+  data: T;
+  error?: string;
+  errorKind?: CommunityErrorKind;
+}
+
+export interface ModeratorCheckResult {
+  isModerator: boolean;
+  error?: string;
+  errorKind?: CommunityErrorKind;
+}
+
+interface ErrorLike {
+  code?: string | null;
+  message?: string | null;
+  status?: number | null;
+}
+
+/**
+ * Classifies Supabase / PostgREST / Storage errors accurately so permission,
+ * RLS, session-expiry, and network failures are never misreported as
+ * missing tables or silently replaced with empty lists.
+ */
+export function classifyCommunityError(
+  error: ErrorLike | null | undefined
+): ClassifiedCommunityError {
+  const code = typeof error?.code === 'string' ? error.code.trim() : undefined;
+  const rawMessage =
+    typeof error?.message === 'string' && error.message.trim().length > 0
+      ? error.message.trim()
+      : 'Unexpected Supabase error.';
+  const msg = rawMessage.toLowerCase();
+  const status = typeof error?.status === 'number' ? error.status : undefined;
+
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table') ||
+    msg.includes('schema cache')
+  ) {
+    return {
+      kind: 'missing_schema',
+      code,
+      message:
+        'Community Library tables are not provisioned in your Supabase project yet. Run SQL migrations 004, 005, and 006 in Supabase SQL Editor.',
+    };
+  }
+
+  if (
+    code === 'PGRST301' ||
+    status === 401 ||
+    msg.includes('jwt') ||
+    msg.includes('session expired') ||
+    msg.includes('not authenticated') ||
+    msg.includes('invalid claim') ||
+    msg.includes('token is expired')
+  ) {
+    return {
+      kind: 'session_expired',
+      code,
+      message: 'Your session expired or could not be verified. Please sign in again.',
+    };
+  }
+
+  if (
+    code === '42501' ||
+    status === 403 ||
+    msg.includes('permission denied') ||
+    msg.includes('row-level security') ||
+    msg.includes('not authorized') ||
+    msg.includes('forbidden')
+  ) {
+    return {
+      kind: 'permission_denied',
+      code,
+      message: `Access denied by database policy: ${rawMessage}`,
+    };
+  }
+
+  if (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed') ||
+    msg.includes('fetch failed') ||
+    msg.includes('timeout') ||
+    msg.includes('econnrefused')
+  ) {
+    return {
+      kind: 'network_error',
+      code,
+      message: 'Network error while reaching Supabase. Check your connection and retry.',
+    };
+  }
+
+  return {
+    kind: 'unknown',
+    code,
+    message: rawMessage,
+  };
+}
+
+function safeIncrementDownload(client: SupabaseClient, resourceId: string): void {
+  try {
+    const maybePromise = client.rpc('increment_resource_download', {
+      p_resource_id: resourceId,
+    });
+    void Promise.resolve(maybePromise).catch(() => {
+      // Non-fatal telemetry counter; signed URL or external link must still work.
+    });
+  } catch {
+    // Synchronous mock/client throw must not block legitimate resource access.
+  }
+}
+
 export interface CommunityLibraryLoadResult {
   resources: CommunityResource[];
   liveDatabaseConnected: boolean;
   hasMore?: boolean;
   setupNotice?: string;
+  errorKind?: CommunityErrorKind;
 }
 
 export interface CommunityLibraryQueryOptions {
@@ -154,6 +284,7 @@ export class SupabaseCommunityRepository {
         resources: [],
         liveDatabaseConnected: false,
         hasMore: false,
+        errorKind: 'not_configured',
         setupNotice:
           'Configure VITE_SUPABASE_URL & VITE_SUPABASE_PUBLISHABLE_KEY and run SQL migrations 004–006 to enable live community uploads.',
       };
@@ -204,16 +335,13 @@ export class SupabaseCommunityRepository {
     // Fetch one extra row to determine hasMore honestly without a separate COUNT query
     const { data, error } = await query.range(offset, offset + limit);
     if (error) {
-      const missingTable =
-        error.code === '42P01' ||
-        error.message.toLowerCase().includes('community_resources');
+      const classified = classifyCommunityError(error);
       return {
         resources: [],
         liveDatabaseConnected: false,
         hasMore: false,
-        setupNotice: missingTable
-          ? 'Community Library tables are not provisioned in your Supabase project yet. Run SQL migrations 004, 005, and 006 in Supabase SQL Editor.'
-          : error.message,
+        errorKind: classified.kind,
+        setupNotice: classified.message,
       };
     }
 
@@ -228,9 +356,14 @@ export class SupabaseCommunityRepository {
     };
   }
 
-  async listMyUploads(userId: string): Promise<CommunityResource[]> {
+  async listMyUploadsResult(
+    userId: string
+  ): Promise<CommunityDataResult<CommunityResource[]>> {
     const client = this.getClient();
-    if (!client || !userId) return [];
+    if (!client) {
+      return { data: [], errorKind: 'not_configured', error: 'Supabase is not configured.' };
+    }
+    if (!userId) return { data: [] };
 
     const { data, error } = await client
       .from('community_resources')
@@ -239,13 +372,28 @@ export class SupabaseCommunityRepository {
       .order('created_at', { ascending: false })
       .limit(100);
 
-    if (error) return [];
-    return ((data as CommunityResourceRow[]) ?? []).map(mapResourceRow);
+    if (error) {
+      const classified = classifyCommunityError(error);
+      return { data: [], error: classified.message, errorKind: classified.kind };
+    }
+    return { data: ((data as CommunityResourceRow[]) ?? []).map(mapResourceRow) };
   }
 
-  async checkIsModerator(userId: string): Promise<boolean> {
+  async listMyUploads(userId: string): Promise<CommunityResource[]> {
+    const result = await this.listMyUploadsResult(userId);
+    return result.data;
+  }
+
+  async checkModeratorStatus(userId: string): Promise<ModeratorCheckResult> {
     const client = this.getClient();
-    if (!client || !userId) return false;
+    if (!client) {
+      return {
+        isModerator: false,
+        errorKind: 'not_configured',
+        error: 'Supabase is not configured.',
+      };
+    }
+    if (!userId) return { isModerator: false };
 
     const { data, error } = await client
       .from('community_moderators')
@@ -253,13 +401,29 @@ export class SupabaseCommunityRepository {
       .eq('user_id', userId)
       .maybeSingle();
 
-    if (error || !data) return false;
-    return true;
+    if (error) {
+      const classified = classifyCommunityError(error);
+      // Fail closed while surfacing the error explicitly instead of silently reporting non-moderator.
+      return {
+        isModerator: false,
+        error: classified.message,
+        errorKind: classified.kind,
+      };
+    }
+
+    return { isModerator: Boolean(data) };
   }
 
-  async listModerationQueue(): Promise<CommunityResource[]> {
+  async checkIsModerator(userId: string): Promise<boolean> {
+    const result = await this.checkModeratorStatus(userId);
+    return result.isModerator;
+  }
+
+  async listModerationQueueResult(): Promise<CommunityDataResult<CommunityResource[]>> {
     const client = this.getClient();
-    if (!client) return [];
+    if (!client) {
+      return { data: [], errorKind: 'not_configured', error: 'Supabase is not configured.' };
+    }
 
     const { data, error } = await client
       .from('community_resources')
@@ -268,13 +432,23 @@ export class SupabaseCommunityRepository {
       .order('created_at', { ascending: true })
       .limit(100);
 
-    if (error) return [];
-    return ((data as CommunityResourceRow[]) ?? []).map(mapResourceRow);
+    if (error) {
+      const classified = classifyCommunityError(error);
+      return { data: [], error: classified.message, errorKind: classified.kind };
+    }
+    return { data: ((data as CommunityResourceRow[]) ?? []).map(mapResourceRow) };
   }
 
-  async listOpenReports(): Promise<ResourceReportRecord[]> {
+  async listModerationQueue(): Promise<CommunityResource[]> {
+    const result = await this.listModerationQueueResult();
+    return result.data;
+  }
+
+  async listOpenReportsResult(): Promise<CommunityDataResult<ResourceReportRecord[]>> {
     const client = this.getClient();
-    if (!client) return [];
+    if (!client) {
+      return { data: [], errorKind: 'not_configured', error: 'Supabase is not configured.' };
+    }
 
     const { data, error } = await client
       .from('resource_reports')
@@ -283,21 +457,44 @@ export class SupabaseCommunityRepository {
       .order('created_at', { ascending: true })
       .limit(100);
 
-    if (error) return [];
-    return ((data as ResourceReportRow[]) ?? []).map(mapReportRow);
+    if (error) {
+      const classified = classifyCommunityError(error);
+      return { data: [], error: classified.message, errorKind: classified.kind };
+    }
+    return { data: ((data as ResourceReportRow[]) ?? []).map(mapReportRow) };
   }
 
-  async listMyBookmarkIds(userId: string): Promise<string[]> {
+  async listOpenReports(): Promise<ResourceReportRecord[]> {
+    const result = await this.listOpenReportsResult();
+    return result.data;
+  }
+
+  async listMyBookmarkIdsResult(
+    userId: string
+  ): Promise<CommunityDataResult<string[]>> {
     const client = this.getClient();
-    if (!client || !userId) return [];
+    if (!client) {
+      return { data: [], errorKind: 'not_configured', error: 'Supabase is not configured.' };
+    }
+    if (!userId) return { data: [] };
 
     const { data, error } = await client
       .from('resource_bookmarks')
       .select('resource_id')
       .eq('user_id', userId);
 
-    if (error || !data) return [];
-    return (data as { resource_id: string }[]).map((row) => row.resource_id);
+    if (error) {
+      const classified = classifyCommunityError(error);
+      return { data: [], error: classified.message, errorKind: classified.kind };
+    }
+    return {
+      data: ((data as { resource_id: string }[]) ?? []).map((row) => row.resource_id),
+    };
+  }
+
+  async listMyBookmarkIds(userId: string): Promise<string[]> {
+    const result = await this.listMyBookmarkIdsResult(userId);
+    return result.data;
   }
 
   async toggleBookmark(
@@ -405,10 +602,24 @@ export class SupabaseCommunityRepository {
 
     if (insertError) {
       // Clean up orphaned Storage file if DB insert failed
+      let cleanupWarning = '';
       if (storagePath) {
-        await client.storage.from(COMMUNITY_STORAGE_BUCKET).remove([storagePath]);
+        try {
+          const { error: cleanupError } = await client.storage
+            .from(COMMUNITY_STORAGE_BUCKET)
+            .remove([storagePath]);
+          if (cleanupError) {
+            cleanupWarning = ` Warning: orphaned file cleanup failed (${cleanupError.message}). Path: ${storagePath}`;
+          }
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'unexpected cleanup error';
+          cleanupWarning = ` Warning: orphaned file cleanup failed (${reason}). Path: ${storagePath}`;
+        }
       }
-      return { error: `Could not save resource metadata: ${insertError.message}` };
+      const classified = classifyCommunityError(insertError);
+      return {
+        error: `Could not save resource metadata: ${classified.message}${cleanupWarning}`,
+      };
     }
 
     onProgress?.(100);
@@ -422,18 +633,40 @@ export class SupabaseCommunityRepository {
     const client = this.getClient();
     if (!client) return { error: 'Supabase is not configured.' };
 
-    const { error } = await client
+    const { data, error } = await client
       .from('community_resources')
       .delete()
       .eq('id', resource.id)
-      .eq('uploader_id', userId);
+      .eq('uploader_id', userId)
+      .select('id');
 
-    if (error) return { error: error.message };
+    if (error) {
+      return { error: classifyCommunityError(error).message };
+    }
+
+    if (!data || (Array.isArray(data) && data.length === 0)) {
+      return {
+        error:
+          'Resource was not deleted. It may have already been removed or you may not have permission to delete it.',
+      };
+    }
 
     if (resource.storagePath) {
-      await client.storage
-        .from(COMMUNITY_STORAGE_BUCKET)
-        .remove([resource.storagePath]);
+      try {
+        const { error: storageError } = await client.storage
+          .from(COMMUNITY_STORAGE_BUCKET)
+          .remove([resource.storagePath]);
+        if (storageError) {
+          return {
+            error: `Resource record was deleted, but attached file cleanup failed (${storageError.message}). Please report this to a moderator.`,
+          };
+        }
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'unexpected storage error';
+        return {
+          error: `Resource record was deleted, but attached file cleanup failed (${reason}). Please report this to a moderator.`,
+        };
+      }
     }
     return {};
   }
@@ -524,9 +757,7 @@ export class SupabaseCommunityRepository {
       }
 
       if (resource.status === 'approved') {
-        void client.rpc('increment_resource_download', {
-          p_resource_id: resource.id,
-        });
+        safeIncrementDownload(client, resource.id);
       }
 
       return { url: data.signedUrl };
@@ -534,9 +765,7 @@ export class SupabaseCommunityRepository {
 
     if (resource.externalUrl) {
       if (client && resource.status === 'approved') {
-        void client.rpc('increment_resource_download', {
-          p_resource_id: resource.id,
-        });
+        safeIncrementDownload(client, resource.id);
       }
       return { url: resource.externalUrl };
     }

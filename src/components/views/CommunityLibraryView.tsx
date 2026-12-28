@@ -126,6 +126,7 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
 
   const [liveConnected, setLiveConnected] = useState(false);
   const [setupNotice, setSetupNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -134,6 +135,7 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
 
   const refreshLibrary = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     const approvedRes = await communityRepository.listApprovedResources(undefined, {
       limit: DEFAULT_COMMUNITY_PAGE_SIZE,
       offset: 0,
@@ -143,23 +145,32 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
     setLiveConnected(approvedRes.liveDatabaseConnected);
     setSetupNotice(approvedRes.setupNotice ?? null);
 
-    if (authUser?.id && approvedRes.liveDatabaseConnected) {
-      const [uploads, savedIds, modFlag] = await Promise.all([
-        communityRepository.listMyUploads(authUser.id),
-        communityRepository.listMyBookmarkIds(authUser.id),
-        communityRepository.checkIsModerator(authUser.id),
-      ]);
-      setMyUploads(uploads);
-      setBookmarkIds(new Set(savedIds));
-      setIsModerator(modFlag);
+    const errors: string[] = [];
 
-      if (modFlag) {
-        const [queue, reports] = await Promise.all([
-          communityRepository.listModerationQueue(),
-          communityRepository.listOpenReports(),
+    if (authUser?.id && approvedRes.liveDatabaseConnected) {
+      const [uploadsRes, savedRes, modRes] = await Promise.all([
+        communityRepository.listMyUploadsResult(authUser.id),
+        communityRepository.listMyBookmarkIdsResult(authUser.id),
+        communityRepository.checkModeratorStatus(authUser.id),
+      ]);
+      if (uploadsRes.error) errors.push(`Uploads: ${uploadsRes.error}`);
+      if (savedRes.error) errors.push(`Bookmarks: ${savedRes.error}`);
+      if (modRes.error) errors.push(`Moderator check: ${modRes.error}`);
+
+      setMyUploads(uploadsRes.data);
+      setBookmarkIds(new Set(savedRes.data));
+      // Fails closed on any moderator-check error.
+      setIsModerator(modRes.isModerator);
+
+      if (modRes.isModerator) {
+        const [queueRes, reportsRes] = await Promise.all([
+          communityRepository.listModerationQueueResult(),
+          communityRepository.listOpenReportsResult(),
         ]);
-        setModerationQueue(queue);
-        setOpenReports(reports);
+        if (queueRes.error) errors.push(`Moderation queue: ${queueRes.error}`);
+        if (reportsRes.error) errors.push(`Open reports: ${reportsRes.error}`);
+        setModerationQueue(queueRes.data);
+        setOpenReports(reportsRes.data);
       } else {
         setModerationQueue([]);
         setOpenReports([]);
@@ -172,6 +183,7 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
       setOpenReports([]);
     }
 
+    setLoadError(errors.length > 0 ? errors.join(' ') : null);
     setLoading(false);
   }, [authUser?.id]);
 
@@ -186,6 +198,11 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
       limit: DEFAULT_COMMUNITY_PAGE_SIZE,
       offset: liveResources.length,
     });
+    if (!nextPage.liveDatabaseConnected && nextPage.setupNotice) {
+      setLoadError(`Could not load more uploads: ${nextPage.setupNotice}`);
+      setLoadingMoreLive(false);
+      return;
+    }
     setLiveResources((prev) => {
       const seen = new Set(prev.map((item) => item.id));
       return [...prev, ...nextPage.resources.filter((item) => !seen.has(item.id))];
@@ -494,6 +511,27 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
             <strong>Live Community Uploads Setup:</strong> {setupNotice} Curated editorial
             references remain browsable below while your database migrations are applied.
           </p>
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[#FEF2F2] border-2 border-[#FECACA] px-4 py-3 flex items-start justify-between gap-3 text-xs text-[#991B1B]"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong>Some community data could not be loaded:</strong> {loadError}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refreshLibrary()}
+            className="text-[#B91C1C] font-extrabold hover:underline shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       )}
 
