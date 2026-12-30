@@ -29,7 +29,7 @@ The **KOTO Community Library** (`みんなの日本語図書館`) is a moderated
   - Client-side blocked extensions (`FORBIDDEN_EXTENSIONS` in `src/utils/communityValidation.ts`): `.html`, `.htm`, `.svg`, `.js`, `.mjs`, `.cjs`, `.ts`, `.exe`, `.dll`, `.bat`, `.cmd`, `.sh`, `.php`, `.ps1`, `.msi`.
   - Allowed MIME types (`ALLOWED_RESOURCE_MIME_TYPES` in `src/utils/communityValidation.ts` and `006` bucket config): `application/pdf`, `text/csv`, `text/plain`, `text/markdown`, `application/json`, `application/zip`, `application/x-zip-compressed`, `application/octet-stream` (client also accepts empty `''` MIME when OS/browser omits it for `.apkg`/`.md`).
   - Maximum size: **15 MB** enforced both client-side (`src/utils/communityValidation.ts`) and server-side in Storage bucket config (`file_size_limit = 15728640`).
-  - Server-side filename-extension enforcement: **Not yet active** in the executed Migration `006` `community_storage_insert_own_folder` policy (which checks bucket, uploader folder, and `..` traversal only). A replacement `INSERT` policy enforcing the 7 allowed extensions case-insensitively is prepared and awaiting manual execution.
+  - Server-side filename-extension enforcement: **Verified active on hosted Supabase** (via `pg_policies` inspection of `community_storage_insert_own_folder`, which checks authenticated role, `bucket_id = 'community-resources'`, first-folder ownership via `auth.uid()`, `..` traversal rejection, and `lower(split_part(regexp_replace(name, '/+$', ''), '.', -1))` against the exact 7 allowed extensions `pdf`, `csv`, `txt`, `md`, `json`, `zip`, `apkg`). Note: the original local file `supabase/migrations/006_community_library_rls_and_storage.sql` does not contain this extension expression and is preserved unchanged as applied history (see [`docs/COMMUNITY_LIBRARY_DATABASE.md`](./COMMUNITY_LIBRARY_DATABASE.md) Section 5 for the drift note and reproducibility proposal). Minor edge case: the hosted `split_part` expression allows dotfile-only names such as `<uid>/.pdf` (which client `getFileExtension()` rejects).
 - **External Links:**
   - Strictly requires `https://` URLs.
   - Blocks `javascript:`, `data:`, `file:`, `localhost`, loopback, and private RFC1918 IP ranges.
@@ -82,9 +82,9 @@ The Community Library client (`src/services/communityRepository.ts` and `src/com
 - Checks orphan file cleanup results after failed metadata inserts and verifies deleted database rows (`.select('id')`) before deleting attached Storage files.
 - Absorbs rejected non-fatal download-counter RPC calls so signed URLs and external links continue to open cleanly.
 
-**Not yet production-ready for live community uploads.** Migrations `004`–`006` have been executed on the hosted project (per operator confirmation), and live production readiness still requires:
+**Not yet production-ready for live community uploads.** Migrations `004`–`006` have been executed on the hosted project and the `community-resources` bucket policies (including the case-insensitive 7-extension `INSERT` allowlist) have been verified via `pg_policies`. Remaining live gates:
 1. Confirming [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql) returns `PASS` across all objects (see [`docs/SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) Section 5).
-2. Applying the prepared server-side filename-extension allowlist replacement for `community_storage_insert_own_folder` (see [`docs/COMMUNITY_LIBRARY_DATABASE.md`](./COMMUNITY_LIBRARY_DATABASE.md) Section 5).
-3. Adding at least one moderator UUID into `public.community_moderators`.
+2. Confirming hosted `public.is_community_moderator(uuid)` reflects the self-only check from local `005` (and reviewing the separate Phase 8A baseline privilege proposal in [`docs/PHASE_8A_BASELINE_PRIVILEGE_REMEDIATION_PROPOSAL.md`](./PHASE_8A_BASELINE_PRIVILEGE_REMEDIATION_PROPOSAL.md)).
+3. Confirming at least one moderator UUID exists in `public.community_moderators`.
 4. Completing every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md) across Anonymous, User A, User B, and Moderator accounts on the live Supabase project.
 

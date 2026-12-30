@@ -36,6 +36,8 @@ function createTrackingMockClient(options?: {
   sessionUserId?: string;
   failRpc?: boolean;
   failCardsUpsert?: boolean;
+  learnerProgressData?: unknown | null;
+  reviewCardsData?: { item_id: string; review_data: unknown }[];
   reviewLogsData?: {
     id: string;
     item_id: string;
@@ -79,6 +81,15 @@ function createTrackingMockClient(options?: {
               if (table === 'learner_progress') {
                 return {
                   async maybeSingle() {
+                    if (options && 'learnerProgressData' in options) {
+                      return {
+                        data:
+                          options.learnerProgressData === null
+                            ? null
+                            : { progress_data: options.learnerProgressData },
+                        error: null,
+                      };
+                    }
                     return {
                       data: { progress_data: createInitialProgress('2026-12-15') },
                       error: null,
@@ -87,7 +98,10 @@ function createTrackingMockClient(options?: {
                 };
               }
               if (table === 'review_cards') {
-                return Promise.resolve({ data: [], error: null });
+                return Promise.resolve({
+                  data: options?.reviewCardsData ?? [],
+                  error: null,
+                });
               }
               if (table === 'review_logs') {
                 const orders: { col: string; ascending: boolean }[] = [];
@@ -490,5 +504,57 @@ test('Stage C: ReviewSubmissionGuard blocks concurrent double-clicks, surfaces e
   assert.equal(errOutcome.ambiguous, true);
   assert.equal(calls, 3);
   assert.equal(guard.isPending('rev-umi'), false);
+});
+
+test('Phase 8: loadCloudSnapshot recovers orphan review_cards and review_logs when learner_progress is missing', async () => {
+  // 1) Genuinely empty account still returns null (preserves guest migration prompt)
+  const emptyMock = createTrackingMockClient({
+    learnerProgressData: null,
+    reviewCardsData: [],
+    reviewLogsData: [],
+  });
+  const emptyRepo = new SupabaseProgressRepository('user-1', 'Sora', emptyMock.client);
+  assert.equal(await emptyRepo.loadCloudSnapshot(), null);
+
+  // 2) Orphan review_cards without learner_progress row are recovered into a base snapshot
+  const orphanCard = {
+    itemId: 'rev-umi',
+    strength: 3,
+    correctStreak: 2,
+    lastReviewedAt: '2026-12-29T10:00:00.000Z',
+    needsReview: false,
+  };
+  const cardsOnlyMock = createTrackingMockClient({
+    learnerProgressData: null,
+    reviewCardsData: [{ item_id: 'rev-umi', review_data: orphanCard }],
+    reviewLogsData: [],
+  });
+  const cardsOnlyRepo = new SupabaseProgressRepository('user-1', 'Sora', cardsOnlyMock.client);
+  const cardsRecovered = await cardsOnlyRepo.loadCloudSnapshot();
+  assert.ok(cardsRecovered !== null);
+  assert.equal(cardsRecovered.learnerName, 'Sora');
+  assert.equal(cardsRecovered.reviewEntries['rev-umi']?.strength, 3);
+  assert.equal(cardsRecovered.reviewEntries['rev-umi']?.correctStreak, 2);
+
+  // 3) Orphan review_logs without learner_progress row are recovered cleanly
+  const logsOnlyMock = createTrackingMockClient({
+    learnerProgressData: null,
+    reviewCardsData: [],
+    reviewLogsData: [
+      {
+        id: 'orphan-log-1',
+        item_id: 'rev-yama',
+        rating: 4,
+        reviewed_at: '2026-12-29T11:30:00.000Z',
+      },
+    ],
+  });
+  const logsOnlyRepo = new SupabaseProgressRepository('user-1', 'Sora', logsOnlyMock.client);
+  const logsRecovered = await logsOnlyRepo.loadCloudSnapshot();
+  assert.ok(logsRecovered !== null);
+  assert.equal(logsRecovered.reviewHistory?.length, 1);
+  assert.equal(logsRecovered.reviewHistory?.[0].id, 'orphan-log-1');
+  assert.equal(logsRecovered.reviewHistory?.[0].itemId, 'rev-yama');
+  assert.equal(logsRecovered.reviewHistory?.[0].rating, 4);
 });
 

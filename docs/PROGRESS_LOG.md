@@ -4,6 +4,23 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase 8 — Hosted Supabase Security Reconciliation & Audit (`Reconciled — Live RLS Matrix Pending`)
+
+**Date:** 2026-12-30  
+**Goal:** Reconcile local repository state with verified hosted Supabase migrations `004`–`006` and the hosted Storage `INSERT` 7-extension allowlist (without executing hosted SQL or altering applied migrations `001`–`006`), audit all 8 Community Library / Auth / Progress security and reliability areas, apply minimal backward-compatible client fixes with regression tests, and update verification docs and the live RLS test matrix.
+
+### Key Deliverables Implemented
+- **Hosted State Reconciled (Read-Only):** Documented verified hosted `community-resources` bucket (`public = false`, 15 MB limit, MIME allowlist, authenticated first-folder `INSERT` with `..` traversal check and case-insensitive 7-extension allowlist `pdf, csv, txt, md, json, zip, apkg` via `lower(split_part(regexp_replace(name, '/+$', ''), '.', -1))`) and noted drift vs untouched local `006` plus the minor `uid/.pdf` dotfile edge case. Kept Migration `007`, `COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`, and `PHASE_8A_BASELINE_PRIVILEGE_REMEDIATION_PROPOSAL.md` unapplied.
+- **Local Client Fixes (`src/services/progressRepository.ts`, `src/services/authService.ts`):**
+  - Fixed `SupabaseProgressRepository.loadCloudSnapshot()` so orphan `review_cards` / `review_logs` are recovered into `{ ...createInitialProgress(), learnerName: this.displayName }` when `learner_progress.progress_data` is absent (still returns `null` when all three are empty).
+  - Added `ProfileFetchResult`, `ProfileClientLike`, and `fetchOrEnsureUserProfileResult()` so `SELECT` errors, self-heal `UPSERT` errors, missing rows, and unconfigured clients report `{ profile: fallbackProfile, fallbackUsed: true, error }` while keeping `fetchOrEnsureUserProfile()` backward-compatible.
+- **Regression Tests Added (`progressRepository.test.ts`, `authHydration.test.ts`, `communityLibrary.test.ts`):** Added 3 focused Phase 8 test suites covering orphan card/log recovery (preserving `displayName`), honest profile fallback reporting, all 7 allowed uppercase extensions, all 15 forbidden extensions under `application/octet-stream`, malformed/dotfile edge cases, and `sanitizeCommunitySearchTerm()` (`%_,()*\` stripping + 100-char cap).
+- **Security Findings Documented (Proposal-Only, No DB Changes Executed):** Identified `enforce_resource_moderation_guard()` `UPDATE` branch missing `storage_path` `uploader_id/` prefix re-check (`005:94–124`), unreset metadata columns on `UPDATE`, `resource_reports` `INSERT` omitting `reviewed_by is null and resolution_note is null` (`006:148–165`), unauthenticated `increment_resource_download` counter inflation + external modal link bypass, and unused GIN search index (`idx_community_resources_search_gin`).
+- **Docs & Matrix Synced:** Updated `docs/COMMUNITY_LIBRARY.md`, `docs/COMMUNITY_LIBRARY_DATABASE.md`, `docs/PHASE_8_SECURITY_REMEDIATION_PROPOSAL.md`, `supabase/verification/01_postflight_read_only.sql` (informational note only), `supabase/verification/02_live_rls_test_matrix.md` (`C9`/`C10`, `D9`, `E3`–`E5`, all rows `Not yet executed`), and `docs/PROGRESS_LOG.md`.
+- **Verification Snapshot:** `bun run typecheck` (`tsc --noEmit`) exit `0`; `bun run lint` absent (`Script not found "lint"`); `bun run test` **123 / 123 pass** (`4` suites, `5,183.55ms`); `bun run build` (`vite build`) exit `0` in **`2.37s`** (`2,224` modules; chunk-size warning on `index-D4F_CZ1t.js` `1,686.26 kB`); `bun audit` **0 vulnerabilities** (`148` packages). Hosted `is_community_moderator` body confirmation and live authenticated RLS matrix (`anon`, User A, User B, Moderator) remain **not yet executed**.
+
+---
+
 ## Phase 7 — Workspace Recovery, Reconciliation & Supabase Integration Hardening (`Completed`)
 
 **Date:** 2026-12-28  

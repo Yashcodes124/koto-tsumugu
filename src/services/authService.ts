@@ -680,11 +680,56 @@ export async function processAuthCallback(
   };
 }
 
-export async function fetchOrEnsureUserProfile(
+export interface ProfileFetchResult {
+  profile: UserProfileRecord;
+  fallbackUsed: boolean;
+  error?: string;
+}
+
+interface ProfileRow {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  preferred_level: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ProfileClientLike {
+  from: (table: 'profiles') => {
+    select: (columns: string) => {
+      eq: (column: string, value: string) => {
+        maybeSingle: () => Promise<{
+          data: ProfileRow | null;
+          error: { message: string; code?: string } | null;
+        }>;
+      };
+    };
+    upsert: (
+      values: {
+        id: string;
+        display_name: string;
+        avatar_url: string;
+        preferred_level: string;
+      },
+      options: { onConflict: string }
+    ) => {
+      select: (columns: string) => {
+        maybeSingle: () => Promise<{
+          data: ProfileRow | null;
+          error: { message: string; code?: string } | null;
+        }>;
+      };
+    };
+  };
+}
+
+export async function fetchOrEnsureUserProfileResult(
   userId: string,
   fallbackEmail: string,
-  metadataDisplayName?: string
-): Promise<UserProfileRecord> {
+  metadataDisplayName?: string,
+  clientOverride?: ProfileClientLike | null
+): Promise<ProfileFetchResult> {
   const defaultName =
     metadataDisplayName?.trim().slice(0, 60) ||
     fallbackEmail.split('@')[0]?.slice(0, 60) ||
@@ -697,31 +742,49 @@ export async function fetchOrEnsureUserProfile(
     preferredLevel: 'Foundation',
   };
 
-  if (!supabase) return fallbackProfile;
+  const client =
+    clientOverride !== undefined
+      ? clientOverride
+      : (supabase as unknown as ProfileClientLike | null);
 
-  const { data, error } = await supabase
+  if (!client) {
+    return {
+      profile: fallbackProfile,
+      fallbackUsed: true,
+      error: 'Supabase is not configured.',
+    };
+  }
+
+  const { data, error } = await client
     .from('profiles')
     .select('id, display_name, avatar_url, preferred_level, created_at, updated_at')
     .eq('id', userId)
     .maybeSingle();
 
   if (error) {
-    return fallbackProfile;
+    return {
+      profile: fallbackProfile,
+      fallbackUsed: true,
+      error: `Could not load user profile: ${error.message}`,
+    };
   }
 
   if (data) {
     return {
-      id: data.id,
-      displayName: data.display_name || defaultName,
-      avatarUrl: sanitizeAvatarUrl(data.avatar_url),
-      preferredLevel: validateLevel(data.preferred_level),
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
+      fallbackUsed: false,
+      profile: {
+        id: data.id,
+        displayName: data.display_name || defaultName,
+        avatarUrl: sanitizeAvatarUrl(data.avatar_url),
+        preferredLevel: validateLevel(data.preferred_level),
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+      },
     };
   }
 
   // Fallback self-heal if profile trigger was not yet installed before signup
-  const { data: inserted } = await supabase
+  const { data: inserted, error: insertError } = await client
     .from('profiles')
     .upsert(
       {
@@ -735,16 +798,46 @@ export async function fetchOrEnsureUserProfile(
     .select('id, display_name, avatar_url, preferred_level, created_at, updated_at')
     .maybeSingle();
 
-  if (!inserted) return fallbackProfile;
+  if (insertError) {
+    return {
+      profile: fallbackProfile,
+      fallbackUsed: true,
+      error: `Could not create missing user profile: ${insertError.message}`,
+    };
+  }
+
+  if (!inserted) {
+    return {
+      profile: fallbackProfile,
+      fallbackUsed: true,
+      error: 'User profile record was not returned after creation.',
+    };
+  }
 
   return {
-    id: inserted.id,
-    displayName: inserted.display_name || defaultName,
-    avatarUrl: sanitizeAvatarUrl(inserted.avatar_url),
-    preferredLevel: validateLevel(inserted.preferred_level),
-    createdAt: inserted.created_at,
-    updatedAt: inserted.updated_at,
+    fallbackUsed: false,
+    profile: {
+      id: inserted.id,
+      displayName: inserted.display_name || defaultName,
+      avatarUrl: sanitizeAvatarUrl(inserted.avatar_url),
+      preferredLevel: validateLevel(inserted.preferred_level),
+      createdAt: inserted.created_at,
+      updatedAt: inserted.updated_at,
+    },
   };
+}
+
+export async function fetchOrEnsureUserProfile(
+  userId: string,
+  fallbackEmail: string,
+  metadataDisplayName?: string
+): Promise<UserProfileRecord> {
+  const result = await fetchOrEnsureUserProfileResult(
+    userId,
+    fallbackEmail,
+    metadataDisplayName
+  );
+  return result.profile;
 }
 
 export async function updateUserProfile(

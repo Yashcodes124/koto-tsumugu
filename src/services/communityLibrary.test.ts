@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CommunityResource } from '../types/community';
 import {
+  ALLOWED_RESOURCE_EXTENSIONS,
   buildSafeStoragePath,
   canManageResource,
   canTransitionModerationStatus,
   filterVisibleResources,
+  FORBIDDEN_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
   validateExternalUrl,
   validateResourceSubmission,
@@ -13,6 +15,7 @@ import {
 } from '../utils/communityValidation';
 import {
   classifyCommunityError,
+  sanitizeCommunitySearchTerm,
   SupabaseCommunityRepository,
 } from './communityRepository';
 
@@ -574,5 +577,57 @@ test('Phase 7: getSignedDownloadUrl reports signing failure and absorbs rejected
 
   // Yield a microtask so any unhandled rejection would surface inside this test
   await Promise.resolve();
+});
+
+test('Phase 8: extension allowlist, forbidden list, edge-case filenames, and PostgREST search sanitizer hold strictly', () => {
+  assert.deepEqual(
+    [...ALLOWED_RESOURCE_EXTENSIONS],
+    ['pdf', 'csv', 'txt', 'md', 'json', 'zip', 'apkg']
+  );
+
+  // All 7 allowed extensions succeed case-insensitively
+  for (const ext of ALLOWED_RESOURCE_EXTENSIONS) {
+    assert.equal(
+      validateUploadFile({
+        name: `STUDY_GUIDE.${ext.toUpperCase()}`,
+        size: 1024,
+        type: 'application/octet-stream',
+      }).valid,
+      true,
+      `Allowed uppercase extension .${ext.toUpperCase()} should pass`
+    );
+  }
+
+  // All 15 forbidden extensions are blocked even with octet-stream MIME
+  for (const ext of FORBIDDEN_EXTENSIONS) {
+    assert.equal(
+      validateUploadFile({
+        name: `payload.${ext}`,
+        size: 1024,
+        type: 'application/octet-stream',
+      }).valid,
+      false,
+      `Forbidden extension .${ext} must be rejected`
+    );
+  }
+
+  // Dotfile-only, trailing dot, missing extension, and double extension rejected
+  for (const bad of ['.pdf', 'guide.pdf.', 'README', 'sheet.pdf.html', 'notes.tar.gz']) {
+    assert.equal(
+      validateUploadFile({
+        name: bad,
+        size: 1024,
+        type: 'application/octet-stream',
+      }).valid,
+      false,
+      `Edge-case filename "${bad}" must be rejected`
+    );
+  }
+
+  // sanitizeCommunitySearchTerm blocks PostgREST OR/wildcard injection and enforces 100-char cap
+  const injected = sanitizeCommunitySearchTerm('kanji,status.eq.pending(test)%_*\\');
+  assert.equal(/[\%_,()*\\]/.test(injected), false);
+  assert.equal(injected, 'kanji status.eq.pending test');
+  assert.equal(sanitizeCommunitySearchTerm('a'.repeat(150)).length, 100);
 });
 

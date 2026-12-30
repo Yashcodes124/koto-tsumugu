@@ -46,11 +46,12 @@ Run these migrations in your Supabase Dashboard **SQL Editor** after migrations 
   - Prevents non-moderators from modifying `status`, `editor_featured`, `approved_by`, `approved_at`, `rejection_reason`, `bookmarks_count`, or `downloads_count`.
   - Automatically resets `status = 'pending'` if an uploader edits title/description/file/URL after approval.
 - **Private Storage Bucket (`community-resources`, `public = false`, `file_size_limit = 15728640`):**
-  - Upload (`INSERT`, current executed Migration `006` policy `community_storage_insert_own_folder`) requires an authenticated user uploading inside `${auth.uid()}/...` with zero `..` traversal and matching one of the configured bucket MIME types (`application/pdf`, `text/csv`, `text/plain`, `text/markdown`, `application/json`, `application/zip`, `application/x-zip-compressed`, `application/octet-stream`). It does **not** yet enforce a server-side filename-extension allowlist (see Section 5 below for the prepared replacement policy SQL).
+  - Upload (`INSERT`, hosted `community_storage_insert_own_folder` verified via `pg_policies`): requires `authenticated`, `bucket_id = 'community-resources'`, first-folder ownership via `auth.uid()`, `..` traversal substring rejection, matching bucket MIME types (`application/pdf`, `text/csv`, `text/plain`, `text/markdown`, `application/json`, `application/zip`, `application/x-zip-compressed`, `application/octet-stream`), and case-insensitive extension allowlist `lower(split_part(regexp_replace(name, '/+$', ''), '.', -1))` in `('pdf', 'csv', 'txt', 'md', 'json', 'zip', 'apkg')`. (Original local file `supabase/migrations/006_community_library_rls_and_storage.sql` is preserved unchanged without the extension check; see Section 5 below.)
   - Read (`SELECT` / signed URL generation) succeeds **only** if:
     1. Caller owns the folder (`(storage.foldername(name))[1] = auth.uid()::text`), OR
     2. Caller is a verified moderator (`public.is_community_moderator(auth.uid())`), OR
     3. A linked row in `public.community_resources` exists with `storage_path = name AND status = 'approved'`.
+  - Delete (`DELETE`) succeeds **only** for folder owners or verified moderators.
   - Result: Pending or rejected uploaded files cannot be accessed publicly.
 
 ---
@@ -79,32 +80,15 @@ Migrations `001`–`004` and `006` remain **unchanged** on disk. Migration `005`
 - **Manual Live RLS Matrix:** [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md)
 
 ### Documented Review Observations
-1. **Storage file extension validation (`006` — Replacement SQL Prepared, NOT YET EXECUTED):** `allowed_mime_types` includes `application/octet-stream` (needed for `.apkg`). The executed Migration `006` `INSERT` policy checks bucket, uploader folder, and `..` traversal, but does not enforce allowed filename extensions server-side. Client upload validation (`ALLOWED_RESOURCE_EXTENSIONS` in `src/utils/communityValidation.ts`, `accept` in `src/components/library/ResourceUploadModal.tsx`) supports exactly 7 extensions: `pdf`, `csv`, `txt`, `md`, `json`, `zip`, `apkg`. Prepared replacement policy (preserves existing bucket, folder ownership, and `..` checks; rejects missing, dotfile-only, trailing-dot, and unsupported extensions; leaves `SELECT` and `DELETE` policies unchanged):
-
-```sql
-drop policy if exists "community_storage_insert_own_folder" on storage.objects;
-create policy "community_storage_insert_own_folder"
-  on storage.objects
-  for insert
-  to authenticated
-  with check (
-    bucket_id = 'community-resources'
-    and (storage.foldername(name))[1] = auth.uid()::text
-    and position('..' in name) = 0
-    and lower(coalesce(substring(name from '[^/]\.([^./]+)$'), '')) in (
-      'pdf',
-      'csv',
-      'txt',
-      'md',
-      'json',
-      'zip',
-      'apkg'
-    )
-  );
-```
-
+1. **Storage file extension validation (`006` vs. confirmed hosted `pg_policies` drift):**
+   - **Hosted state (verified via `pg_policies`, do NOT replace unnecessarily):** The live `community_storage_insert_own_folder` policy enforces `authenticated`, `bucket_id = 'community-resources'`, first-folder ownership via `auth.uid()`, `..` traversal check, and the case-insensitive 7-extension allowlist (`pdf`, `csv`, `txt`, `md`, `json`, `zip`, `apkg`) via `lower(split_part(regexp_replace(name, '/+$', ''), '.', -1))`.
+   - **Comparison with client validation:** Exact 7-extension match with `ALLOWED_RESOURCE_EXTENSIONS` (`src/utils/communityValidation.ts`), `accept` (`src/components/library/ResourceUploadModal.tsx`), and `acceptHint` (`src/data/communityResources.ts`). Blocks missing extensions, trailing dots, folder-extension tricks (`a.pdf/b`), double extensions (`sheet.pdf.html`), and disallowed extensions disguised as `application/octet-stream`.
+   - **Minor edge case:** `split_part('uid/.pdf', '.', -1)` evaluates to `'pdf'` (allowed server-side), whereas client `getFileExtension('.pdf')` rejects dotfile-only names. Impact is very low because uploads still require allowed MIME types and human moderation approval.
+   - **Local migration history preserved:** `supabase/migrations/006_community_library_rls_and_storage.sql` is intentionally **not** rewritten. For reproducible fresh-environment provisioning only (proposal — **not executed**), a future migration (e.g., `008_storage_extension_allowlist.sql`) can capture either the verified hosted policy or the stricter dotfile-rejecting regex `lower(coalesce(substring(name from '[^/]\.([^./]+)$'), '')) in ('pdf','csv','txt','md','json','zip','apkg')`. See [`docs/PHASE_8_SECURITY_REMEDIATION_PROPOSAL.md`](./PHASE_8_SECURITY_REMEDIATION_PROPOSAL.md) §2.2.
+   - **Residual limitation:** PostgreSQL RLS checks filename metadata only, not binary file magic bytes. Keep private bucket + signed URLs + human moderation approval mandatory.
 2. **Moderator check RPC visibility (`005` — Updated locally; live verification pending):** `public.is_community_moderator(p_uid uuid)` now requires `auth.uid() is not null and p_uid is not null and p_uid = auth.uid()` and checks `m.user_id = auth.uid()` inside `EXISTS`. Signature, `SECURITY DEFINER`, fixed `search_path = public`, and `EXECUTE` grants (`anon, authenticated`) are preserved for compatibility with Migration `006` policies.
-3. **Download counter abuse (`005`):** `increment_resource_download(p_resource_id uuid)` is granted to `anon, authenticated` without rate limiting or deduplication (non-blocking technical debt).
-4. **Unused full-text GIN index (`004`):** `idx_community_resources_search_gin` is not currently used by the client's PostgREST `ILIKE` filter (tracked in `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`).
-5. **Owner delete vs. Storage object (`006`):** Direct API callers deleting a Storage object without deleting its DB row could leave a dangling `storage_path`. Inside KOTO, `deleteOwnResource` verifies row deletion via `.select('id')` first and explicitly reports any follow-up Storage cleanup failure.
-
+3. **`enforce_resource_moderation_guard()` `UPDATE` `storage_path` prefix check (`005` — Proposal only):** On `INSERT`, `005` enforces `left(new.storage_path, char_length(new.uploader_id::text) + 1) = new.uploader_id::text || '/'`. On `UPDATE`, it resets `status = 'pending'` when `storage_path` changes but does not re-check the `uploader_id/` prefix. Add that check in a future approved migration to prevent a direct API caller from linking an edited resource row to another user's pending Storage path (exploitable only if a moderator approved it without checking the path).
+4. **Download counter abuse (`005`):** `increment_resource_download(p_resource_id uuid)` checks `status = 'approved'` but is granted to `anon, authenticated` without rate limiting or deduplication (low-severity counter inflation affecting `Popular` sort).
+5. **Unused full-text GIN index (`004`):** `idx_community_resources_search_gin` is not currently used by the client's PostgREST `ILIKE` filter (tracked in `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`).
+6. **`resource_reports` `INSERT` hygiene (`006`):** `resource_reports_insert_authenticated` enforces `reporter_id = auth.uid()` and `status = 'open'`, but does not enforce `reviewed_by is null and resolution_note is null`. Low-severity; moderators overwrite both via `resolve_resource_report` when resolving.
+7. **Owner delete vs. Storage object (`006`):** Direct API callers deleting a Storage object without deleting its DB row could leave a dangling `storage_path`. Inside KOTO, `deleteOwnResource` verifies row deletion via `.select('id')` first and explicitly reports any follow-up Storage cleanup failure.

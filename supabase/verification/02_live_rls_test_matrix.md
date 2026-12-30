@@ -59,7 +59,8 @@ Use this checklist **after** executing migrations `004`, `005`, and `006` (on to
 | C6 | Moderator | Create signed URL for User A's **pending** file | Succeeds (short expiry, `300s`) | Not yet executed |
 | C7 | Anonymous / User B | Create signed URL for User A's **approved** file | Succeeds (short expiry, `300s`) | Not yet executed |
 | C8 | User B | Attempt to delete User A's Storage object | Denied by `community_storage_delete_own_or_mod` | Not yet executed |
-| C9 | Direct API | Upload `.html` / `.svg` disguised with `application/octet-stream` MIME | **Known limitation:** Storage policy does not currently validate extensions server-side; verify and address in a future approved migration proposal | Not yet executed |
+| C9 | Direct API | Upload `.html` / `.svg` / `.js` / no-extension / `sheet.pdf.html` disguised with `application/octet-stream` MIME | Denied by hosted `community_storage_insert_own_folder` extension allowlist (verify live rejection) | Not yet executed |
+| C10 | User A | Upload valid uppercase `.PDF` or `.apkg` inside `${User A}/...`; also test edge case `${User A}/.pdf` | Uppercase `.PDF`/`.apkg` succeed; note `${User A}/.pdf` is blocked client-side and currently permitted by hosted `split_part` expression | Not yet executed |
 
 ---
 
@@ -75,6 +76,7 @@ Use this checklist **after** executing migrations `004`, `005`, and `006` (on to
 | D6 | User A | Query `resource_reports` filed by User B | Returns `0` rows | Not yet executed |
 | D7 | User B | Attempt direct `UPDATE` to resolve own report or call `resolve_resource_report` | Denied (moderator-only) | Not yet executed |
 | D8 | Moderator | Resolve report via `resolve_resource_report` RPC with note | Status updated (`reviewed` / `dismissed` / `actioned`); `reviewed_by` recorded | Not yet executed |
+| D9 | User B | Attempt direct `DELETE` on own `resource_reports` row or User A's `resource_bookmarks` row | Denied (`resource_reports` has no `DELETE` grant/policy; `resource_bookmarks` DELETE scoped to `auth.uid()`) | Not yet executed |
 
 ---
 
@@ -84,5 +86,6 @@ Use this checklist **after** executing migrations `004`, `005`, and `006` (on to
 | :--- | :--- | :--- | :--- | :--- |
 | E1 | User A | Query `community_moderators` for other users' UUIDs | Returns `0` rows (self-only unless already a moderator) | Not yet executed |
 | E2 | Moderator | Query `community_moderators` | Succeeds; confirms team visibility and unlocks Moderation tab | Not yet executed |
-| E3 | Anonymous | Call `is_community_moderator('<arbitrary-uuid>')` | **Known defense-in-depth note:** currently granted to `anon, authenticated`; consider restricting in a future approved migration proposal | Not yet executed |
-| E4 | Anonymous | Call `increment_resource_download('<approved-uuid>')` | Increments count (known non-blocking abuse note: unauthenticated and un-rate-limited) | Not yet executed |
+| E3 | Anonymous / User A | Call `is_community_moderator('<moderator-uuid>')` | Returns `false` if hosted `005` includes self-only check (`p_uid = auth.uid()`); confirm live | Not yet executed |
+| E4 | Anonymous | Call `increment_resource_download('<approved-uuid>')` vs `('<pending-uuid>')` | Increments approved only (pending unchanged). Known non-blocking note: unauthenticated and un-rate-limited | Not yet executed |
+| E5 | User A | Attempt direct REST `UPDATE` changing `storage_path` on own resource to `<USER_B_UUID>/file.pdf` | Resets `status = 'pending'`; **note:** `005` `UPDATE` trigger does not yet re-check `uploader_id/` prefix (proposal documented) | Not yet executed |

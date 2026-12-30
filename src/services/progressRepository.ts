@@ -248,20 +248,29 @@ export class SupabaseProgressRepository implements ProgressRepository {
       throw classifySupabaseError(cardsRes.error);
     }
 
-    if (!progressRes.data?.progress_data) {
+    const cardRows = Array.isArray(cardsRes.data) ? cardsRes.data : [];
+    const hasProgressSnapshot = Boolean(progressRes.data?.progress_data);
+    const hasOrphanReviewData =
+      cardRows.length > 0 ||
+      paginatedLogs.entries.length > 0 ||
+      paginatedLogs.truncated;
+
+    if (!hasProgressSnapshot && !hasOrphanReviewData) {
       return null;
     }
 
-    const sanitized = sanitizeProgressPayload(
-      progressRes.data.progress_data,
-      this.displayName
-    );
+    const sanitized = hasProgressSnapshot
+      ? sanitizeProgressPayload(progressRes.data!.progress_data, this.displayName)
+      : sanitizeProgressPayload(
+          { ...createInitialProgress(), learnerName: this.displayName },
+          this.displayName
+        );
 
-    if (Array.isArray(cardsRes.data) && cardsRes.data.length > 0) {
+    if (cardRows.length > 0) {
       const mergedCards: Record<string, ReviewProgressEntry> = {
         ...sanitized.reviewEntries,
       };
-      for (const row of cardsRes.data) {
+      for (const row of cardRows) {
         if (row.item_id && row.review_data && typeof row.review_data === 'object') {
           const parsedCard = sanitizeReviewEntryPayload(
             row.item_id,

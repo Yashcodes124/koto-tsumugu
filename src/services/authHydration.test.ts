@@ -13,6 +13,10 @@ import {
   type AuthHydrationDeps,
 } from './authHydration';
 import {
+  fetchOrEnsureUserProfileResult,
+  type ProfileClientLike,
+} from './authService';
+import {
   GUEST_STORAGE_KEY,
   loadUserCacheSync,
   reconcileAuthenticatedProgress,
@@ -400,4 +404,133 @@ test('Stage A: guest-to-account migration modal triggers when meaningful guest d
     assert.equal(h.getState().currentPending?.localProgress.xp, guestWithLesson.xp);
     assert.equal(h.getState().currentPending?.cloudProgress?.xp, 200);
   });
+});
+
+test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfigured fallbacks honestly', async () => {
+  // 1) Unconfigured client uses fallback and sets error
+  const unconfigured = await fetchOrEnsureUserProfileResult(
+    'user-1',
+    'aoi@example.com',
+    'Aoi',
+    null
+  );
+  assert.equal(unconfigured.fallbackUsed, true);
+  assert.equal(unconfigured.profile.displayName, 'Aoi');
+  assert.ok(unconfigured.error?.includes('not configured'));
+
+  // 2) Existing profile row returns cleanly without fallback
+  const existingClient: ProfileClientLike = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({
+            data: {
+              id: 'user-1',
+              display_name: 'Aoi Chan',
+              avatar_url: 'hana',
+              preferred_level: 'N4',
+            },
+            error: null,
+          }),
+        }),
+      }),
+      upsert: () => ({
+        select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }),
+    }),
+  };
+  const existing = await fetchOrEnsureUserProfileResult(
+    'user-1',
+    'aoi@example.com',
+    'Aoi',
+    existingClient
+  );
+  assert.equal(existing.fallbackUsed, false);
+  assert.equal(existing.error, undefined);
+  assert.equal(existing.profile.displayName, 'Aoi Chan');
+  assert.equal(existing.profile.avatarUrl, 'hana');
+  assert.equal(existing.profile.preferredLevel, 'N4');
+
+  // 3) Read error returns fallback profile AND reports the read failure
+  const readErrClient: ProfileClientLike = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({
+            data: null,
+            error: { code: '42501', message: 'permission denied for table profiles' },
+          }),
+        }),
+      }),
+      upsert: () => ({
+        select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }),
+    }),
+  };
+  const readErr = await fetchOrEnsureUserProfileResult(
+    'user-1',
+    'aoi@example.com',
+    undefined,
+    readErrClient
+  );
+  assert.equal(readErr.fallbackUsed, true);
+  assert.equal(readErr.profile.displayName, 'aoi');
+  assert.ok(readErr.error?.includes('permission denied'));
+
+  // 4) Missing row + failed self-heal upsert surfaces upsert error explicitly
+  const upsertErrClient: ProfileClientLike = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }),
+      upsert: () => ({
+        select: () => ({
+          maybeSingle: async () => ({
+            data: null,
+            error: { code: '23514', message: 'constraint violation' },
+          }),
+        }),
+      }),
+    }),
+  };
+  const upsertErr = await fetchOrEnsureUserProfileResult(
+    'user-1',
+    'aoi@example.com',
+    'Aoi',
+    upsertErrClient
+  );
+  assert.equal(upsertErr.fallbackUsed, true);
+  assert.ok(upsertErr.error?.includes('Could not create missing user profile'));
+  assert.ok(upsertErr.error?.includes('constraint violation'));
+
+  // 5) Missing row + successful self-heal upsert returns fallbackUsed=false
+  const healClient: ProfileClientLike = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      }),
+      upsert: () => ({
+        select: () => ({
+          maybeSingle: async () => ({
+            data: {
+              id: 'user-1',
+              display_name: 'Aoi',
+              avatar_url: 'mochi',
+              preferred_level: 'Foundation',
+            },
+            error: null,
+          }),
+        }),
+      }),
+    }),
+  };
+  const healed = await fetchOrEnsureUserProfileResult(
+    'user-1',
+    'aoi@example.com',
+    'Aoi',
+    healClient
+  );
+  assert.equal(healed.fallbackUsed, false);
+  assert.equal(healed.error, undefined);
+  assert.equal(healed.profile.displayName, 'Aoi');
 });

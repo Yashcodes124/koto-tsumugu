@@ -227,7 +227,7 @@ select
       'public=', b.public,
       ' | file_size_limit=', coalesce(b.file_size_limit::text, 'NULL'),
       ' | mime_types=', coalesce(array_to_string(b.allowed_mime_types, ', '), 'UNRESTRICTED'),
-      ' | note: validate file extensions server-side in a future approved migration (application/octet-stream is allowed for .apkg)'
+      ' | note: verify extension allowlist in pg_policies (confirmed active on hosted DB via split_part; application/octet-stream cannot enforce magic bytes in SQL)'
     )
   end as detail
 from target_bucket tb
