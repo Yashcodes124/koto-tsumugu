@@ -33,12 +33,15 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (
-    select 1
-    from public.community_moderators m
-    where m.user_id = p_uid
-      and m.role in ('moderator', 'admin')
-  );
+  select auth.uid() is not null
+    and p_uid is not null
+    and p_uid = auth.uid()
+    and exists (
+      select 1
+      from public.community_moderators m
+      where m.user_id = auth.uid()
+        and m.role in ('moderator', 'admin')
+    );
 $$;
 
 revoke all on function public.is_community_moderator(uuid) from public;

@@ -25,8 +25,11 @@ The **KOTO Community Library** (`みんなの日本語図書館`) is a moderated
 
 - **File Uploads (Private Supabase Storage `community-resources` bucket):**
   - Formats: PDF guides, Study Notes (`.md`, `.txt`, `.pdf`), Printable Worksheets (`.pdf`, `.zip`), Vocabulary Lists (`.csv`, `.json`), Flashcard Decks (`.apkg`, `.zip`).
+  - Client-side allowed extensions (`ALLOWED_RESOURCE_EXTENSIONS` in `src/utils/communityValidation.ts`): `.pdf`, `.csv`, `.txt`, `.md`, `.json`, `.zip`, `.apkg` (case-insensitive via `getFileExtension`).
+  - Client-side blocked extensions (`FORBIDDEN_EXTENSIONS` in `src/utils/communityValidation.ts`): `.html`, `.htm`, `.svg`, `.js`, `.mjs`, `.cjs`, `.ts`, `.exe`, `.dll`, `.bat`, `.cmd`, `.sh`, `.php`, `.ps1`, `.msi`.
+  - Allowed MIME types (`ALLOWED_RESOURCE_MIME_TYPES` in `src/utils/communityValidation.ts` and `006` bucket config): `application/pdf`, `text/csv`, `text/plain`, `text/markdown`, `application/json`, `application/zip`, `application/x-zip-compressed`, `application/octet-stream` (client also accepts empty `''` MIME when OS/browser omits it for `.apkg`/`.md`).
   - Maximum size: **15 MB** enforced both client-side (`src/utils/communityValidation.ts`) and server-side in Storage bucket config (`file_size_limit = 15728640`).
-  - Blocked extensions: `.html`, `.htm`, `.svg`, `.js`, `.exe`, `.php`, `.sh`, `.bat`, `.msi`, `.ps1`.
+  - Server-side filename-extension enforcement: **Not yet active** in the executed Migration `006` `community_storage_insert_own_folder` policy (which checks bucket, uploader folder, and `..` traversal only). A replacement `INSERT` policy enforcing the 7 allowed extensions case-insensitively is prepared and awaiting manual execution.
 - **External Links:**
   - Strictly requires `https://` URLs.
   - Blocks `javascript:`, `data:`, `file:`, `localhost`, loopback, and private RFC1918 IP ranges.
@@ -79,8 +82,9 @@ The Community Library client (`src/services/communityRepository.ts` and `src/com
 - Checks orphan file cleanup results after failed metadata inserts and verifies deleted database rows (`.select('id')`) before deleting attached Storage files.
 - Absorbs rejected non-fatal download-counter RPC calls so signed URLs and external links continue to open cleanly.
 
-**Not yet production-ready for live community uploads.** Live production readiness requires:
-1. Running [`supabase/verification/00_preflight_read_only.sql`](../supabase/verification/00_preflight_read_only.sql), executing `004`–`006` in Supabase SQL Editor, and confirming [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql) returns `PASS` (see [`docs/SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) Section 5).
-2. Adding at least one moderator UUID into `public.community_moderators`.
-3. Completing every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md) across Anonymous, User A, User B, and Moderator accounts on the live Supabase project.
+**Not yet production-ready for live community uploads.** Migrations `004`–`006` have been executed on the hosted project (per operator confirmation), and live production readiness still requires:
+1. Confirming [`supabase/verification/01_postflight_read_only.sql`](../supabase/verification/01_postflight_read_only.sql) returns `PASS` across all objects (see [`docs/SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) Section 5).
+2. Applying the prepared server-side filename-extension allowlist replacement for `community_storage_insert_own_folder` (see [`docs/COMMUNITY_LIBRARY_DATABASE.md`](./COMMUNITY_LIBRARY_DATABASE.md) Section 5).
+3. Adding at least one moderator UUID into `public.community_moderators`.
+4. Completing every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md) across Anonymous, User A, User B, and Moderator accounts on the live Supabase project.
 
