@@ -15,6 +15,7 @@ import {
 import {
   fetchOrEnsureUserProfileResult,
   type ProfileClientLike,
+  type ProfileFetchResult,
 } from './authService';
 import {
   GUEST_STORAGE_KEY,
@@ -93,6 +94,7 @@ function withMockLocalStorage(fn: (store: Map<string, string>) => Promise<void> 
 function createHarness(options: {
   store: Map<string, string>;
   fetchProfileImpl?: (userId: string, email: string, metaName?: string) => Promise<UserProfileRecord>;
+  fetchProfileResultImpl?: (userId: string, email: string, metaName?: string) => Promise<ProfileFetchResult>;
   loadCloudImpl?: (userId: string) => Promise<LearnerProgress | null>;
   saveImpl?: (userId: string, progress: LearnerProgress) => Promise<void>;
 }) {
@@ -111,16 +113,26 @@ function createHarness(options: {
   let currentProgress: LearnerProgress = createInitialProgress('2026-12-20');
   let currentAuthUser: AuthUserSummary | null = null;
   let currentStatus: SyncStatus = 'local';
+  let currentSyncError: string | null = null;
   let currentPending: PendingMigrationState | null = null;
 
   const deps: AuthHydrationDeps = {
-    fetchOrEnsureUserProfile: async (userId, email, metaName) => {
-      events.profileCalls.push(userId);
-      if (options.fetchProfileImpl) {
-        return options.fetchProfileImpl(userId, email, metaName);
-      }
-      return makeProfile(userId, metaName ?? `User-${userId}`);
-    },
+    ...(options.fetchProfileResultImpl
+      ? {
+          fetchOrEnsureUserProfileResult: async (userId, email, metaName) => {
+            events.profileCalls.push(userId);
+            return options.fetchProfileResultImpl!(userId, email, metaName);
+          },
+        }
+      : {
+          fetchOrEnsureUserProfile: async (userId, email, metaName) => {
+            events.profileCalls.push(userId);
+            if (options.fetchProfileImpl) {
+              return options.fetchProfileImpl(userId, email, metaName);
+            }
+            return makeProfile(userId, metaName ?? `User-${userId}`);
+          },
+        }),
     createRepo: (userId) => ({
       loadCloudSnapshot: async () => {
         events.cloudLoadCalls.push(userId);
@@ -165,6 +177,7 @@ function createHarness(options: {
       events.syncStatusWrites.push(s);
     },
     onSetSyncError: (e) => {
+      currentSyncError = e;
       events.syncErrorWrites.push(e);
     },
     onSetRepo: () => {},
@@ -182,7 +195,13 @@ function createHarness(options: {
   return {
     deps,
     events,
-    getState: () => ({ currentProgress, currentAuthUser, currentStatus, currentPending }),
+    getState: () => ({
+      currentProgress,
+      currentAuthUser,
+      currentStatus,
+      currentSyncError,
+      currentPending,
+    }),
   };
 }
 
@@ -415,6 +434,7 @@ test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfig
     null
   );
   assert.equal(unconfigured.fallbackUsed, true);
+  assert.equal(unconfigured.status, 'not_configured');
   assert.equal(unconfigured.profile.displayName, 'Aoi');
   assert.ok(unconfigured.error?.includes('not configured'));
 
@@ -446,6 +466,7 @@ test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfig
     existingClient
   );
   assert.equal(existing.fallbackUsed, false);
+  assert.equal(existing.status, 'retrieved');
   assert.equal(existing.error, undefined);
   assert.equal(existing.profile.displayName, 'Aoi Chan');
   assert.equal(existing.profile.avatarUrl, 'hana');
@@ -474,6 +495,7 @@ test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfig
     readErrClient
   );
   assert.equal(readErr.fallbackUsed, true);
+  assert.equal(readErr.status, 'select_error');
   assert.equal(readErr.profile.displayName, 'aoi');
   assert.ok(readErr.error?.includes('permission denied'));
 
@@ -500,6 +522,7 @@ test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfig
     upsertErrClient
   );
   assert.equal(upsertErr.fallbackUsed, true);
+  assert.equal(upsertErr.status, 'upsert_error');
   assert.ok(upsertErr.error?.includes('Could not create missing user profile'));
   assert.ok(upsertErr.error?.includes('constraint violation'));
 
@@ -531,6 +554,277 @@ test('Phase 8: fetchOrEnsureUserProfileResult reports read, upsert, and unconfig
     healClient
   );
   assert.equal(healed.fallbackUsed, false);
+  assert.equal(healed.status, 'self_healed');
   assert.equal(healed.error, undefined);
   assert.equal(healed.profile.displayName, 'Aoi');
+});
+
+test('Phase 8: AuthHydrationController distinguishes all 5 profile fetch outcomes and avoids misleading synced status', async () => {
+  await withMockLocalStorage(async (store) => {
+    const cloudProgress = { ...createInitialProgress('2026-12-20'), xp: 240 };
+
+    // 1) Supabase not configured
+    {
+      const controller = new AuthHydrationController();
+      const h = createHarness({
+        store,
+        fetchProfileResultImpl: (uid, email, name) =>
+          fetchOrEnsureUserProfileResult(uid, email, name, null),
+        loadCloudImpl: async () => cloudProgress,
+      });
+      await controller.hydrate(makeSession('u-nc', 'nc@example.com', 'Mina'), h.deps);
+
+      assert.equal(controller.getProfileFetchStatus(), 'not_configured');
+      assert.ok(controller.getProfileFallbackError()?.includes('not configured'));
+      assert.equal(h.getState().currentAuthUser?.id, 'u-nc');
+      assert.equal(h.getState().currentStatus, 'error');
+      assert.ok(h.getState().currentSyncError?.includes('not configured'));
+      assert.equal(h.events.syncStatusWrites.includes('synced'), false);
+    }
+
+    // 2) Profile SELECT failure — user stays signed in, isolated cache kept, never reports synced
+    {
+      const controller = new AuthHydrationController();
+      saveUserCacheSync('u-other', { ...createInitialProgress('2026-12-20'), xp: 999 });
+      store.set(GUEST_STORAGE_KEY, JSON.stringify({ ...createInitialProgress('2026-12-20'), xp: 0 }));
+
+      const selectFailClient: ProfileClientLike = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: null,
+                error: { code: '42501', message: 'RLS denied profiles read' },
+              }),
+            }),
+          }),
+          upsert: () => ({
+            select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+          }),
+        }),
+      };
+
+      const h = createHarness({
+        store,
+        fetchProfileResultImpl: (uid, email, name) =>
+          fetchOrEnsureUserProfileResult(uid, email, name, selectFailClient),
+        loadCloudImpl: async () => cloudProgress,
+      });
+      await controller.hydrate(makeSession('u-sel', 'sel@example.com', 'Ken'), h.deps);
+
+      assert.equal(controller.getProfileFetchStatus(), 'select_error');
+      assert.equal(controller.getHydratedUserId(), 'u-sel');
+      assert.equal(h.getState().currentAuthUser?.id, 'u-sel');
+      assert.equal(h.getState().currentAuthUser?.profile.displayName, 'Ken');
+      assert.equal(h.getState().currentProgress.xp, 240);
+      assert.equal(loadUserCacheSync('u-sel', 'Ken')?.xp, 240);
+      assert.equal(h.getState().currentStatus, 'error');
+      assert.ok(h.getState().currentSyncError?.includes('RLS denied profiles read'));
+      assert.equal(h.events.syncStatusWrites.includes('synced'), false);
+    }
+
+    // 3) Missing profile successfully self-healed through UPSERT — reaches synced cleanly
+    {
+      const controller = new AuthHydrationController();
+      const healClient: ProfileClientLike = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+          }),
+          upsert: () => ({
+            select: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: 'u-heal',
+                  display_name: 'Yuki',
+                  avatar_url: 'sora',
+                  preferred_level: 'N5',
+                },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      };
+
+      const h = createHarness({
+        store,
+        fetchProfileResultImpl: (uid, email, name) =>
+          fetchOrEnsureUserProfileResult(uid, email, name, healClient),
+        loadCloudImpl: async () => cloudProgress,
+      });
+      await controller.hydrate(makeSession('u-heal', 'yuki@example.com', 'Yuki'), h.deps);
+
+      assert.equal(controller.getProfileFetchStatus(), 'self_healed');
+      assert.equal(controller.getProfileFallbackError(), null);
+      assert.equal(h.getState().currentAuthUser?.profile.avatarUrl, 'sora');
+      assert.equal(h.getState().currentAuthUser?.profile.preferredLevel, 'N5');
+      assert.equal(h.getState().currentStatus, 'synced');
+      assert.equal(h.getState().currentSyncError, null);
+    }
+
+    // 4) Profile UPSERT failure (even when cloud progress save runs and succeeds) — stays error
+    {
+      const controller = new AuthHydrationController();
+      saveUserCacheSync(
+        'u-up',
+        recordLessonCompletion(
+          createInitialProgress('2026-12-20'),
+          LESSONS[0],
+          3,
+          3,
+          '2026-12-20T00:00:00.000Z'
+        ).progress
+      );
+      const upsertFailClient: ProfileClientLike = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+          }),
+          upsert: () => ({
+            select: () => ({
+              maybeSingle: async () => ({
+                data: null,
+                error: { code: '23503', message: 'fk violation' },
+              }),
+            }),
+          }),
+        }),
+      };
+
+      const h = createHarness({
+        store,
+        fetchProfileResultImpl: (uid, email, name) =>
+          fetchOrEnsureUserProfileResult(uid, email, name, upsertFailClient),
+        loadCloudImpl: async () => null,
+      });
+      await controller.hydrate(makeSession('u-up', 'up@example.com', 'Sora'), h.deps);
+
+      assert.equal(controller.getProfileFetchStatus(), 'upsert_error');
+      assert.equal(controller.getHydratedUserId(), 'u-up');
+      assert.equal(h.events.saveCalls.length, 1);
+      assert.equal(h.getState().currentStatus, 'error');
+      assert.ok(h.getState().currentSyncError?.includes('Could not create missing user profile'));
+      assert.ok(h.getState().currentSyncError?.includes('fk violation'));
+      assert.equal(h.events.syncStatusWrites.includes('synced'), false);
+    }
+
+    // 5) Existing profile retrieved cleanly — reaches synced cleanly
+    {
+      const controller = new AuthHydrationController();
+      const retrievedClient: ProfileClientLike = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: 'u-ok',
+                  display_name: 'Hana Real',
+                  avatar_url: 'hana',
+                  preferred_level: 'N4',
+                },
+                error: null,
+              }),
+            }),
+          }),
+          upsert: () => ({
+            select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+          }),
+        }),
+      };
+
+      const h = createHarness({
+        store,
+        fetchProfileResultImpl: (uid, email, name) =>
+          fetchOrEnsureUserProfileResult(uid, email, name, retrievedClient),
+        loadCloudImpl: async () => cloudProgress,
+      });
+      await controller.hydrate(makeSession('u-ok', 'hana@example.com', 'Hana'), h.deps);
+
+      assert.equal(controller.getProfileFetchStatus(), 'retrieved');
+      assert.equal(controller.getProfileFallbackError(), null);
+      assert.equal(h.getState().currentAuthUser?.profile.displayName, 'Hana Real');
+      assert.equal(h.getState().currentStatus, 'synced');
+      assert.equal(h.getState().currentSyncError, null);
+    }
+  });
+});
+
+test('Phase 8: profile fallback error survives pending guest migration, isolates account switches, and clears on sign-out', async () => {
+  await withMockLocalStorage(async (store) => {
+    // A) Pending guest migration preserves profile error instead of masking with loading
+    const guestWithLesson = recordLessonCompletion(
+      createInitialProgress('2026-12-20'),
+      LESSONS[0],
+      3,
+      3,
+      '2026-12-20T08:00:00.000Z'
+    ).progress;
+    store.set(GUEST_STORAGE_KEY, JSON.stringify(guestWithLesson));
+
+    const controllerMig = new AuthHydrationController();
+    const hMig = createHarness({
+      store,
+      fetchProfileResultImpl: async (uid, _email, name) => ({
+        profile: makeProfile(uid, name ?? 'Aoi'),
+        fallbackUsed: true,
+        status: 'select_error',
+        error: 'Could not load user profile: timeout',
+      }),
+      loadCloudImpl: async () => ({ ...createInitialProgress('2026-12-20'), xp: 50 }),
+    });
+    await controllerMig.hydrate(makeSession('u-mig', 'm@example.com', 'Aoi'), hMig.deps);
+    assert.ok(hMig.getState().currentPending);
+    assert.equal(hMig.getState().currentStatus, 'error');
+    assert.equal(hMig.getState().currentSyncError, 'Could not load user profile: timeout');
+
+    // Clear guest data for account switch test
+    store.delete(GUEST_STORAGE_KEY);
+
+    // B) Stale profile failure from User A does not overwrite User B's clean synced state
+    const controllerSwitch = new AuthHydrationController();
+    const deferredA = createDeferred<ProfileFetchResult>();
+    const hSwitch = createHarness({
+      store,
+      fetchProfileResultImpl: (uid, _email, name) =>
+        uid === 'u-a'
+          ? deferredA.promise
+          : Promise.resolve({
+              profile: makeProfile(uid, name ?? 'Ren'),
+              fallbackUsed: false,
+              status: 'retrieved',
+            }),
+      loadCloudImpl: async () => ({ ...createInitialProgress('2026-12-20'), xp: 75 }),
+    });
+
+    const hydA = controllerSwitch.hydrate(makeSession('u-a', 'a@example.com', 'Aoi'), hSwitch.deps);
+    const hydB = controllerSwitch.hydrate(makeSession('u-b', 'b@example.com', 'Ren'), hSwitch.deps);
+    await hydB;
+
+    assert.equal(controllerSwitch.getHydratedUserId(), 'u-b');
+    assert.equal(hSwitch.getState().currentStatus, 'synced');
+    assert.equal(hSwitch.getState().currentSyncError, null);
+
+    deferredA.resolve({
+      profile: makeProfile('u-a', 'Aoi'),
+      fallbackUsed: true,
+      status: 'select_error',
+      error: 'Could not load user profile: stale failure',
+    });
+    await hydA;
+
+    assert.equal(controllerSwitch.getHydratedUserId(), 'u-b');
+    assert.equal(controllerSwitch.getProfileFallbackError(), null);
+    assert.equal(controllerSwitch.getProfileFetchStatus(), 'retrieved');
+    assert.equal(hSwitch.getState().currentStatus, 'synced');
+    assert.equal(hSwitch.getState().currentSyncError, null);
+
+    // C) Sign-out clears any stored profile fallback state
+    controllerSwitch.setProfileFallbackState('select_error', 'temporary error');
+    controllerSwitch.handleSignedOut(hSwitch.deps);
+    assert.equal(controllerSwitch.getProfileFallbackError(), null);
+    assert.equal(controllerSwitch.getProfileFetchStatus(), null);
+    assert.equal(hSwitch.getState().currentStatus, 'local');
+    assert.equal(hSwitch.getState().currentSyncError, null);
+  });
 });

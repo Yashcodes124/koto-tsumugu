@@ -37,7 +37,7 @@ import {
   SupabaseProgressRepository,
 } from './services/progressRepository';
 import {
-  fetchOrEnsureUserProfile,
+  fetchOrEnsureUserProfileResult,
   getCurrentSession,
   processAuthCallback,
   signOutAccount,
@@ -143,6 +143,17 @@ export default function App() {
     );
   }, []);
 
+  const applySyncedOrProfileWarning = useCallback(() => {
+    const profileWarning = hydrationControllerRef.current.getProfileFallbackError();
+    if (profileWarning) {
+      setSyncStatus('error');
+      setSyncError(profileWarning);
+      return;
+    }
+    setSyncStatus('synced');
+    setSyncError(null);
+  }, []);
+
   /**
    * Hydrates an authenticated user's profile and cloud progress safely.
    * Never overwrites cloud progress with empty initial state, and presents the
@@ -151,7 +162,7 @@ export default function App() {
   const hydrateAuthenticatedSession = useCallback(
     async (session: Session) => {
       await hydrationControllerRef.current.hydrate(session, {
-        fetchOrEnsureUserProfile,
+        fetchOrEnsureUserProfileResult,
         createRepo: (userId, displayName) =>
           new SupabaseProgressRepository(userId, displayName),
         loadUserCache: loadUserCacheSync,
@@ -313,7 +324,11 @@ export default function App() {
         hydrationControllerRef.current.isHydratedFor(authUser.id)
       ) {
         setSyncStatus('syncing');
-        setSyncError(null);
+        const activeProfileWarning =
+          hydrationControllerRef.current.getProfileFallbackError();
+        if (!activeProfileWarning) {
+          setSyncError(null);
+        }
         try {
           if (options?.fullSync) {
             await cloudRepoRef.current.save(nextProgress);
@@ -336,7 +351,7 @@ export default function App() {
             }
           }
           saveUserCacheSync(authUser.id, nextProgress);
-          setSyncStatus('synced');
+          applySyncedOrProfileWarning();
         } catch (err) {
           // Isolate failed cloud writes under the authenticated user's own cache key
           saveUserCacheSync(authUser.id, nextProgress);
@@ -346,7 +361,7 @@ export default function App() {
         await guestProgressRepository.save(nextProgress);
       }
     },
-    [authUser, handleRepositoryError]
+    [applySyncedOrProfileWarning, authUser, handleRepositoryError]
   );
 
   // Resolve guest-to-cloud migration choice safely: save cloud BEFORE clearing local guest storage
@@ -388,8 +403,7 @@ export default function App() {
       setProgress(chosenProgress);
       hydrationControllerRef.current.markHydrated(pendingMigration.userId);
       setPendingMigration(null);
-      setSyncStatus('synced');
-      setSyncError(null);
+      applySyncedOrProfileWarning();
     } catch (err) {
       if (err instanceof RepositoryError) {
         setMigrationError(err.message);
@@ -516,7 +530,9 @@ export default function App() {
           }
 
           setSyncStatus('syncing');
-          setSyncError(null);
+          if (!hydrationControllerRef.current.getProfileFallbackError()) {
+            setSyncError(null);
+          }
 
           // Execute atomic RPC BEFORE committing local progress or advancing the card
           try {
@@ -549,7 +565,7 @@ export default function App() {
           // Snapshot persistence runs separately so snapshot failure never triggers duplicate RPC retry
           try {
             await cloudRepoRef.current.saveSnapshot(updated);
-            setSyncStatus('synced');
+            applySyncedOrProfileWarning();
           } catch (err) {
             handleRepositoryError(err);
           }
@@ -570,7 +586,7 @@ export default function App() {
         };
       });
     },
-    [authUser, handleRepositoryError]
+    [applySyncedOrProfileWarning, authUser, handleRepositoryError]
   );
 
   const handleUpdateFsrsSettings = (settings: Partial<FsrsUserSettings>) => {
@@ -747,7 +763,7 @@ export default function App() {
         .then((fresh) => {
           clearUserCache(authUser.id);
           setProgress(fresh);
-          setSyncStatus('synced');
+          applySyncedOrProfileWarning();
         })
         .catch(handleRepositoryError);
     } else {
@@ -788,6 +804,7 @@ export default function App() {
       return { ok: false, error: res.error };
     }
     const updatedProfile = res.data;
+    hydrationControllerRef.current.clearProfileFallbackError();
     setAuthUser((prev) =>
       prev ? { ...prev, profile: updatedProfile } : prev
     );
@@ -802,6 +819,37 @@ export default function App() {
 
   const handleManualSync = async () => {
     if (!authUser || !cloudRepoRef.current) return;
+    if (hydrationControllerRef.current.getProfileFallbackError()) {
+      const profileRes = await fetchOrEnsureUserProfileResult(
+        authUser.id,
+        authUser.email,
+        authUser.profile.displayName
+      );
+      if (hydrationControllerRef.current.getActiveUserId() !== authUser.id) {
+        return;
+      }
+      if (profileRes.fallbackUsed) {
+        const warning =
+          profileRes.error ??
+          'Could not load your cloud profile. Using a temporary profile on this device.';
+        hydrationControllerRef.current.setProfileFallbackState(
+          profileRes.status ?? 'select_error',
+          warning
+        );
+        setSyncStatus('error');
+        setSyncError(warning);
+      } else {
+        hydrationControllerRef.current.setProfileFallbackState(
+          profileRes.status ?? 'retrieved',
+          null
+        );
+        setAuthUser((prev) =>
+          prev && prev.id === authUser.id
+            ? { ...prev, profile: profileRes.profile }
+            : prev
+        );
+      }
+    }
     await persistProgressUpdate(progress, { fullSync: true });
   };
 

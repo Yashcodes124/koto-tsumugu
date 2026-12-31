@@ -680,9 +680,17 @@ export async function processAuthCallback(
   };
 }
 
+export type ProfileFetchStatus =
+  | 'retrieved'
+  | 'self_healed'
+  | 'not_configured'
+  | 'select_error'
+  | 'upsert_error';
+
 export interface ProfileFetchResult {
   profile: UserProfileRecord;
   fallbackUsed: boolean;
+  status?: ProfileFetchStatus;
   error?: string;
 }
 
@@ -751,6 +759,7 @@ export async function fetchOrEnsureUserProfileResult(
     return {
       profile: fallbackProfile,
       fallbackUsed: true,
+      status: 'not_configured',
       error: 'Supabase is not configured.',
     };
   }
@@ -765,6 +774,7 @@ export async function fetchOrEnsureUserProfileResult(
     return {
       profile: fallbackProfile,
       fallbackUsed: true,
+      status: 'select_error',
       error: `Could not load user profile: ${error.message}`,
     };
   }
@@ -772,6 +782,7 @@ export async function fetchOrEnsureUserProfileResult(
   if (data) {
     return {
       fallbackUsed: false,
+      status: 'retrieved',
       profile: {
         id: data.id,
         displayName: data.display_name || defaultName,
@@ -802,6 +813,7 @@ export async function fetchOrEnsureUserProfileResult(
     return {
       profile: fallbackProfile,
       fallbackUsed: true,
+      status: 'upsert_error',
       error: `Could not create missing user profile: ${insertError.message}`,
     };
   }
@@ -810,12 +822,14 @@ export async function fetchOrEnsureUserProfileResult(
     return {
       profile: fallbackProfile,
       fallbackUsed: true,
+      status: 'upsert_error',
       error: 'User profile record was not returned after creation.',
     };
   }
 
   return {
     fallbackUsed: false,
+    status: 'self_healed',
     profile: {
       id: inserted.id,
       displayName: inserted.display_name || defaultName,

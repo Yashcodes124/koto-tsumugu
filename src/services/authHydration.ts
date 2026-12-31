@@ -6,6 +6,10 @@ import type {
   SyncStatus,
   UserProfileRecord,
 } from '../types/auth';
+import type {
+  ProfileFetchResult,
+  ProfileFetchStatus,
+} from './authService';
 import {
   RepositoryError,
   type AuthenticatedHydrationResult,
@@ -17,7 +21,13 @@ export interface AuthHydrationRepo {
 }
 
 export interface AuthHydrationDeps {
-  fetchOrEnsureUserProfile: (
+  fetchOrEnsureUserProfileResult?: (
+    userId: string,
+    email: string,
+    metaName?: string
+  ) => Promise<ProfileFetchResult>;
+  /** @deprecated Prefer `fetchOrEnsureUserProfileResult` so profile fallback errors are surfaced. */
+  fetchOrEnsureUserProfile?: (
     userId: string,
     email: string,
     metaName?: string
@@ -63,6 +73,8 @@ export class AuthHydrationController {
   private hydratedUserId: string | null = null;
   private activeUserId: string | null = null;
   private inFlightUserId: string | null = null;
+  private profileFallbackError: string | null = null;
+  private profileFetchStatus: ProfileFetchStatus | null = null;
 
   getHydratedUserId(): string | null {
     return this.hydratedUserId;
@@ -74,6 +86,33 @@ export class AuthHydrationController {
 
   getInFlightUserId(): string | null {
     return this.inFlightUserId;
+  }
+
+  getProfileFallbackError(): string | null {
+    return this.profileFallbackError;
+  }
+
+  getProfileFetchStatus(): ProfileFetchStatus | null {
+    return this.profileFetchStatus;
+  }
+
+  setProfileFallbackState(
+    status: ProfileFetchStatus | null,
+    error: string | null
+  ): void {
+    this.profileFetchStatus = status;
+    this.profileFallbackError = error;
+  }
+
+  clearProfileFallbackError(): void {
+    this.profileFallbackError = null;
+    if (
+      this.profileFetchStatus === 'not_configured' ||
+      this.profileFetchStatus === 'select_error' ||
+      this.profileFetchStatus === 'upsert_error'
+    ) {
+      this.profileFetchStatus = 'retrieved';
+    }
   }
 
   isHydratedFor(userId: string): boolean {
@@ -110,6 +149,8 @@ export class AuthHydrationController {
     this.hydratedUserId = null;
     this.activeUserId = null;
     this.inFlightUserId = null;
+    this.profileFallbackError = null;
+    this.profileFetchStatus = null;
     deps.onSetRepo(null);
     deps.onSetAuthUser(null);
     deps.onSetPendingMigration(null);
@@ -150,12 +191,37 @@ export class AuthHydrationController {
 
     this.activeUserId = userId;
     this.hydratedUserId = null;
+    this.profileFallbackError = null;
+    this.profileFetchStatus = null;
     deps.onSetSyncStatus('loading');
     deps.onSetSyncError(null);
 
     try {
-      const profile = await deps.fetchOrEnsureUserProfile(userId, email, metaName);
+      const profileResult: ProfileFetchResult = deps.fetchOrEnsureUserProfileResult
+        ? await deps.fetchOrEnsureUserProfileResult(userId, email, metaName)
+        : deps.fetchOrEnsureUserProfile
+          ? {
+              profile: await deps.fetchOrEnsureUserProfile(userId, email, metaName),
+              fallbackUsed: false,
+              status: 'retrieved',
+            }
+          : (() => {
+              throw new Error('Profile loader is not configured.');
+            })();
       if (this.hydrationToken !== token) return;
+
+      const { profile } = profileResult;
+      const profileWarning = profileResult.fallbackUsed
+        ? (profileResult.error ??
+          'Could not load your cloud profile. Using a temporary profile on this device.')
+        : null;
+      this.profileFetchStatus =
+        profileResult.status ?? (profileResult.fallbackUsed ? 'select_error' : 'retrieved');
+      this.profileFallbackError = profileWarning;
+      if (profileWarning) {
+        deps.onSetSyncError(profileWarning);
+      }
+
       resolvedDisplayName = profile.displayName;
 
       const repo = deps.createRepo(userId, profile.displayName);
@@ -184,7 +250,12 @@ export class AuthHydrationController {
           localProgress: localGuest,
           cloudProgress: reconciledCloud,
         });
-        deps.onSetSyncStatus('loading');
+        if (profileWarning) {
+          deps.onSetSyncError(profileWarning);
+          deps.onSetSyncStatus('error');
+        } else {
+          deps.onSetSyncStatus('loading');
+        }
         return;
       }
 
@@ -199,16 +270,26 @@ export class AuthHydrationController {
       this.hydratedUserId = userId;
 
       if (reconciled.shouldSyncCloud) {
-        deps.onSetSyncStatus('syncing');
+        if (!profileWarning) {
+          deps.onSetSyncStatus('syncing');
+        }
         try {
           await repo.save(reconciled.progress);
           if (this.hydrationToken !== token) return;
           deps.saveUserCache(userId, reconciled.progress);
-          deps.onSetSyncStatus('synced');
+          if (profileWarning) {
+            deps.onSetSyncError(profileWarning);
+            deps.onSetSyncStatus('error');
+          } else {
+            deps.onSetSyncStatus('synced');
+          }
         } catch (syncErr) {
           if (this.hydrationToken !== token) return;
           deps.onRepositoryError(syncErr);
         }
+      } else if (profileWarning) {
+        deps.onSetSyncError(profileWarning);
+        deps.onSetSyncStatus('error');
       } else {
         deps.onSetSyncStatus('synced');
       }

@@ -2,8 +2,8 @@
 
 > **Status: MIXED — PROPOSAL SQL NOT APPLIED**  
 > **Hosted DB:** Migrations `004`–`006` and the Storage `INSERT` 7-extension allowlist (`lower(split_part(regexp_replace(name, '/+$', ''), '.', -1))`) have been applied and confirmed via `pg_policies`. **Do not re-run `004`–`006` or replace the verified hosted Storage policy unnecessarily.**  
-> **Local repo:** Applied migration `006` remains untouched; local `005` contains the self-only `is_community_moderator(p_uid)` fix (hosted body still awaiting read-only confirmation). The two client reliability fixes in §3 are **implemented locally** with passing unit tests (`123 / 123`).  
-> **Still unapplied / proposal-only:** All SQL blocks in §2 below, Migration `007` (`docs/MIGRATION_007_PROPOSAL.md`), `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`, and `docs/PHASE_8A_BASELINE_PRIVILEGE_REMEDIATION_PROPOSAL.md`. Every database change below requires explicit approval, a database backup, and verification on a staging or test Supabase project before production execution.
+> **Local repo:** Applied migration `006` remains untouched; local `005` contains the self-only `is_community_moderator(p_uid)` fix (hosted body still awaiting read-only confirmation). The two client reliability fixes in §3 are **implemented locally and integrated into `AuthHydrationController` / `App.tsx`** with passing unit & integration tests (`125 / 125`).  
+> **Still unapplied / proposal-only:** All SQL blocks in §2 below, Migration `007` (`docs/MIGRATION_07_PROPOSAL.md`), `docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`, and `docs/PHASE_8A_BASELINE_PRIVILEGE_REMEDIATION_PROPOSAL.md`. Every database change below requires explicit approval, a database backup, and verification on a staging or test Supabase project before production execution.
 
 ---
 
@@ -16,7 +16,7 @@
 | 3 | Storage `INSERT` policy extension allowlist drift between hosted DB and local `006` (plus minor `uid/.pdf` dotfile edge case) | Hosted `pg_policies` vs `supabase/migrations/006_community_library_rls_and_storage.sql:188–219` | **Hosted allowlist verified**; local `006` intentionally untouched; **reproducibility-only proposal** (§2.2) | Low (drift / reproducibility; SQL RLS cannot inspect magic bytes) |
 | 4 | `idx_community_resources_search_gin` expression GIN index is unused by client `ILIKE` queries; UI filters loaded 50-row page client-side | `supabase/migrations/004_community_library_schema.sql:143–146`, `src/services/communityRepository.ts:316–325`, `src/components/views/CommunityLibraryView.tsx:271–285` | **Proposal only** (§2.4 / `COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`) | Low at small scale (extra write overhead; `sanitizeCommunitySearchTerm()` strips `%_,()*\` and caps length at 100) |
 | 5 | `loadCloudSnapshot()` previously returned `null` when `learner_progress.progress_data` was missing even if orphan `review_cards` or `review_logs` existed | `src/services/progressRepository.ts:251–267` | **FIXED locally** + unit tests | Low–Medium (edge-case partial-state recovery gap; preserves `null` when all three are empty) |
-| 6 | `fetchOrEnsureUserProfile()` previously swallowed `SELECT` and self-heal `UPSERT` errors silently | `src/services/authService.ts:683–795` | **FIXED locally** via `fetchOrEnsureUserProfileResult()` + unit tests | Low (callers can now surface fallback errors without breaking backward compatibility) |
+| 6 | `fetchOrEnsureUserProfile()` previously swallowed `SELECT` and self-heal `UPSERT` errors silently (and `App.tsx` previously still injected the legacy wrapper) | `src/services/authService.ts`, `src/services/authHydration.ts`, `src/App.tsx` | **FIXED & integrated locally** via `fetchOrEnsureUserProfileResult()` + `ProfileFetchStatus` + `AuthHydrationController` + integration tests | Low (surfaces fallback errors honestly via `syncStatus: 'error'` and `syncError` without blocking local learning or breaking compatibility) |
 | 7 | `enforce_resource_moderation_guard()` checks `storage_path` starts with `uploader_id || '/'` on `INSERT` (lines 86–89) but not on `UPDATE` (lines 94–124); edits to `mime_type`, `file_name`, `file_size_bytes`, `license_declaration`, `tags`, `category`, `level`, `resource_type`, or `source_attribution` do not reset `status = 'pending'` | `supabase/migrations/005_community_library_functions.sql:58–134` | **Proposal only** (§2.5) | Low–Medium (defense-in-depth; direct API edit only, exploitable only if moderator approves without checking path; KOTO UI has no edit form) |
 | 8 | `resource_reports` `INSERT` `WITH CHECK` omits `reviewed_by is null and resolution_note is null`; no report rate limit; `reportResource()` returns raw `error.message` | `supabase/migrations/006_community_library_rls_and_storage.sql:148–165`, `src/services/communityRepository.ts:674–696` | **Proposal only** (§2.5) | Low (moderator overwrites resolution fields on close; minor hygiene/consistency issue) |
 
@@ -269,12 +269,14 @@ end if;
    - When `!progressRes.data?.progress_data`, checks whether `cardsRes.data.length > 0` or `paginatedLogs.entries.length > 0`.
    - If orphan records exist, synthesizes `{ ...createInitialProgress(), learnerName: this.displayName }` and merges orphan `review_cards`, `review_logs`, and `reviewHistoryTruncated`.
    - When all three (`progress_data`, `review_cards`, `review_logs`) are empty, continues returning `null` (preserving the guest-to-account migration prompt for genuinely new accounts).
-   - Covered by unit tests in `src/services/progressRepository.test.ts` (**123 / 123** suite passing).
+   - Covered by unit tests in `src/services/progressRepository.test.ts` (**125 / 125** suite passing).
 
-2. **`fetchOrEnsureUserProfile()` (`src/services/authService.ts:683–795`) — IMPLEMENTED locally:**
-   - Added `ProfileFetchResult`, `ProfileClientLike`, and `fetchOrEnsureUserProfileResult()` so `SELECT` errors, self-heal `UPSERT` errors, missing return rows, and unconfigured clients return `{ profile: fallbackProfile, fallbackUsed: true, error }`.
-   - Preserved `fetchOrEnsureUserProfile()` signature and return behavior by delegating to `fetchOrEnsureUserProfileResult(...).then(r => r.profile)` so existing callers remain backward-compatible.
-   - Covered by unit tests in `src/services/authHydration.test.ts` (**123 / 123** suite passing).
+2. **`fetchOrEnsureUserProfile()` / `fetchOrEnsureUserProfileResult()` (`src/services/authService.ts`, `src/services/authHydration.ts`, `src/App.tsx`) — IMPLEMENTED & INTEGRATED locally:**
+   - Added `ProfileFetchStatus` (`'retrieved' | 'self_healed' | 'not_configured' | 'select_error' | 'upsert_error'`), `ProfileFetchResult`, `ProfileClientLike`, and `fetchOrEnsureUserProfileResult()` distinguishing all five outcomes explicitly.
+   - Wired `fetchOrEnsureUserProfileResult()` into `AuthHydrationController` (keeping legacy `fetchOrEnsureUserProfile` optional and backward-compatible) and injected it from `src/App.tsx`.
+   - On fallback errors (`not_configured`, `select_error`, `upsert_error`), the controller preserves the signed-in session and isolated per-user cache so local learning is not blocked, surfaces the error via `syncStatus: 'error'` and `syncError`, avoids misleading `'synced'` status across hydration, pending guest migration, progress saves, review saves, migration resolution, and resets, and retries profile retrieval on manual sync (`handleManualSync`) or clears it on successful `handleUpdateDisplayName`.
+   - Stale profile failures from an account switch are discarded by token protection, and sign-out clears stored fallback state.
+   - Covered by standalone helper and `AuthHydrationController` integration tests in `src/services/authHydration.test.ts` (**125 / 125** suite passing).
 
 ---
 
