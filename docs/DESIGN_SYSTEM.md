@@ -1,85 +1,77 @@
-# KOTO — Japanese Adventure Learning Design System
+# Design System — Daylight Adventure
 
-This document defines the visual language, color system, typography, illustration catalog, tactile game-UI primitives, and animation architecture for the **KOTO Japanese Adventure Learning** transformation.
-
----
-
-## 1. Visual Direction & Personality
-
-KOTO transitioned from a muted editorial magazine aesthetic to a **bright, encouraging Japanese daylight adventure world** inspired by Duolingo's tactile clarity, LingoDeer's structured Japanese presentation, and Studio Ghibli / Japanese RPG overworld storytelling.
-
-Core design principles:
-- **Warm & Encouraging:** Characters greet learners, explain concepts briefly, react visibly to correct and incorrect answers, and celebrate completed milestones without stern exam framing.
-- **60–30–10 Color Discipline:** Bright sky-washi daylight canvas (60%), crisp white elevated cards and subtle borders (30%), and vibrant Japanese-inspired accents reserved strictly for interactive actions, map beacons, and progress feedback (10%).
-- **Zero-Pill Metadata:** Status labels, tracks, and XP metadata use clean inline text separated by `·` rather than pill-badge clutter.
-- **Dual-Coded Semantic Feedback:** Correct, retry, locked, and active states always combine color with explicit iconography (`CheckCircle2`, `XCircle`, `Lock`, `Play`) and clear human text labels.
+KOTO uses a calm, sunlit **Daylight Adventure** visual language implemented with **Tailwind CSS v4 `@theme` tokens** in `src/index.css` — crisp sky-washi canvas, elevated white structural surfaces, balanced Japanese adventure accents, and tactile RPG-style controls.
 
 ---
 
-## 2. Color Tokens (`src/index.css`)
+## 1. Color Palette Tokens (`src/index.css`)
 
-| Role | Token | Hex | Usage |
+| Role | Token | Hex | Swatch Purpose |
 | :--- | :--- | :--- | :--- |
-| Dominant Canvas | `--color-canvas` | `#F6F8FC` | Crisp daylight sky-washi page ground |
-| Subtle Surface | `--color-canvas-subtle` | `#EDF2F9` | Locked cards, recessed trays, secondary tints |
-| Structural Card | `--color-surface` | `#FFFFFF` | Primary cards, lesson stage, sidebar rail |
-| Hairline Border | `--color-border-soft` | `#DCE4F0` | Card edges, dividers, tile outlines |
-| Primary Ink | `--color-ink` | `#172033` | Display titles, Japanese script, primary text |
-| Secondary Ink | `--color-ink-secondary` | `#475569` | Body prose, supporting descriptions |
-| Muted Ink | `--color-ink-muted` | `#64748B` | Captions, romaji hints, metadata |
-| Primary CTA / Active | `--color-torii` / `--color-torii-dark` | `#E5484D` / `#C23035` | Torii Vermilion primary quest actions & active beacons |
-| Brand / Navigation | `--color-indigo-wave` / `--color-indigo-deep` | `#2563EB` / `#1D4ED8` | Indigo Wave navigation active state, audio buttons, tiles |
-| Mastery / Correct | `--color-matcha` / `--color-matcha-dark` | `#16A34A` / `#15803D` | Completed quests, positive feedback, speaking studio |
-| Streak / XP / Caution | `--color-yuzu` / `--color-yuzu-bright` | `#D97706` / `#F59E0B` | Streaks, XP rewards, gentle retry encouragement |
-| N5 Accent | `--color-sakura` | `#DB2777` | Sakura District highlights & achievement banners |
-| Harbor Accent | `--color-sky-harbor` | `#0284C7` | Hiragana Harbor & Foundation track bars |
+| Canvas (60%) | `--color-canvas` | `#F6F8FC` | Primary page background |
+| Subtle Canvas | `--color-canvas-subtle` | `#EDF2F9` | Soft section backdrops |
+| Surface (30%) | `--color-surface` | `#FFFFFF` | Cards, panels, modals |
+| Surface Soft | `--color-surface-soft` | `#F8FAFD` | Inset wells & subtle rows |
+| Border Soft | `--color-border-soft` | `#DCE4F0` | Default card borders |
+| Border Strong | `--color-border-strong` | `#C4D0E2` | Active/focused dividers |
+| Ink | `--color-ink` | `#172033` | Primary headings & body |
+| Ink Secondary | `--color-ink-secondary` | `#475569` | Supporting prose |
+| Ink Muted | `--color-ink-muted` | `#64748B` | Captions, `<rt>` furigana |
+| Torii (Accent) | `--color-torii` / `-dark` / `-soft` | `#E5484D` / `#C23035` / `#FFF1F2` | Primary CTAs, active quest |
+| Indigo Wave | `--color-indigo-wave` / `-deep` / `-soft` | `#2563EB` / `#1D4ED8` / `#EFF6FF` | Active nav, focus rings, drills |
+| Matcha | `--color-matcha` / `-dark` / `-soft` | `#16A34A` / `#15803D` / `#ECFDF3` | Mastery, sync success |
+| Yuzu | `--color-yuzu` / `-bright` / `-soft` | `#D97706` / `#F59E0B` / `#FFFBEB` | Streaks, warnings, Kanji center |
+| Sakura | `--color-sakura` / `-soft` | `#DB2777` / `#FDF2F8` | Milestones & N5 highlights |
+| Sky Harbor | `--color-sky-harbor` / `-soft` | `#0284C7` / `#F0F9FF` | Kana & listening cues |
 
 ---
 
-## 3. Typography (2+1 System)
+## 2. Typography & Furigana
 
-Loaded via Google Fonts in `index.html`:
-
-1. **Display & UI Headings:** `Outfit` (`500`, `600`, `700`, `800`) — Friendly geometric headings with `text-wrap: balance` to prevent orphan words.
-2. **Body & Japanese Script:** `Zen Maru Gothic` (`400`, `500`, `700`) — Softly rounded, highly legible Hiragana, Katakana, Kanji, and English prose.
-3. **Metrics & Romaji:** `IBM Plex Mono` (`500`, `600`) paired with `.tabular-nums` (`font-variant-numeric: tabular-nums`) for XP, streaks, progress ratios, and romaji cues.
-
----
-
-## 4. Tactile Game-UI Primitives
-
-Defined in `src/index.css`:
-- **`.btn-tactile-torii`**, **`.btn-tactile-indigo`**, **`.btn-tactile-matcha`:** Crisp `4px` bottom bevel buttons that press down smoothly (`translateY(2px)`) in `140ms` using `cubic-bezier(0.16, 1, 0.3, 1)`.
-- **`.tile-tactile`:** Interactive option cards and Japanese sentence-building word tiles with `2px` border + `4px` tactile bottom edge and Indigo hover highlight.
-- **Measured Media Scrims:** Environment backdrops on `HomeView` and `JourneyMapView` apply high-contrast bottom scrims (`from-[#0F172A]/92 via-[#0F172A]/45 to-transparent`) so white captions remain legible over sunlit illustrations.
+- **Display (`--font-display`):** `Outfit`, `Zen Maru Gothic`, system fallbacks — balanced headings (`text-wrap: balance`).
+- **Body / Japanese (`--font-sans`):** `Zen Maru Gothic`, `Hiragino Maru Gothic ProN`, `Yu Gothic`, system fallbacks.
+- **Mono (`--font-mono`):** `IBM Plex Mono`, system monospace — code, metrics, romaji accents.
+- **Numeric alignment:** `.tabular-nums` (`font-variant-numeric: tabular-nums`) keeps XP, timers, and counters stable during updates.
+- **Ruby / Furigana:** `<ruby>` centered with `<rt>` sized at `0.45em` in `--color-ink-muted`, `user-select: none` so learners can copy clean Japanese text.
 
 ---
 
-## 5. Generated Artwork & Cast Catalog (`src/data/assets.ts`)
+## 3. Tactile Controls, Motion & Accessibility
 
-All primary illustrations were generated with Gemini image generation and saved locally under `src/assets/images/` (copied into `dist/src/assets` during production builds via `vite.config.ts`):
-
-| Asset Key | File | Aspect | Role |
-| :--- | :--- | :--- | :--- |
-| `worldMap` | `koto_world_map_1797011291668.jpg` | `16:9` | Interactive Japanese adventure map spanning all 6 regions |
-| `companionMochi` | `koto_companion_mochi_1797011291594.jpg` | `1:1` | Mochi (Shiba-fox spirit guide) welcoming portrait |
-| `companionCelebrate` | `koto_companion_celebrate_1797011294213.jpg` | `1:1` | Mochi leaping in victory with sakura petals & origami stars |
-| `envHarborMarket` | `koto_env_harbor_market_1797011294885.jpg` | `16:9` | Hiragana Harbor & Katakana Market coastal boardwalk scene |
-| `envSakuraVillage` | `koto_env_sakura_village_1797011295361.jpg` | `16:9` | Foundation Village & N5 Sakura District blossom bridge scene |
-| `envKyotoMountain` | `koto_env_kyoto_mountain_1797011296226.jpg` | `16:9` | N4 Kyoto torii path & N3 Mountain Journey alpine vista |
-
-### Original Character Cast (`src/data/characters.ts` & `src/components/character/CompanionAvatar.tsx`)
-- **Mochi (`モチ`):** Primary learning companion using generated portraits with mood-driven animated rings and poses (`happy`, `explaining`, `encouraging`, `celebrating`, `listening`).
-- **Hana (`ハナ`):** Harbor baker & market host (custom illustrated SVG portrait) guiding Hiragana Harbor & Katakana Market.
-- **Ren (`レン`):** Lantern-maker & storyteller (custom illustrated SVG portrait) guiding Foundation Village & N5 Sakura District.
-- **Sora (`ソラ`):** Mountain trail guide (custom illustrated SVG portrait) previewing N4 Kyoto & N3 Mountain Journey.
+- **Tactile bevel classes (`src/index.css`):** `.btn-tactile-torii`, `.btn-tactile-indigo`, `.btn-tactile-matcha`, and `.tile-tactile` combine crisp bottom bevel borders (`4px`) with `translateY(2px)` active press feedback (`140ms cubic-bezier(0.16, 1, 0.3, 1)`).
+- **Ambient motion:** `.animate-petal-drift` uses compositor-only `transform: translate3d(...) rotate(...)` + `opacity`.
+- **Reduced motion:** Global `@media (prefers-reduced-motion: reduce)` collapses animations, transitions, and smooth scrolling.
+- **Accessibility:** Keyboard `Skip to main content` link in `AppShell.tsx`, visible `:focus-visible` outline (`2px solid #2563EB`), semantic landmark regions, and high-contrast ink hierarchy.
 
 ---
 
-## 6. Animation & Reduced Motion (`src/components/ui/AdventureMotion.tsx`)
+## 4. Responsive Shell (Desktop & Mobile)
 
-All Motion animations live inside `<MotionConfig reducedMotion="user">` in `src/App.tsx` and animate compositor-only properties (`transform`, `opacity`):
-- **`AnimatedProgressBar`:** Smooth `scaleX` progress bars for daily XP, lesson steps, review strength, and JLPT track mastery.
-- **`FloatingPetals`:** Subtle drifting sakura petals in the Home hero, disabled automatically under `prefers-reduced-motion: reduce`.
-- **`CelebrationBurst`:** Radiating festive confetti anchored behind Mochi's celebratory portrait on lesson completion without obscuring text.
-- **View & Exercise Transitions:** `<AnimatePresence mode="wait">` transitions across tabs, lesson stages, practice sets, and review flashcards.
+<table>
+  <tr>
+    <td width="72%" valign="top">
+      <img src="./assets/home-desktop.png" alt="Desktop sidebar shell" />
+      <p align="center"><sub><b>Desktop (<code>1440×900</code>)</b> — Fixed left sidebar with 8 views, compact rank/streak card, and sync trigger.</sub></p>
+    </td>
+    <td width="28%" valign="top">
+      <img src="./assets/home-mobile.png" alt="Mobile top and bottom navigation shell" />
+      <p align="center"><sub><b>Mobile (<code>390×844</code>)</b> — 52px top bar + 62px bottom nav.</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 5. Optimized WebP Illustration Gallery (`public/images/`)
+
+All 7 illustrated assets are served from `public/images/` as WebP (`1.40 MB` total, reduced from `6.99 MB` JPEG via `libwebp`):
+
+| Preview | File | Size | Used In |
+| :---: | :--- | :---: | :--- |
+| <img src="../public/images/koto_companion_mochi_1797011291594.webp" width="72" alt="Mochi companion" /> | `koto_companion_mochi_1797011291594.webp` | `80 KB` | Home hero, Auth modal, avatars |
+| <img src="../public/images/koto_companion_celebrate_1797011294213.webp" width="72" alt="Mochi celebrating" /> | `koto_companion_celebrate_1797011294213.webp` | `111 KB` | Lesson completion & celebrations |
+| <img src="../public/images/koto_world_map_1797011291668.webp" width="120" alt="Japan world map" /> | `koto_world_map_1797011291668.webp` | `236 KB` | Learning Journey map |
+| <img src="../public/images/koto_env_harbor_market_1797011294885.webp" width="120" alt="Harbor market" /> | `koto_env_harbor_market_1797011294885.webp` | `207 KB` | Hiragana Harbor & Katakana Market |
+| <img src="../public/images/koto_env_sakura_village_1797011295361.webp" width="120" alt="Sakura village" /> | `koto_env_sakura_village_1797011295361.webp` | `236 KB` | Foundation Village & N5 Sakura District |
+| <img src="../public/images/koto_env_kyoto_mountain_1797011296226.webp" width="120" alt="Kyoto mountains" /> | `koto_env_kyoto_mountain_1797011296226.webp` | `286 KB` | N4 Kyoto & N3 Mountain Journey |
+| <img src="../public/images/koto_community_library_1797174867298.webp" width="120" alt="Community Library pavilion" /> | `koto_community_library_1797174867298.webp` | `214 KB` | Community Library header |

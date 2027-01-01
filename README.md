@@ -1,166 +1,183 @@
+<div align="center">
+
+<img src="./public/images/koto_companion_mochi_1797011291594.webp" alt="Mochi, KOTO's Shiba companion" width="96" />
+
 # KOTO — Japanese Adventure Learning
 
-**KOTO** (言葉) is an interactive Japanese adventure language-learning application inspired by the playful clarity of Duolingo, the structured Japanese pedagogy of LingoDeer, and classic Japanese RPG world exploration.
+**Structured Japanese from your first Hiragana to JLPT N3 — paired with FSRS spaced repetition, interactive stroke tracing, Supabase cloud sync, and a moderated Community Library.**
 
-Learners travel across an illustrated Japanese world alongside **Mochi** (モチ) and a recurring cast of original local guides—progressing from **Hiragana Harbor** and **Katakana Market** through **Foundation Village**, **N5 Sakura District**, **N4 Kyoto**, and **N3 Mountain Journey**—with seamless guest learning and optional **Supabase Authentication & Cloud Progress Synchronization**.
+![React](https://img.shields.io/badge/React-19.0-2563EB?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_PostgreSQL-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-130_Passing_(13_files)-16A34A?style=flat-square)
 
----
+[Quick Start](#quick-start) · [Documentation](./docs/README.md) · [Architecture](./docs/ARCHITECTURE.md) · [Database & Security](./docs/DATABASE.md) · [Status Matrix](#implementation--verification-status)
 
-## Product Highlights
-
-- **Original Illustrated World & Cast:** Original illustrated world map, companion portraits (default & celebratory), and Japanese environments served as optimized WebP static assets from `public/images/` (`1.40 MB` total, down from `6.99 MB` JPEGs) paired with four recurring guides (*Mochi*, *Hana*, *Ren*, *Sora*).
-- **Responsive Adventure Navigation:** Desktop left navigation rail and mobile compact header + bottom tab bar covering **Home**, **Learning Journey**, **Kanji Center**, **Practice**, **Speaking**, **Review**, **Community Library**, and **Profile**.
-- **Supabase Authentication & Cloud Persistence (Zero ORMs):**
-  - Email/password registration, login, password reset + in-app password update (`PASSWORD_RECOVERY`), PKCE & `token_hash` callback handling, session restoration across page reloads, and inline logout confirmation.
-  - **Guest Learning First:** Learners can explore and complete lessons immediately without registering (`LocalStorageProgressRepository` / `GuestProgressRepository` using key `koto_adventure_progress_v1`).
-  - **Safe Guest-to-Account Migration:** Detects local guest progress on sign-in, compares it against existing cloud progress, and presents `MigrationModal` so learners choose to migrate, merge (deduplicating completed lessons, XP, and reviews), or keep cloud data—never silently overwriting cloud records.
-  - **Raw PostgreSQL SQL Architecture:** Uses `@supabase/supabase-js` with parameterized PostgREST queries, atomic `SECURITY INVOKER` PostgreSQL RPCs (`record_review_attempt`, `reset_learner_progress`), and strict `auth.uid()` Row Level Security policies.
-  - **Configurable Redirects & Branded Emails:** Resolves confirmation/recovery redirects from `VITE_APP_URL` or live browser origin (never hardcoding `localhost` in production) and includes KOTO-branded HTML templates under `supabase/templates/`.
-- **Interactive Japanese Adventure Curriculum (Foundation → JLPT N3):**
-  - **36** playable structured lessons across **6** map regions (`Foundation: 12, N5: 8, N4: 8, N3: 8`), complete Kana Learning Studio, **306** vocabulary entries (`Foundation: 20, N5: 125, N4: 145, N3: 16`), **81** grammar patterns (`Foundation: 5, N5: 24, N4: 46, N3: 6`), **235** Kanji across **47** units (`N5: 105 / 21 units, N4: 100 / 20 units, N3: 30 / 6 units`) with **56** verified KanjiVG CC BY-SA 3.0 vector stroke-path entries (**179** Guided Sequence fallback), Practice Dojo (**37** graded Reading passages, **39** Guided Writing prompts, **658** practice questions), Speaking Studio (**21** RPG conversations, **12** Tokyo pitch-accent words, **43** Listening dialogues), **FSRS-Powered Spaced-Repetition Review Sanctuary** (`ts-fsrs`), **Community Resource Library** (with **10** verified curated external learning links & zero fabricated counters), and Timed JLPT Examination Center.
+</div>
 
 ---
 
-## Tech Stack
+![KOTO desktop home dashboard](./docs/assets/home-desktop.png)
 
-| Layer | Technology |
-| :--- | :--- |
-| Framework | React 19 + TypeScript |
-| Build & Dev Server | Vite 8 (`port 3000`) |
-| Styling | Tailwind CSS v4 (`@tailwindcss/vite`, `@theme` tokens in `src/index.css`) |
-| Motion | `motion` (`motion/react` with `<MotionConfig reducedMotion="user">`) |
-| Icons | `lucide-react` + custom SVG adventure emblems (`IllustrationIcons.tsx`) |
-| Audio | Web Speech API (`ja-JP` normal & slow speed) + Web Audio API feedback chimes |
-| Fonts | Google Fonts — *Outfit*, *Zen Maru Gothic*, *IBM Plex Mono* |
-| Auth & Cloud Database | `@supabase/supabase-js` + Supabase Auth + Raw PostgreSQL SQL & RLS (Zero ORMs) |
-| Persistence Abstraction | `ProgressRepository` (`LocalStorageProgressRepository` for guests, `SupabaseProgressRepository` for signed-in users) |
-| Spaced Repetition | Official `ts-fsrs` FSRS engine (`fsrsEngine.ts`) + multi-domain `reviewCatalog.ts` |
-| Unit Testing | Node built-in `node:test` + `node:assert/strict` executed via `tsx` |
+*Desktop Home dashboard rendered locally (`1440×900`): companion hero card, active quest banner, daily XP/streak tracker, regional track progression, and daily side quests.*
 
 ---
 
-## Environment Configuration
+## Product Showcase
 
-Configure your public Supabase browser credentials in `.env` (see `.env.example`):
+<table>
+  <tr>
+    <td width="50%">
+      <img src="./docs/assets/journey-desktop.png" alt="KOTO Learning Journey world map" />
+      <p align="center"><sub><b>Learning Journey</b> — 6 illustrated regions & 36 playable lessons (Foundation → N3)</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./docs/assets/kanji-desktop.png" alt="KOTO Kanji Learning Center" />
+      <p align="center"><sub><b>Kanji Center</b> — 235 characters across 47 units (N5–N3), drills & level exams</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/assets/practice-desktop.png" alt="KOTO Practice Studio Kana grid" />
+      <p align="center"><sub><b>Practice Studio</b> — Kana charts, stroke tracing, vocabulary, grammar, reading & writing</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./docs/assets/community-library-desktop.png" alt="KOTO Community Library" />
+      <p align="center"><sub><b>Community Library</b> — Moderated learner uploads & 10 curated external references</sub></p>
+    </td>
+  </tr>
+</table>
 
-```env
-VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY"
-# Or use VITE_SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
-# Optional: set explicitly for production auth redirects; leave blank to use live browser origin
-VITE_APP_URL=""
+<p align="center">
+  <img src="./docs/assets/auth-modal-desktop.png" alt="KOTO Sign In modal with Google OAuth and email/password" width="54%" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="./docs/assets/home-mobile.png" alt="KOTO mobile home view" width="22%" />
+  <br />
+  <sub><b>Left:</b> Cloud Sync modal with Google OAuth (PKCE) and email/password &nbsp;·&nbsp; <b>Right:</b> Mobile layout (<code>390×844</code>) with compact top bar & bottom navigation</sub>
+</p>
+
+---
+
+## What Is Inside KOTO
+
+All counts below are read directly from `src/data/` and `src/utils/` (see [Curriculum Reference](./docs/CURRICULUM.md)):
+
+| Domain | Verified Content | Notes |
+| :--- | :--- | :--- |
+| **Adventure Path** | **36** playable lessons across **6** regions | Foundation (12), N5 (8), N4 (8), N3 (8) |
+| **Kana Systems** | **104** Hiragana · **120** Katakana | Basic, dakuten/handakuten, yōon, foreign combos, 20 loanwords, drills & tracing |
+| **Vocabulary** | **306** entries | Foundation (20), N5 (125), N4 (145), N3 (16) |
+| **Grammar** | **81** patterns | Foundation (5), N5 (24), N4 (46), N3 (6) |
+| **Kanji Center** | **235** characters across **47** units | N5 (105 / 21 units), N4 (100 / 20 units), N3 (30 / 6 units) |
+| **Stroke Vectors** | **56 / 235** KanjiVG paths (`CC BY-SA 3.0`) | N5 (39), N4 (9), N3 (8); remaining **179** use honest *Guided Sequence* fallback |
+| **Reading** | **37** passages (**111** questions) | Foundation (1), N5 (14), N4 (21), N3 (1) |
+| **Listening** | **43** dialogues | Foundation (3), N5 (16), N4 (21), N3 (3) · Browser `ja-JP` Web Speech synthesis |
+| **Speaking** | **21** roleplays · **12** pitch-accent words | Foundation (3), N5 (5), N4 (8), N3 (5) |
+| **Writing** | **39** guided prompts | Foundation (1), N5 (12), N4 (24), N3 (2) · Substring form cues (not AI grading) |
+| **Practice & Review** | **658** drills · **886** FSRS catalog items | Powered by `ts-fsrs` v6 (`Again / Hard / Good / Easy`) |
+| **JLPT Mock Exams** | **3** timed assessments (N5, N4, N3) | 18 questions each (12 / 15 / 18 min) |
+| **Community Library** | **10** categories · **10** curated references | Moderated private-bucket uploads (`.pdf .csv .txt .md .json .zip .apkg`, ≤ 15 MB) |
+
+> **Scope honesty:** Official JLPT administrators (JEES & The Japan Foundation) do not publish exhaustive level-wise vocabulary, grammar, or Kanji lists. KOTO provides a structured core curriculum and practice suite — not an official or exhaustive JLPT inventory.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser["Client SPA (React 19 · Vite 8 · Tailwind v4)"]
+    UI["Views & Lazy-Loaded Studios\n(src/components/*)"]
+    Core["Pure Engines & Bundled Data\n(ts-fsrs · progression · curriculum)"]
+    Local["localStorage\nGuest & Per-User Isolated Caches"]
+    SDK["@supabase/supabase-js\n(PKCE · Public Key Only)"]
+    UI --> Core
+    UI --> Local
+    UI --> SDK
+  end
+
+  subgraph Supabase["Hosted Supabase Project"]
+    Auth["Supabase Auth\nEmail/Password + Google OAuth*"]
+    PG["PostgreSQL\nRaw SQL Migrations 001–006\nRLS + Triggers + RPCs"]
+    Store["Private Storage Bucket\ncommunity-resources (15 MB)"]
+  end
+
+  SDK -->|"HTTPS + JWT"| Auth
+  SDK -->|"PostgREST + RLS"| PG
+  SDK -->|"Signed URLs"| Store
 ```
 
-> **Security Rule:** Never expose Supabase `service_role` keys, PostgreSQL connection strings, database passwords, or SMTP credentials in `VITE_*` variables or frontend code.
+*\*Google OAuth client code is implemented locally; external Google Cloud Console & Supabase Dashboard setup is still pending.*
 
 ---
 
-## Folder Structure
+## Quick Start
 
-```text
-.
-├── .env.example                                # Public browser env template (zero secrets)
-├── index.html                                  # Entry HTML, metadata & Google Fonts
-├── package.json                                # Scripts & dependencies
-├── vite.config.ts                              # Vite + Tailwind v4 configuration
-├── .github/workflows/ci.yml                    # GitHub Actions CI (frozen install, typecheck, tests, build)
-├── public/images/                              # 7 optimized static WebP illustrations (1.40 MB total)
-├── supabase/
-│   ├── migrations/
-│   │   ├── 001_initial_schema.sql              # profiles, learner_progress, review_cards, review_logs
-│   │   ├── 002_functions_and_triggers.sql      # updated_at, handle_new_user, record_review_attempt, reset_learner_progress
-│   │   ├── 003_rls_policies.sql                # Role hygiene & auth.uid() RLS policies
-│   │   ├── 004_community_library_schema.sql    # Community Library schema
-│   │   ├── 005_community_library_functions.sql # Community Library triggers & moderator RPCs
-│   │   └── 006_community_library_rls_and_storage.sql
-│   └── templates/
-│       ├── confirm_signup.html                 # KOTO-branded Supabase confirmation email
-│       └── reset_password.html                 # KOTO-branded Supabase password recovery email
-├── docs/
-│   ├── DESIGN_SYSTEM.md                        # Daylight Adventure tokens, typography, art & motion
-│   ├── ARCHITECTURE.md                         # App shell, curriculum, auth, cloud sync & migration
-│   ├── DATABASE.md                             # Raw PostgreSQL tables, constraints, triggers, RPCs & RLS
-│   ├── SUPABASE_SETUP.md                       # Step-by-step Supabase project configuration guide
-│   ├── COMMUNITY_LIBRARY.md                    # Community Library workflow, moderation & persistence notes
-│   ├── LEARNING_RESOURCES.md                   # Verified free/freemium/open-license external catalog & KanjiVG coverage
-│   ├── COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md # Unapplied SQL proposal for FTS RPC & saved external bookmarks
-│   ├── MIGRATION_007_PROPOSAL.md               # Unapplied SQL proposal for RPC concurrency & idempotency
-│   ├── AUTH_AND_EMAIL_BRANDING.md              # Redirect handling, callback UX, email templates & SMTP
-│   └── PROGRESS_LOG.md                         # Milestone-by-milestone build & verification log
-└── src/
-    ├── app/
-    │   └── lazyViews.tsx                       # Lazy-loaded route view registrations & loading fallback
-    ├── lib/
-    │   └── supabaseClient.ts                   # Centralized PKCE Supabase browser client
-    ├── data/
-    │   ├── learningResources.ts                # Verified curated free/freemium/open-license resource catalog (10 sites)
-    │   ├── communityResources.ts               # Community categories, formats & curated catalog adapter
-    │   └── kanji/strokePaths.ts                # 56 verified KanjiVG CC BY-SA 3.0 vector stroke entries
-    ├── services/
-    │   ├── authService.ts                      # Auth flows, duplicate guards, callbacks & profile CRUD
-    │   ├── guestProgressStorage.ts             # Guest localStorage & user cache serialization/validation
-    │   ├── progressReconciliation.ts           # Authenticated cloud hydration & offline fallback logic
-    │   ├── progressRepository.ts               # ProgressRepository, GuestProgressRepository & SupabaseProgressRepository
-    │   └── communityRepository.ts              # Community Resource Library repository (sanitized ILIKE search + pagination)
-    ├── utils/
-    │   ├── fsrsEngine.ts                       # Pure ts-fsrs scheduler, timezone bounds & honest stats
-    │   ├── reviewCatalog.ts                    # Deduplicated Vocabulary/Grammar/Kanji/Kana/Lesson catalog
-    │   ├── progressionDates.ts                 # Local date & streak helpers
-    │   ├── progressionCore.ts                  # Initial state, status derivation, deck & XP/rank helpers
-    │   ├── progressionAwards.ts                # Lesson, practice, Kanji, reading, writing & listening awards
-    │   ├── progressionReviews.ts               # FSRS enrollment & review grading handlers
-    │   ├── progression.ts                      # Backward-compatible barrel re-exporting progression* modules
-    │   ├── progressMigration.ts                # Sanitization & anti-duplication cloud/guest merge engine
-    │   ├── kanjiVg.ts                          # KanjiVG SVG extraction, validation & coverage reporting
-    │   ├── authRedirect.ts                     # Safe redirect resolver, callback parser & URL scrubber
-    │   └── *.test.ts                           # Deterministic node:test unit tests
-    └── components/
-        ├── auth/
-        │   ├── AuthModal.tsx                   # Login, Register, Forgot Password & Update Password modal
-        │   └── MigrationModal.tsx              # Guest-to-account migration & merge chooser
-        ├── kanji/                              # KanjiStrokeAnimator, KanjiTimedSprintPanel, KanjiAssessmentPanel
-        ├── practice/                           # KanaStudio, ReadingStudioPanel, StrokeTracingPad
-        ├── library/                            # ResourceDetailModal, ResourceUploadModal, ModerationQueuePanel, SupplementaryResourcesBar
-        ├── layout/AppShell.tsx                 # Responsive rail/nav, sync indicators & auth callback banner
-        └── views/                              # Home, JourneyMap, KanjiCenter, Practice, Speaking, Review, Library, Profile
-```
+### Prerequisites
+- **[Bun](https://bun.sh/)** (`1.4.5` pinned in CI; lockfile is `bun.lock`)
+- Optional: a **Supabase** project for cloud authentication, progress sync, and Community Library live uploads (KOTO runs fully offline as a Guest without Supabase configured).
 
----
-
-## Local Setup & Commands
-
-The project lockfile is `bun.lock` (**Bun** primary; `npm` commands remain compatible):
+### 1. Install & Run Locally
 
 ```bash
-# Install dependencies reproducibly (recommended with bun.lock)
 bun install --frozen-lockfile
-
-# Start local development server (http://localhost:3000)
+cp .env.example .env
 bun run dev
-
-# Type-check with TypeScript (noImplicitAny + incremental strict flags; not full strict: true)
-bun run typecheck
-
-# Run full unit test suite (13 test files via tsx + node:test)
-bun run test
-
-# Production build & local preview
-bun run build
-bun run preview
 ```
 
-> **CI & Linting:** `.github/workflows/ci.yml` runs `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`, and `bun run build` on push (`main`/`master`) and pull requests with zero Supabase secrets required. Note: `typecheck` runs `tsc --noEmit`; ESLint is intentionally not installed.
+Open `http://localhost:3000`.
+
+### 2. Configure Public Environment Variables
+
+Only public browser credentials belong in `.env` (never secrets, `service_role` keys, database passwords, Google Client Secrets, or SMTP passwords):
+
+| Variable | Required | Purpose |
+| :--- | :---: | :--- |
+| `VITE_SUPABASE_URL` | For cloud sync | Supabase project URL (`https://<REF>.supabase.co`) |
+| `VITE_SUPABASE_ANON_KEY` | For cloud sync | Public anon key (or use `VITE_SUPABASE_PUBLISHABLE_KEY`) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Alternative | Newer Supabase publishable browser key format |
+| `VITE_APP_URL` | Production only | Canonical HTTPS origin for auth redirects; leave blank in dev/preview to use `window.location.origin` |
+
+### 3. Verify Locally
+
+```bash
+bun run typecheck   # TypeScript check (tsc --noEmit)
+bun run test        # Automated suite (13 test files via tsx --test)
+bun run build       # Production Vite bundle -> dist/
+```
+
+---
+
+## Implementation & Verification Status
+
+This matrix separates what exists in code from what has been executed on hosted infrastructure or verified live:
+
+| Area | Local Code | Hosted / External | Live Manual Verification |
+| :--- | :---: | :---: | :---: |
+| **Core curriculum, Kana, Kanji, Practice, FSRS** | Complete | Bundled client-side | Verified locally in desktop & mobile Chromium |
+| **Automated CI pipeline (`.github/workflows/ci.yml`)** | Configured | Runs on `push` / `pull_request` | `typecheck`, `130/130` tests, `vite build` pass locally |
+| **Raw SQL migrations `001`–`003` (Core schema & RLS)** | Intact | Applied | Baseline ACL remediation **proposed, not applied** ([Security](./docs/SECURITY.md)) |
+| **Raw SQL migrations `004`–`006` (Community Library)** | Intact (`005` self-only fix) | Applied + Storage 7-ext `INSERT` verified via `pg_policies` | Postflight SQL confirmation & **all** `02_live_rls_test_matrix.md` rows **pending** |
+| **Email/Password Auth & PKCE Redirects** | Complete | Site URL / Redirect URLs setup required | Live email delivery & link expiry checks **pending** |
+| **Google OAuth (`Continue with Google`)** | Complete | **Not yet configured** in Google Cloud / Supabase | Live sign-in, cancel & account switching **pending** |
+| **5 Branded Email Templates (`supabase/templates/`)** | Complete locally | **Not yet pasted** in Supabase Dashboard | Live inbox rendering **pending** |
+| **Custom SMTP (SPF/DKIM/DMARC)** | N/A (dashboard config) | **Not yet configured** | Pending before public launch |
+| **Migration `007`, FTS RPC, Saved External Bookmarks** | Proposal only | **Not applied** | Requires explicit approval & staging test |
+| **Production Hosting (Cloudflare Pages / Cloud Run)** | Static `dist/` build ready | **Not deployed yet** | Pending host selection & custom HTTPS domain |
 
 ---
 
 ## Documentation Index
 
-- **[`docs/LEARNING_RESOURCES.md`](./docs/LEARNING_RESOURCES.md)** — Verified curated external Japanese-learning resources, license/access disclosures, KanjiVG stroke-path coverage (56/235), and asset pipeline notes.
-- **[`docs/COMMUNITY_LIBRARY.md`](./docs/COMMUNITY_LIBRARY.md)** — Community uploads, private storage, moderation, reporting, and honest session-pin vs. DB-bookmark behavior.
-- **[`docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md`](./docs/COMMUNITY_SEARCH_AND_BOOKMARKS_PROPOSAL.md)** — Unapplied SQL proposal for server-side FTS RPC and persistent curated resource bookmarks.
-- **[`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md)** — Connecting your Supabase project, environment variables, migrations `001`–`006`, and Auth URL configuration.
-- **[`docs/AUTH_AND_EMAIL_BRANDING.md`](./docs/AUTH_AND_EMAIL_BRANDING.md)** — Configurable redirects, PKCE/recovery callbacks, KOTO HTML email templates, and Custom SMTP setup.
-- **[`docs/DATABASE.md`](./docs/DATABASE.md)** — Full PostgreSQL schema, triggers, atomic RPCs, and `auth.uid()` RLS security reference.
-- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — Navigation structure, decomposed modules, progression engine, authentication lifecycle, and hybrid persistence layer.
-- **[`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure color system, typography, tactile RPG buttons, and motion guidelines.
-- **[`docs/PROGRESS_LOG.md`](./docs/PROGRESS_LOG.md)** — Complete milestone history and honest verification log.
+Start at **[`docs/README.md`](./docs/README.md)** for the recommended reading order:
+
+- **[Architecture](./docs/ARCHITECTURE.md)** — Module map, folder tree, lazy loading, auth/sync/migration Mermaid diagrams, persistence & testing.
+- **[Authentication](./docs/AUTHENTICATION.md)** — Email/password, Google OAuth PKCE, redirects, 5-way profile-fetch handling, 5 email templates, Dashboard & SMTP setup.
+- **[Database](./docs/DATABASE.md)** — Raw PostgreSQL `001`–`006` schema, ER diagram, triggers/RPCs, RLS matrix, Storage bucket rules, local-vs-hosted drift.
+- **[Security & Proposals](./docs/SECURITY.md)** — Secret hygiene, verified hosted Storage state, known limitations, and unapplied SQL proposals (Phase 8A ACLs, Migration `007`, Phase 8 hardening, FTS/bookmarks).
+- **[Community Library](./docs/COMMUNITY_LIBRARY.md)** — Uploads, 7-extension validation, moderation/reporting, session-pin vs DB-bookmark distinction, and 10 curated external references.
+- **[Curriculum](./docs/CURRICULUM.md)** — Verified syllabus counts, Kanji units, KanjiVG attribution (`56/235`), reading/listening/speaking/writing specs & scope disclosures.
+- **[Design System](./docs/DESIGN_SYSTEM.md)** — Daylight Adventure Tailwind v4 tokens, typography, tactile controls, motion, accessibility & WebP illustration gallery.
+- **[Deployment](./docs/DEPLOYMENT.md)** — Cloudflare Pages vs Cloud Run, build/env specification, SPA fallback, pre-launch checklist & rollback.
