@@ -4,6 +4,58 @@ Living milestone tracker for **KOTO — Japanese Adventure Learning**. Updated i
 
 ---
 
+## Phase A1 — Authentication & Deployment Readiness (`Implemented Locally — External Config & Live Verification Pending`)
+
+**Date:** 2027-01-01  
+**Goal:** Add Google OAuth via Supabase Auth PKCE without replacing existing auth or touching migrations/hosted SQL, review email authentication flows, add KOTO-branded companion Supabase email templates, verify redirect/environment handling, evaluate deployment readiness (Cloudflare Pages vs Cloud Run), and document manual Supabase/Google Cloud configuration honestly.
+
+### 1. Source Files Inspected
+- `src/services/authService.ts`, `src/services/authHydration.ts`, `src/services/authHydration.test.ts`
+- `src/components/auth/AuthModal.tsx`, `src/App.tsx`, `src/utils/authRedirect.ts`, `src/utils/authRedirect.test.ts`
+- `src/lib/supabaseClient.ts`, `.env.example`, `package.json`, `vite.config.ts`
+- `supabase/templates/confirm_signup.html`, `supabase/templates/reset_password.html`
+- `docs/AUTH_AND_EMAIL_BRANDING.md`, `docs/SUPABASE_SETUP.md`
+
+### 2. Files Modified / Added
+- **Modified:** `src/utils/authRedirect.ts`, `src/services/authService.ts`, `src/services/authHydration.ts`, `src/components/auth/AuthModal.tsx`, `.env.example`
+- **Added templates (local, not deployed to Supabase Dashboard):** `supabase/templates/change_email.html`, `supabase/templates/magic_link.html`, `supabase/templates/reauthenticate.html`
+- **Tests:** `src/utils/authRedirect.test.ts`, `src/services/authHydration.test.ts`
+- **Docs:** `docs/AUTH_AND_EMAIL_BRANDING.md`, `docs/SUPABASE_SETUP.md`, `docs/PROGRESS_LOG.md`
+
+### 3. Exact Implementation Changes
+- **Google OAuth (`src/services/authService.ts`, `src/utils/authRedirect.ts`, `src/components/auth/AuthModal.tsx`):** Added `AuthFlowType` `'oauth'`, `signInWithGoogle()` using `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } })`, safe dynamic redirect resolution (`/?auth_flow=oauth`), duplicate in-flight lock (`oauth:google` + modal `oauthLockRef`/`oauthLoading`), explicit error mappings (disabled provider, redirect mismatch, cancellation, network/unconfigured), and a matching KOTO **Continue with Google** button + divider on Log In / Create Account tabs (disabled when Supabase is unconfigured or busy).
+- **Callback & Metadata Handling (`src/services/authService.ts`, `src/services/authHydration.ts`):** Added dedicated callback notices for `oauth` (success, empty session, expired, canceled) plus `token_hash` `email_change` and `magiclink`. Updated `AuthHydrationController.hydrate()` metadata resolution to fall back from `display_name` to Google's `full_name` / `name` while keeping the single `AuthHydrationController`, account isolation, guest migration, and five-way `ProfileFetchStatus` error reporting completely intact.
+- **Email Auth Review:** Verified existing signup duplicate detection (`identities.length === 0`), unconfirmed login resend with 30s cooldown, duplicate submission locks, `otp_expired` / reused-link handling, recovery modal (`update_password`), and password confirmation validation remain intact.
+- **Branded Email Templates:** Preserved `confirm_signup.html` and `reset_password.html` untouched; added `change_email.html` (`{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .NewEmail }}`, `{{ .SiteURL }}`), `magic_link.html` (`{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .SiteURL }}`), and `reauthenticate.html` (`{{ .Token }}`, `{{ .Email }}`, `{{ .SiteURL }}`). Zero hardcoded `localhost:3000` links or unsupported variables.
+- **Environment & Secret Check:** Clarified in `.env.example` that Google OAuth client secrets and SMTP credentials never belong in `VITE_*` variables. Verified via grep that no `GOCSPX-`, `service_role`, `GOOGLE_CLIENT_SECRET`, or `SMTP_PASSWORD` values exist in `src/`, `supabase/templates/`, or `.env.example`.
+
+### 4. Tests & Actual Results
+Command executed: `bun run typecheck && bun run test && bun run build` (exit `0`)
+- **`bun run typecheck`** (`tsc --noEmit`): passed (exit `0`).
+- **`bun run test`**: **130 / 130 pass**, 0 fail, 5 suites, `5339.98ms` (includes new tests for `buildAuthRedirectUrl('oauth')`, `signInWithGoogle` request construction / error mapping / duplicate guard / thrown errors, OAuth & `email_change`/`magiclink` callbacks, all 5 email templates, and Google `full_name`/`name` hydration metadata precedence).
+- **`bun run build`** (`vite build`): passed in **`1.21s`** (`2,224` modules; standard chunk-size warning on `index-BsjIOpjT.js` `1,695.45 kB`).
+- **Pending manual verification:** Live Google OAuth sign-in/cancellation, live email template rendering/delivery, PKCE confirmation/recovery email redemption, and `supabase/verification/02_live_rls_test_matrix.md` are **not yet executed**.
+
+### 5. Manual Supabase Configuration Still Required
+- Set **Site URL** and **Redirect URLs** (`https://<active-origin>/**`) in **Authentication → URL Configuration**.
+- Enable **Google** under **Authentication → Providers → Google** with real Client ID and Client Secret (and copy Supabase's callback URL `https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`).
+- Paste `supabase/templates/confirm_signup.html` and `reset_password.html` (plus optional `change_email.html`, `magic_link.html`, `reauthenticate.html` only if enabled) into **Authentication → Emails → Templates**.
+- Configure **Custom SMTP** (plus SPF/DKIM/DMARC DNS records) before public production launch.
+
+### 6. Google Cloud Configuration Still Required
+- Create/configure **OAuth consent screen** (app name, support email, authorized domains, test users).
+- Create **Web application** OAuth Client ID; add actual app origins to **Authorized JavaScript origins** (not the AI Studio editor URL) and Supabase's exact callback URL (`https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`) to **Authorized redirect URIs**.
+- Copy generated Client ID and Client Secret strictly into Supabase Dashboard (never into git or frontend code).
+
+### 7. Deployment Tasks Still Pending
+- Choose hosting target (**Cloudflare Pages** recommended for static Vite `dist/` SPA, or **Cloud Run** with static Nginx/Caddy container), connect repo, set public `VITE_*` variables only, deploy to obtain a stable HTTPS origin, set `VITE_APP_URL`, and update Supabase + Google Cloud origin allowlists. No domain purchased, DNS altered, or production deployment performed.
+
+### 8. Security Concerns & Rollback
+- **Concerns:** Google OAuth will return a provider error until enabled in Supabase Dashboard; built-in Supabase email sender is rate-limited until Custom SMTP is configured; email templates are local files until pasted into Supabase Dashboard; `vite build` has a non-blocking bundle-size warning (`index-BsjIOpjT.js` `1,695.45 kB`).
+- **Rollback:** Revert the local edits in `src/utils/authRedirect.ts`, `src/services/authService.ts`, `src/services/authHydration.ts`, `src/components/auth/AuthModal.tsx`, `.env.example`, and the 3 new files in `supabase/templates/` (zero database or migration rollback needed).
+
+---
+
 ## Phase 8 — Hosted Supabase Security Reconciliation & Audit (`Reconciled — Live RLS Matrix Pending`)
 
 **Date:** 2026-12-30  

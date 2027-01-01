@@ -49,11 +49,12 @@ After running the scripts, execute the verification queries in [`docs/DATABASE.m
 
 In your Supabase Dashboard → **Authentication → URL Configuration**:
 1. Set **Site URL** to your live deployed or preview KOTO URL (do **not** leave `http://localhost:3000` when using a hosted URL).
-2. Add your hosted preview URL, production domain, and (optionally) `http://localhost:3000/**` to **Redirect URLs** so email confirmation (`/?auth_flow=signup`) and password recovery (`/?auth_flow=recovery`) links return cleanly to KOTO.
+2. Add your hosted preview URL, production domain, and (optionally) `http://localhost:3000/**` to **Redirect URLs** so email confirmation (`/?auth_flow=signup`), password recovery (`/?auth_flow=recovery`), and Google OAuth (`/?auth_flow=oauth`) return cleanly to KOTO.
 3. Under **Authentication → Providers → Email**, confirm Email authentication and email confirmation are enabled.
-4. Paste KOTO's branded HTML templates from `supabase/templates/confirm_signup.html` and `supabase/templates/reset_password.html` into **Authentication → Emails → Templates**.
+4. *(Optional)* Under **Authentication → Providers → Google**, configure Google OAuth using your Google Cloud Console Web Application **Client ID** and **Client Secret**, and add Supabase's callback URL (`https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`) to Google Cloud Console. Never store the Google Client Secret in `.env` or frontend code.
+5. Paste KOTO's branded HTML templates from `supabase/templates/` into **Authentication → Emails → Templates** (`confirm_signup.html`, `reset_password.html`, and optionally `change_email.html`, `magic_link.html`, `reauthenticate.html` only if those flows are enabled).
 
-For complete redirect allowlist rules, email branding setup, and Custom SMTP requirements (SPF/DKIM/DMARC), see [`docs/AUTH_AND_EMAIL_BRANDING.md`](./AUTH_AND_EMAIL_BRANDING.md).
+For complete redirect allowlist rules, Google Cloud Console instructions, email branding setup, and Custom SMTP requirements (SPF/DKIM/DMARC), see [`docs/AUTH_AND_EMAIL_BRANDING.md`](./AUTH_AND_EMAIL_BRANDING.md).
 
 ---
 
@@ -85,4 +86,35 @@ Use this exact sequence when enabling Community Library tables on a live Supabas
 12. Create two non-moderator test learner accounts (**User A** and **User B**) and execute every row in [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md), recording actual results honestly.
 13. Confirm Auth **Site URL**, **Redirect URLs**, email templates, and SMTP settings match your deployed origin ([`docs/AUTH_AND_EMAIL_BRANDING.md`](./AUTH_AND_EMAIL_BRANDING.md)).
 14. Only after **all** matrix rows pass on the live project, remove temporary test uploads/rows and mark the Community Library ready for production use.
+
+---
+
+## 6. Deployment Readiness (No Production Deployment Performed Yet)
+
+KOTO is a pure client-side **Vite + React + TypeScript** SPA (`dist/` output, no Node.js backend required).
+
+| Option | Fit for KOTO | SPA Fallback Handling | Notes |
+|---|---|---|---|
+| **Cloudflare Pages** *(recommended for static Vite SPA)* | Best fit: zero server containers, global CDN, free tier, automatic HTTPS, instant preview URLs | Built-in SPA fallback when no `404.html` exists (routes unknown paths to `index.html`) | Simplest operational footprint; ideal for static Vite builds |
+| **Google Cloud Run** | Good fit if standardizing on GCP alongside existing preview hosting | Requires a lightweight static container (e.g., Nginx/Caddy with `try_files $uri /index.html;`) and a `Dockerfile` | Slightly more maintenance than static hosting for a pure SPA |
+
+### Build & Environment Specification
+- **Build command:** `bun run build` (runs `vite build`; verify `bun run typecheck && bun run test` in CI first)
+- **Output directory:** `dist`
+- **Required public build-time environment variables:**
+  - `VITE_SUPABASE_URL` — `https://<YOUR_PROJECT_REF>.supabase.co`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`) — public browser key only
+  - `VITE_APP_URL` — canonical production HTTPS origin (e.g. `https://koto.yourdomain.com`); leave empty in preview/dev so `window.location.origin` is used
+- **SPA route fallback:** Ensure `/auth/callback` and `/auth/confirm` rewrite to `/index.html` (KOTO itself defaults redirects to `/?auth_flow=signup|recovery|oauth` so root `/` works even without custom server rewrites).
+- **HTTPS & domain:** Production **must** use HTTPS (`normalizeSafeOrigin()` rejects non-local plain `http://`). No domain has been purchased, DNS configured, or production URL deployed yet.
+
+### Pre-Deployment Checklist
+1. Choose host (**Cloudflare Pages** or **Cloud Run**) and connect repository.
+2. Configure public `VITE_*` build-time variables only (never secrets, `service_role`, DB passwords, Google Client Secret, or SMTP credentials).
+3. Run `bun run typecheck`, `bun run test`, and `bun run build` cleanly.
+4. Once the production HTTPS URL exists, set `VITE_APP_URL` to that origin and rebuild if needed.
+5. Update **Supabase Dashboard → Authentication → URL Configuration** (`Site URL` and `Redirect URLs`).
+6. Add the production origin to **Google Cloud Console → Authorized JavaScript origins** (if Google OAuth is enabled).
+7. Paste & test KOTO email templates (and configure Custom SMTP + SPF/DKIM/DMARC before public launch).
+8. Execute the live checklist in [`docs/AUTH_AND_EMAIL_BRANDING.md`](./AUTH_AND_EMAIL_BRANDING.md) §4 and [`supabase/verification/02_live_rls_test_matrix.md`](../supabase/verification/02_live_rls_test_matrix.md).
 

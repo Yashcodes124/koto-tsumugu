@@ -162,10 +162,15 @@ export class AuthHydrationController {
   async hydrate(session: Session, deps: AuthHydrationDeps): Promise<void> {
     const userId = session.user.id;
     const email = session.user.email ?? '';
+    const userMeta = session.user.user_metadata;
     const metaName =
-      typeof session.user.user_metadata?.display_name === 'string'
-        ? session.user.user_metadata.display_name
-        : undefined;
+      typeof userMeta?.display_name === 'string' && userMeta.display_name.trim()
+        ? userMeta.display_name
+        : typeof userMeta?.full_name === 'string' && userMeta.full_name.trim()
+          ? userMeta.full_name
+          : typeof userMeta?.name === 'string' && userMeta.name.trim()
+            ? userMeta.name
+            : undefined;
 
     // Already hydrated for this exact user — do nothing
     if (this.hydratedUserId === userId) return;

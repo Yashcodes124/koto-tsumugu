@@ -64,6 +64,16 @@ export interface AuthClientLike {
     }) => Promise<{
       error: { message: string; code?: string } | null;
     }>;
+    signInWithOAuth?: (params: {
+      provider: 'google';
+      options?: {
+        redirectTo?: string;
+        queryParams?: Record<string, string>;
+      };
+    }) => Promise<{
+      data: { provider: string; url: string | null };
+      error: { message: string; code?: string } | null;
+    }>;
   };
 }
 
@@ -127,6 +137,22 @@ export function mapAuthError(rawMessage?: string): string {
     msg.includes('for security purposes')
   ) {
     return 'Too many requests right now. Please wait a minute before trying again.';
+  }
+  if (
+    msg.includes('provider is not enabled') ||
+    msg.includes('unsupported provider')
+  ) {
+    return 'Google sign-in is not enabled in Supabase yet. Use email and password, or enable the Google provider in Supabase Dashboard → Authentication → Providers.';
+  }
+  if (
+    msg.includes('redirect_uri_mismatch') ||
+    msg.includes('redirect url') ||
+    msg.includes('invalid redirect')
+  ) {
+    return 'Google sign-in redirect URL is not allowed yet. Verify your Supabase URL Configuration and Google OAuth callback URL.';
+  }
+  if (msg.includes('access_denied') || msg.includes('user denied')) {
+    return 'Google sign-in was canceled before completing. Your progress stays safely saved on this device.';
   }
   if (msg.includes('failed to fetch') || msg.includes('network')) {
     return 'Unable to reach Supabase right now. Your progress stays safely saved on this device.';
@@ -332,6 +358,81 @@ export async function signInWithEmail(params: {
     }
 
     return { ok: true, data: { session: data.session } };
+  } finally {
+    inFlightAuthRequests.delete(lockKey);
+  }
+}
+
+export async function signInWithGoogle(
+  clientOverride?: AuthClientLike | null,
+  options?: { redirectTo?: string }
+): Promise<AuthActionResult<{ url: string | null }>> {
+  const client =
+    clientOverride !== undefined
+      ? clientOverride
+      : (supabase as AuthClientLike | null);
+
+  if (!client || typeof client.auth.signInWithOAuth !== 'function') {
+    return {
+      ok: false,
+      error:
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable Google sign-in.',
+    };
+  }
+
+  const lockKey = 'oauth:google';
+  if (inFlightAuthRequests.has(lockKey)) {
+    return {
+      ok: false,
+      duplicateInFlight: true,
+      error: 'Google sign-in is already opening. Please wait a moment.',
+    };
+  }
+
+  const redirectTo =
+    options?.redirectTo !== undefined
+      ? options.redirectTo
+      : getAuthRedirectUrl('oauth');
+
+  if (!redirectTo) {
+    return {
+      ok: false,
+      error:
+        'Unable to determine a safe sign-in return URL. Set VITE_APP_URL to your HTTPS application origin.',
+    };
+  }
+
+  inFlightAuthRequests.add(lockKey);
+  try {
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        error: mapAuthError(error.message),
+      };
+    }
+
+    if (!data?.url) {
+      return {
+        ok: false,
+        error:
+          'Google sign-in could not start. Confirm Google OAuth is enabled in your Supabase project.',
+      };
+    }
+
+    return { ok: true, data: { url: data.url } };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : undefined;
+    return { ok: false, error: mapAuthError(message) };
   } finally {
     inFlightAuthRequests.delete(lockKey);
   }
@@ -544,6 +645,37 @@ export async function processAuthCallback(
       };
     }
 
+    if (parsed.otpType === 'email_change') {
+      return {
+        handled: true,
+        cleanUrl,
+        session: data.session ?? null,
+        notice: {
+          tone: 'success',
+          title: 'Email address updated',
+          message:
+            'Your new email address has been confirmed and linked to your KOTO account.',
+        },
+      };
+    }
+
+    if (parsed.otpType === 'magiclink') {
+      return {
+        handled: true,
+        cleanUrl,
+        session: data.session ?? null,
+        notice: {
+          tone: 'success',
+          title: 'Signed in! Welcome to KOTO',
+          message: data.session
+            ? 'Your one-time sign-in link was verified. Your progress will now sync across devices.'
+            : 'This sign-in link was verified. Sign in anytime to continue syncing your progress.',
+          action: data.session ? undefined : 'open_login',
+          actionLabel: data.session ? undefined : 'Log In',
+        },
+      };
+    }
+
     return {
       handled: true,
       cleanUrl,
@@ -574,21 +706,30 @@ export async function processAuthCallback(
           exchanged.error.message
         );
         const isRecovery = parsed.flowHint === 'recovery';
+        const isOAuth = parsed.flowHint === 'oauth';
         return {
           handled: true,
           cleanUrl,
           notice: {
             tone: 'error',
-            title: expired
-              ? isRecovery
-                ? 'Password reset link expired'
-                : 'Verification link expired'
-              : 'Could not complete sign-in link',
-            message: expired
-              ? isRecovery
-                ? 'This password reset link expired or was opened in a different browser. Request a fresh reset link to continue.'
-                : 'This verification link expired or was already used. Try logging in or requesting a new confirmation email.'
-              : mapAuthError(exchanged.error.message),
+            title: isOAuth
+              ? expired
+                ? 'Google sign-in link expired'
+                : 'Could not complete Google sign-in'
+              : expired
+                ? isRecovery
+                  ? 'Password reset link expired'
+                  : 'Verification link expired'
+                : 'Could not complete sign-in link',
+            message: isOAuth
+              ? expired
+                ? 'This Google sign-in callback expired or was already used. Please try Continue with Google again.'
+                : mapAuthError(exchanged.error.message)
+              : expired
+                ? isRecovery
+                  ? 'This password reset link expired or was opened in a different browser. Request a fresh reset link to continue.'
+                  : 'This verification link expired or was already used. Try logging in or requesting a new confirmation email.'
+                : mapAuthError(exchanged.error.message),
             action: isRecovery ? 'open_reset' : 'open_login',
             actionLabel: isRecovery ? 'Request New Reset Link' : 'Open Sign In',
           },
@@ -610,6 +751,34 @@ export async function processAuthCallback(
             'Your recovery link was verified. Set your new password to continue your KOTO journey.',
           action: 'open_update_password',
           actionLabel: 'Set New Password',
+        },
+      };
+    }
+
+    if (parsed.flowHint === 'oauth') {
+      if (!activeSession) {
+        return {
+          handled: true,
+          cleanUrl,
+          notice: {
+            tone: 'error',
+            title: 'Google sign-in could not be restored',
+            message:
+              'Your Google sign-in session could not be restored. Please try Continue with Google again.',
+            action: 'open_login',
+            actionLabel: 'Open Sign In',
+          },
+        };
+      }
+      return {
+        handled: true,
+        cleanUrl,
+        session: activeSession,
+        notice: {
+          tone: 'success',
+          title: 'Signed in with Google! Welcome to KOTO',
+          message:
+            'Your Google account is connected. Your Japanese adventure will now sync across devices.',
         },
       };
     }
@@ -653,6 +822,19 @@ export async function processAuthCallback(
   }
 
   if (data.session) {
+    if (parsed.flowHint === 'oauth') {
+      return {
+        handled: true,
+        cleanUrl,
+        session: data.session,
+        notice: {
+          tone: 'success',
+          title: 'Signed in with Google! Welcome to KOTO',
+          message:
+            'Your Google account is connected. Your Japanese adventure is now syncing to the cloud.',
+        },
+      };
+    }
     return {
       handled: true,
       cleanUrl,

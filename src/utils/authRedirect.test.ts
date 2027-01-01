@@ -13,6 +13,7 @@ import {
 } from './authRedirect';
 import {
   processAuthCallback,
+  signInWithGoogle,
   updateAccountPassword,
   type AuthClientLike,
 } from '../services/authService';
@@ -71,6 +72,12 @@ describe('Auth redirect URL resolution (no hardcoded localhost)', () => {
         configuredAppUrl: 'https://koto.example.com',
       }),
       'https://koto.example.com/?auth_flow=recovery'
+    );
+    assert.equal(
+      buildAuthRedirectUrl('oauth', {
+        configuredAppUrl: 'https://koto.example.com',
+      }),
+      'https://koto.example.com/?auth_flow=oauth'
     );
   });
 
@@ -146,6 +153,24 @@ describe('Auth callback URL parsing and URL scrubbing', () => {
     assert.equal(expiredHash.kind, 'error');
     assert.equal(expiredHash.isExpiredLink, true);
     assert.equal(expiredHash.flowHint, 'recovery');
+
+    const oauthCode = parseAuthCallbackUrl({
+      pathname: '/',
+      search: '?auth_flow=oauth&code=google-pkce-code',
+      hash: '',
+    });
+    assert.equal(oauthCode.kind, 'pkce_code');
+    assert.equal(oauthCode.flowHint, 'oauth');
+    assert.equal(oauthCode.code, 'google-pkce-code');
+
+    const oauthCanceled = parseAuthCallbackUrl({
+      pathname: '/',
+      search: '?auth_flow=oauth&error=access_denied&error_description=User+denied+access',
+      hash: '',
+    });
+    assert.equal(oauthCanceled.kind, 'error');
+    assert.equal(oauthCanceled.flowHint, 'oauth');
+    assert.equal(oauthCanceled.error, 'access_denied');
   });
 
   it('scrubs sensitive auth tokens and normalizes /auth/callback to /', () => {
@@ -255,21 +280,241 @@ describe('processAuthCallback & updateAccountPassword flows', () => {
   });
 });
 
+describe('Google OAuth request, duplicate guard, and callback handling', () => {
+  it('constructs a Google PKCE OAuth request with safe redirectTo and select_account prompt', async () => {
+    let capturedParams: {
+      provider: string;
+      options?: { redirectTo?: string; queryParams?: Record<string, string> };
+    } | null = null;
+
+    const client = createMockClient({
+      signInWithOAuth: async (params) => {
+        capturedParams = params;
+        return {
+          data: {
+            provider: 'google',
+            url: 'https://project.supabase.co/auth/v1/authorize?provider=google',
+          },
+          error: null,
+        };
+      },
+    });
+
+    const result = await signInWithGoogle(client, {
+      redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(
+      result.data?.url,
+      'https://project.supabase.co/auth/v1/authorize?provider=google'
+    );
+    assert.deepEqual(capturedParams, {
+      provider: 'google',
+      options: {
+        redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+  });
+
+  it('fails honestly when Supabase is unconfigured, redirect URL is missing, provider is disabled, or URL is absent', async () => {
+    const unconfigured = await signInWithGoogle(null, {
+      redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+    });
+    assert.equal(unconfigured.ok, false);
+    assert.match(unconfigured.error ?? '', /not configured/i);
+
+    const noRedirect = await signInWithGoogle(
+      createMockClient({
+        signInWithOAuth: async () => ({
+          data: { provider: 'google', url: 'https://example.com' },
+          error: null,
+        }),
+      }),
+      { redirectTo: '' }
+    );
+    assert.equal(noRedirect.ok, false);
+    assert.match(noRedirect.error ?? '', /safe sign-in return URL/i);
+
+    const disabledProvider = await signInWithGoogle(
+      createMockClient({
+        signInWithOAuth: async () => ({
+          data: { provider: 'google', url: null },
+          error: { message: 'Unsupported provider: provider is not enabled' },
+        }),
+      }),
+      { redirectTo: 'https://koto.example.com/?auth_flow=oauth' }
+    );
+    assert.equal(disabledProvider.ok, false);
+    assert.match(disabledProvider.error ?? '', /not enabled in Supabase/i);
+
+    const redirectMismatch = await signInWithGoogle(
+      createMockClient({
+        signInWithOAuth: async () => ({
+          data: { provider: 'google', url: null },
+          error: { message: 'redirect_uri_mismatch' },
+        }),
+      }),
+      { redirectTo: 'https://koto.example.com/?auth_flow=oauth' }
+    );
+    assert.equal(redirectMismatch.ok, false);
+    assert.match(redirectMismatch.error ?? '', /redirect URL is not allowed/i);
+
+    const emptyUrl = await signInWithGoogle(
+      createMockClient({
+        signInWithOAuth: async () => ({
+          data: { provider: 'google', url: null },
+          error: null,
+        }),
+      }),
+      { redirectTo: 'https://koto.example.com/?auth_flow=oauth' }
+    );
+    assert.equal(emptyUrl.ok, false);
+    assert.match(emptyUrl.error ?? '', /could not start/i);
+  });
+
+  it('prevents duplicate concurrent Google OAuth requests and handles thrown network errors', async () => {
+    let calls = 0;
+    let resolveOAuth!: (value: {
+      data: { provider: string; url: string | null };
+      error: { message: string } | null;
+    }) => void;
+
+    const slowClient = createMockClient({
+      signInWithOAuth: () => {
+        calls += 1;
+        return new Promise((resolve) => {
+          resolveOAuth = resolve;
+        });
+      },
+    });
+
+    const first = signInWithGoogle(slowClient, {
+      redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+    });
+    const duplicate = await signInWithGoogle(slowClient, {
+      redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+    });
+
+    assert.equal(duplicate.ok, false);
+    assert.equal(duplicate.duplicateInFlight, true);
+    assert.equal(calls, 1);
+
+    resolveOAuth({
+      data: { provider: 'google', url: 'https://example.supabase.co/auth/v1/authorize' },
+      error: null,
+    });
+    const firstResult = await first;
+    assert.equal(firstResult.ok, true);
+
+    const failingClient = createMockClient({
+      signInWithOAuth: async () => {
+        throw new Error('Failed to fetch');
+      },
+    });
+    const failed = await signInWithGoogle(failingClient, {
+      redirectTo: 'https://koto.example.com/?auth_flow=oauth',
+    });
+    assert.equal(failed.ok, false);
+    assert.match(failed.error ?? '', /Unable to reach Supabase/i);
+  });
+
+  it('handles Google OAuth PKCE callbacks, cancellations, and email_change/magiclink OTP links accurately', async () => {
+    let exchanges = 0;
+    const client = createMockClient({
+      getSession: async () => ({ data: { session: null }, error: null }),
+      exchangeCodeForSession: async () => {
+        exchanges += 1;
+        return { data: { session: FAKE_SESSION }, error: null };
+      },
+    });
+
+    const oauthSuccess = await processAuthCallback(
+      { pathname: '/', search: '?auth_flow=oauth&code=g-code-1', hash: '' },
+      client
+    );
+    assert.equal(exchanges, 1);
+    assert.equal(oauthSuccess.cleanUrl, '/');
+    assert.equal(oauthSuccess.session?.user.id, 'user-123');
+    assert.equal(oauthSuccess.notice?.tone, 'success');
+    assert.match(oauthSuccess.notice?.title ?? '', /Signed in with Google/i);
+
+    const oauthEmptySession = await processAuthCallback(
+      { pathname: '/', search: '?auth_flow=oauth&code=g-code-2', hash: '' },
+      createMockClient({
+        getSession: async () => ({ data: { session: null }, error: null }),
+        exchangeCodeForSession: async () => ({ data: { session: null }, error: null }),
+      })
+    );
+    assert.equal(oauthEmptySession.notice?.tone, 'error');
+    assert.equal(oauthEmptySession.notice?.action, 'open_login');
+
+    const oauthCanceled = await processAuthCallback(
+      {
+        pathname: '/',
+        search: '?auth_flow=oauth&error=access_denied&error_description=User+denied+access',
+        hash: '',
+      },
+      client
+    );
+    assert.equal(oauthCanceled.notice?.tone, 'error');
+    assert.match(oauthCanceled.notice?.title ?? '', /canceled/i);
+    assert.equal(oauthCanceled.cleanUrl, '/');
+
+    const emailChange = await processAuthCallback(
+      { pathname: '/', search: '?token_hash=eh-1&type=email_change', hash: '' },
+      client
+    );
+    assert.equal(emailChange.notice?.tone, 'success');
+    assert.match(emailChange.notice?.title ?? '', /Email address updated/i);
+
+    const magicLink = await processAuthCallback(
+      { pathname: '/', search: '?token_hash=ml-1&type=magiclink', hash: '' },
+      client
+    );
+    assert.equal(magicLink.notice?.tone, 'success');
+    assert.match(magicLink.notice?.title ?? '', /Signed in/i);
+  });
+});
+
 describe('KOTO branded Supabase email templates', () => {
   it('preserves required Supabase Go variables and contains zero hardcoded localhost links', () => {
-    const templatePaths = [
-      path.resolve(process.cwd(), 'supabase/templates/confirm_signup.html'),
-      path.resolve(process.cwd(), 'supabase/templates/reset_password.html'),
+    const linkTemplates = [
+      'supabase/templates/confirm_signup.html',
+      'supabase/templates/reset_password.html',
+      'supabase/templates/change_email.html',
+      'supabase/templates/magic_link.html',
     ];
 
-    for (const filePath of templatePaths) {
-      const html = fs.readFileSync(filePath, 'utf8');
-      assert.match(html, /\{\{\s*\.ConfirmationURL\s*\}\}/);
-      assert.match(html, /\{\{\s*\.Email\s*\}\}/);
-      assert.match(html, /\{\{\s*\.SiteURL\s*\}\}/);
-      assert.match(html, /KOTO/);
-      assert.match(html, /言/);
-      assert.doesNotMatch(html, /localhost:3000/i);
+    for (const relPath of linkTemplates) {
+      const html = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      assert.match(html, /\{\{\s*\.ConfirmationURL\s*\}\}/, relPath);
+      assert.match(html, /\{\{\s*\.Email\s*\}\}/, relPath);
+      assert.match(html, /\{\{\s*\.SiteURL\s*\}\}/, relPath);
+      assert.match(html, /KOTO/, relPath);
+      assert.match(html, /言/, relPath);
+      assert.doesNotMatch(html, /localhost:3000/i, relPath);
     }
+
+    const changeEmailHtml = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/templates/change_email.html'),
+      'utf8'
+    );
+    assert.match(changeEmailHtml, /\{\{\s*\.NewEmail\s*\}\}/);
+
+    const reauthHtml = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/templates/reauthenticate.html'),
+      'utf8'
+    );
+    assert.match(reauthHtml, /\{\{\s*\.Token\s*\}\}/);
+    assert.match(reauthHtml, /\{\{\s*\.Email\s*\}\}/);
+    assert.match(reauthHtml, /\{\{\s*\.SiteURL\s*\}\}/);
+    assert.match(reauthHtml, /KOTO/);
+    assert.match(reauthHtml, /言/);
+    assert.doesNotMatch(reauthHtml, /\{\{\s*\.ConfirmationURL\s*\}\}/);
+    assert.doesNotMatch(reauthHtml, /localhost:3000/i);
   });
 });

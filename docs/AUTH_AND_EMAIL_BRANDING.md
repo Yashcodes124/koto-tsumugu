@@ -22,6 +22,7 @@ KOTO resolves email confirmation and password recovery redirect URLs dynamically
 3. **SPA-safe callback destinations:**
    - Signup confirmation redirects to: `<resolved-origin>/?auth_flow=signup`
    - Password recovery redirects to: `<resolved-origin>/?auth_flow=recovery`
+   - Google OAuth redirects to: `<resolved-origin>/?auth_flow=oauth`
    - KOTO also gracefully handles `/auth/callback` and `/auth/confirm` paths and scrubs all auth query/hash parameters (`code`, `token_hash`, `type`, `auth_flow`, `access_token`, `refresh_token`, `error*`) via `window.history.replaceState` immediately after consumption so page reloads never re-run expired codes or retain tokens in browser history.
 
 ---
@@ -29,13 +30,15 @@ KOTO resolves email confirmation and password recovery redirect URLs dynamically
 ## 2. Supported Authentication & Callback States
 
 - **PKCE Flow (`flowType: 'pkce'`):** Cooperates with Supabase's `detectSessionInUrl: true` so single-use `?code=...` exchanges are never double-consumed (including under React StrictMode).
-- **OTP `token_hash` links:** Supports `?token_hash=...&type=signup|recovery|email|magiclink` via `supabase.auth.verifyOtp(...)`.
+- **Google OAuth (`signInWithGoogle`):** Uses `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } })` inside KOTO's existing `AuthModal` (Log In and Create Account tabs). Reuses the single `AuthHydrationController`, supports account switching via `prompt: 'select_account'`, falls back from `display_name` to Google's `full_name` / `name` metadata, preserves guest-to-account migration, prevents duplicate requests via both modal and service locks, and never assumes the provider is enabled just because the button renders.
+- **OTP `token_hash` links:** Supports `?token_hash=...&type=signup|recovery|email|magiclink|email_change` via `supabase.auth.verifyOtp(...)` with distinct confirmation banners for email confirmation, email address updates, and magic-link sign-in.
 - **Password Recovery Completion:** Both `?auth_flow=recovery` callbacks and Supabase's `PASSWORD_RECOVERY` auth event open KOTO's **Choose a New Password** modal (`updateAccountPassword`), allowing learners to set and confirm a new password directly in the app.
 - **Duplicate Signup & Unconfirmed Login Protection:**
-  - In-flight request deduplication (`inFlightAuthRequests`) and modal submit locking prevent double-clicks from dispatching duplicate signup/reset emails.
+  - In-flight request deduplication (`inFlightAuthRequests`) and modal submit locking prevent double-clicks from dispatching duplicate signup/reset/OAuth requests.
   - Detects Supabase's silent existing-account response (`user.identities.length === 0`) and immediately guides learners to **Log In Instead** or **Reset Password**.
   - Provides a 30-second cooldown **Resend Confirmation Email** button both after signup and when an unconfirmed user attempts to log in.
-- **Expired & Invalid Link UX:** Displays clear, dismissible KOTO banners for `otp_expired`, `flow_state_expired`, or interrupted links with one-click actions to request a fresh reset or sign-in link.
+- **Expired, Canceled & Invalid Link UX:** Displays clear, dismissible KOTO banners for `otp_expired`, `flow_state_expired`, Google OAuth cancellations (`access_denied`), unenabled providers, redirect mismatches, or interrupted links with one-click actions to retry or sign in.
+- **Five-Way Profile-Fetch Error Classification:** `AuthHydrationController` integrates `fetchOrEnsureUserProfileResult()` (`retrieved`, `self_healed`, `not_configured`, `select_error`, `upsert_error`) and surfaces fallback errors via `syncStatus: 'error'` and `syncError` without falsely reporting `'synced'` or signing out a valid user.
 
 ---
 
@@ -58,28 +61,48 @@ Because your Supabase project currently has **Site URL** set to `http://localhos
 
 > **Important:** Supabase rejects any `emailRedirectTo` or `redirectTo` URL that does not match **Site URL** or an entry in **Redirect URLs**, and silently falls back to **Site URL**. Always ensure your live app origin is listed in **Redirect URLs**.
 
-### Step B — Apply KOTO Branded Email Templates
-KOTO includes two responsive, email-client-safe HTML templates using Supabase's exact Go variables (`{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .SiteURL }}`):
+### Step B — Configure Google OAuth (Google Cloud Console + Supabase Dashboard)
 
-| Supabase Template | Source File in Repo | Recommended Subject Line |
-|---|---|---|
-| **Confirm signup** | `supabase/templates/confirm_signup.html` | `Confirm your KOTO account — Begin your Japan journey` |
-| **Reset password** | `supabase/templates/reset_password.html` | `Reset your KOTO password` |
+> **Status: Not yet configured in external dashboards.** Do not commit or place Google Client Secret in `.env` or any `VITE_*` variable.
+
+1. In **Supabase Dashboard → Authentication → Providers → Google**, locate and copy the exact **Callback URL (for OAuth)** displayed by Supabase. It has the format:
+   `https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`
+2. In **Google Cloud Console → APIs & Services → OAuth consent screen**:
+   - Configure your app name (`KOTO`), support email, and developer contact email.
+   - Add authorized domains matching your Supabase project and eventual production domain.
+   - While testing, add test users (or publish the consent screen when ready for public learners).
+3. In **Google Cloud Console → APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized JavaScript origins:** add each actual app origin (e.g., your production domain `https://koto.yourdomain.com`, your preview origin if testing there, and optionally `http://localhost:3000` for local dev). Do **not** enter the Google AI Studio editor URL as the app origin.
+   - **Authorized redirect URIs:** add the exact **Supabase Callback URL** copied in step 1 (`https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`).
+   - Copy the generated **OAuth Client ID** and **OAuth Client Secret** (never invent these values or store them in git/frontend code).
+4. Back in **Supabase Dashboard → Authentication → Providers → Google**:
+   - Toggle **Enable Sign in with Google** ON.
+   - Paste your **Client ID** and **Client Secret**.
+   - Keep **Skip nonce check** OFF unless a specific platform issue requires otherwise.
+   - Click **Save**.
+
+### Step C — Apply KOTO Branded Email Templates
+
+> **Status: Templates prepared locally — NOT yet pasted/deployed to Supabase Dashboard.**
+
+KOTO includes responsive, email-client-safe HTML templates using strictly supported Supabase Go variables:
+
+| Supabase Template | Source File in Repo | Variables Used | Recommended Subject Line | Status / When Used |
+|---|---|---|---|---|
+| **Confirm signup** | `supabase/templates/confirm_signup.html` | `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .SiteURL }}` | `Confirm your KOTO account — Begin your Japan journey` | Active flow (email signup) |
+| **Reset password** | `supabase/templates/reset_password.html` | `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .SiteURL }}` | `Reset your KOTO password` | Active flow (password recovery) |
+| **Change email address** | `supabase/templates/change_email.html` | `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .NewEmail }}`, `{{ .SiteURL }}` | `Confirm your new KOTO email address` | Optional (when email change is enabled) |
+| **Magic link** | `supabase/templates/magic_link.html` | `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .SiteURL }}` | `Your KOTO sign-in link` | Optional (only if Magic Link / Email OTP is enabled) |
+| **Reauthentication** | `supabase/templates/reauthenticate.html` | `{{ .Token }}`, `{{ .Email }}`, `{{ .SiteURL }}` | `Your KOTO verification code` | Optional (only if reauthentication OTP is enabled) |
 
 To apply them:
 1. Open **Supabase Dashboard → Authentication → Emails → Templates**.
-2. Select **Confirm signup**:
-   - Paste the recommended subject line.
-   - Replace the **Message Body (HTML)** with the full contents of `supabase/templates/confirm_signup.html`.
-   - Click **Save**.
-3. Select **Reset password**:
-   - Paste the recommended subject line.
-   - Replace the **Message Body (HTML)** with the full contents of `supabase/templates/reset_password.html`.
-   - Click **Save**.
+2. For each template you enable, paste the recommended subject line, replace the **Message Body (HTML)** with the full contents of the matching file under `supabase/templates/`, and click **Save**.
 
-> **Do not alter** `{{ .ConfirmationURL }}`, `{{ .Email }}`, or `{{ .SiteURL }}` — Supabase injects the signed, single-use verification and recovery URLs at send time.
+> **Do not alter** `{{ .ConfirmationURL }}`, `{{ .Token }}`, `{{ .Email }}`, `{{ .NewEmail }}`, or `{{ .SiteURL }}` — Supabase injects them at send time.
 
-### Step C — Custom SMTP Configuration (Recommended for Production)
+### Step D — Custom SMTP Configuration (Recommended for Production)
 Supabase's built-in email sender is intentionally rate-limited (low hourly quota, generic sender address, and higher spam-folder risk) and is meant for development only.
 
 For reliable production delivery with a KOTO sender address (e.g., `KOTO <no-reply@yourdomain.com>`):
@@ -99,12 +122,14 @@ For reliable production delivery with a KOTO sender address (e.g., `KOTO <no-rep
 
 ## 4. Live End-to-End Verification Checklist
 
-Automated unit tests and local browser checks verify KOTO's redirect resolver, callback parsing, URL scrubbing, expired-link banners, duplicate signup guards, and password update UI. **Live email delivery and token redemption must be verified against your live configured domain after completing Step A and Step B above:**
+Automated unit and integration tests verify KOTO's redirect resolver, Google OAuth request builder, duplicate guards, callback parsing, URL scrubbing, expired/canceled banners, password update validation, template variables, and 5-way profile-fetch handling. **Live email delivery, Google OAuth sign-in, and token redemption remain PENDING manual verification after completing Steps A–C above:**
 
-1. Update **Site URL** and **Redirect URLs** in Supabase Dashboard to include your live KOTO URL.
+1. Update **Site URL** and **Redirect URLs** in Supabase Dashboard to include your active app origin (not `http://localhost:3000` for hosted testing).
 2. Open the live KOTO URL and register a fresh test email address.
 3. Confirm the KOTO-branded **Confirm signup** email arrives and its CTA link redirects to `<live-origin>/?auth_flow=signup&code=...` (NOT `http://localhost:3000`).
-4. Click the link and confirm KOTO shows the green **"Email confirmed! Welcome to KOTO"** banner, scrubs `?code=...` from the address bar, and restores the authenticated session after a full page reload.
-5. Re-open the same confirmation link a second time and verify KOTO shows a clear **Verification link expired** banner instead of failing silently.
-6. Sign out, click **Forgot password?**, submit your email, and open the KOTO-branded **Reset password** email.
-7. Confirm the recovery link opens KOTO's **Choose a New Password** modal, update the password, sign out, and sign back in with the new password.
+4. Click the link and confirm KOTO shows **"Email confirmed! Welcome to KOTO"**, scrubs `?code=...` from the address bar, and restores the authenticated session after a full page reload.
+5. Re-open the same confirmation link a second time and verify KOTO shows **Verification link expired** instead of failing silently.
+6. Sign out, click **Forgot password?**, submit your email, and open the KOTO-branded **Reset password** email; update the password and sign in with the new password.
+7. Click **Continue with Google**, verify account selection (`prompt: select_account`), confirm callback returns to `<live-origin>/?auth_flow=oauth&code=...`, verify **"Signed in with Google! Welcome to KOTO"** appears, verify `?code=...` is scrubbed, and verify guest migration & page reload restoration.
+8. Start Google sign-in again and click **Cancel** on Google's consent screen; confirm KOTO shows **"Google sign-in canceled"** and leaves local progress intact.
+9. Test switching between a Google account and an email/password account; confirm isolated per-user caches (`koto_adventure_progress_user_v1:<uid>`) never leak across accounts.

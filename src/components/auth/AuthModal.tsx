@@ -23,6 +23,7 @@ import {
   resendConfirmationEmail,
   sendPasswordResetEmail,
   signInWithEmail,
+  signInWithGoogle,
   signUpWithEmail,
   updateAccountPassword,
 } from '../../services/authService';
@@ -54,6 +55,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
@@ -67,9 +69,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showResendOnLogin, setShowResendOnLogin] = useState(false);
 
   const submitLockRef = useRef(false);
+  const oauthLockRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const configStatus = getSupabaseConfigStatus();
+  const isBusy = submitting || oauthLoading;
 
   const clearFeedback = () => {
     setErrorMessage(null);
@@ -85,6 +89,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setPassword('');
       setConfirmPassword('');
       setShowPassword(false);
+      setOauthLoading(false);
+      oauthLockRef.current = false;
       if (initialMode !== 'register') {
         setPendingConfirmationEmail(null);
       }
@@ -130,7 +136,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }, 20);
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
+      if (e.key === 'Escape' && !isBusy) {
         onClose();
         return;
       }
@@ -164,15 +170,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKey);
     };
-  }, [open, onClose, submitting]);
+  }, [open, onClose, isBusy]);
 
   const switchMode = (nextMode: AuthModalMode) => {
+    if (isBusy) return;
     setMode(nextMode);
     clearFeedback();
     setPassword('');
     setConfirmPassword('');
     if (nextMode !== 'register') {
       setPendingConfirmationEmail(null);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (oauthLockRef.current || isBusy || !isSupabaseConfigured) return;
+    oauthLockRef.current = true;
+    clearFeedback();
+    setOauthLoading(true);
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok) {
+        setErrorMessage(
+          res.error ??
+            'Could not start Google sign-in right now. Please try email and password.'
+        );
+        setOauthLoading(false);
+        oauthLockRef.current = false;
+      }
+      // On success, the browser redirects to Google via Supabase PKCE OAuth.
+    } catch {
+      setErrorMessage(
+        'Could not start Google sign-in right now. Please try email and password.'
+      );
+      setOauthLoading(false);
+      oauthLockRef.current = false;
     }
   };
 
@@ -200,7 +232,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitLockRef.current || submitting) return;
+    if (submitLockRef.current || isBusy) return;
 
     submitLockRef.current = true;
     clearFeedback();
@@ -334,7 +366,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                disabled={submitting}
+                disabled={isBusy}
                 aria-label="Close sign in dialog"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-[#EDF2F9] hover:text-[#172033] disabled:opacity-50"
               >
@@ -514,6 +546,65 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               ) : null}
 
+              {/* Google OAuth sign-in (login & register modes) */}
+              {(mode === 'login' || mode === 'register') &&
+              !isConfirmationWaiting ? (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    disabled={isBusy || !isSupabaseConfigured}
+                    onClick={() => void handleGoogleSignIn()}
+                    className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border px-4 py-2.5 font-display text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                      isBusy || !isSupabaseConfigured
+                        ? 'cursor-not-allowed border-[#DCE4F0] bg-[#F1F5F9] text-[#64748B]'
+                        : 'border-[#DCE4F0] bg-white text-[#172033] shadow-xs hover:border-[#CBD5E1] hover:bg-[#F8FAFD]'
+                    }`}
+                  >
+                    {oauthLoading ? (
+                      <>
+                        <Loader2
+                          className="h-4 w-4 animate-spin text-[#2563EB]"
+                          aria-hidden="true"
+                        />
+                        <span>Redirecting to Google...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="h-4 w-4 shrink-0"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path
+                            fill="#4285F4"
+                            d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                          />
+                        </svg>
+                        <span>Continue with Google</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-3 text-[11px] font-semibold text-[#64748B]">
+                    <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+                    <span>or continue with email</span>
+                    <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+                  </div>
+                </div>
+              ) : null}
+
               {/* Hide duplicate signup form while awaiting email confirmation so learners don't accidentally re-submit */}
               {!isConfirmationWaiting &&
               !(mode === 'update_password' && successMessage) ? (
@@ -662,12 +753,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="submit"
                     disabled={
-                      submitting ||
+                      isBusy ||
                       !isSupabaseConfigured ||
                       (mode === 'reset' && resendCooldown > 0)
                     }
                     className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 font-display text-sm font-bold ${
-                      submitting ||
+                      isBusy ||
                       !isSupabaseConfigured ||
                       (mode === 'reset' && resendCooldown > 0)
                         ? 'cursor-not-allowed bg-[#E2E8F0] text-[#475569]'

@@ -828,3 +828,55 @@ test('Phase 8: profile fallback error survives pending guest migration, isolates
     assert.equal(hSwitch.getState().currentSyncError, null);
   });
 });
+
+test('Phase A1: Google OAuth metadata (full_name/name) hydrates cleanly and preserves display_name precedence', async () => {
+  await withMockLocalStorage(async (store) => {
+    const controller = new AuthHydrationController();
+    const seenMetaNames: (string | undefined)[] = [];
+
+    const googleSession = {
+      user: {
+        id: 'google-user-1',
+        email: 'sakura@gmail.com',
+        user_metadata: {
+          full_name: 'Sakura Tanaka',
+          name: 'Sakura',
+        },
+      },
+    } as unknown as Session;
+
+    const h = createHarness({
+      store,
+      fetchProfileResultImpl: async (uid, _email, metaName) => {
+        seenMetaNames.push(metaName);
+        return {
+          profile: makeProfile(uid, metaName ?? 'Fallback'),
+          fallbackUsed: false,
+          status: 'self_healed',
+        };
+      },
+      loadCloudImpl: async () => ({ ...createInitialProgress('2026-12-20'), xp: 40 }),
+    });
+
+    await controller.hydrate(googleSession, h.deps);
+    assert.deepEqual(seenMetaNames, ['Sakura Tanaka']);
+    assert.equal(h.getState().currentAuthUser?.profile.displayName, 'Sakura Tanaka');
+    assert.equal(h.getState().currentStatus, 'synced');
+
+    // Switch to account with explicit display_name + full_name: display_name wins
+    const emailSession = {
+      user: {
+        id: 'email-user-2',
+        email: 'ken@example.com',
+        user_metadata: {
+          display_name: 'Kenji',
+          full_name: 'Kenji Full',
+        },
+      },
+    } as unknown as Session;
+    await controller.hydrate(emailSession, h.deps);
+    assert.deepEqual(seenMetaNames, ['Sakura Tanaka', 'Kenji']);
+    assert.equal(h.getState().currentAuthUser?.profile.displayName, 'Kenji');
+    assert.equal(controller.getHydratedUserId(), 'email-user-2');
+  });
+});

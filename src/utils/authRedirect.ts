@@ -11,7 +11,7 @@
  *   after callback consumption.
  */
 
-export type AuthFlowType = 'signup' | 'recovery';
+export type AuthFlowType = 'signup' | 'recovery' | 'oauth';
 
 export type SupportedOtpType =
   | 'signup'
@@ -174,7 +174,7 @@ function parseHashParams(hash: string): URLSearchParams {
 }
 
 function parseFlowHint(raw: string | null): AuthFlowType | null {
-  if (raw === 'signup' || raw === 'recovery') {
+  if (raw === 'signup' || raw === 'recovery' || raw === 'oauth') {
     return raw;
   }
   return null;
@@ -365,6 +365,7 @@ export function mapCallbackErrorNotice(parsed: ParsedAuthCallback): {
   action: 'open_reset' | 'open_login';
 } {
   const isRecovery = parsed.flowHint === 'recovery';
+  const isOAuth = parsed.flowHint === 'oauth';
 
   if (parsed.isExpiredLink) {
     if (isRecovery) {
@@ -373,6 +374,14 @@ export function mapCallbackErrorNotice(parsed: ParsedAuthCallback): {
         message:
           'This password reset link is no longer valid or has already been used. Request a fresh reset email to choose a new password.',
         action: 'open_reset',
+      };
+    }
+    if (isOAuth) {
+      return {
+        title: 'Google sign-in session expired',
+        message:
+          'The Google sign-in attempt timed out or was interrupted. Please start Google sign-in again from the Log In dialog.',
+        action: 'open_login',
       };
     }
     return {
@@ -386,6 +395,30 @@ export function mapCallbackErrorNotice(parsed: ParsedAuthCallback): {
   const rawDetail = parsed.errorDescription
     ? parsed.errorDescription.replace(/\+/g, ' ').trim()
     : null;
+  const lowerDetail = (rawDetail ?? '').toLowerCase();
+  const lowerError = (parsed.error ?? '').toLowerCase();
+
+  if (isOAuth) {
+    if (
+      lowerError === 'access_denied' ||
+      lowerDetail.includes('denied') ||
+      lowerDetail.includes('cancel')
+    ) {
+      return {
+        title: 'Google sign-in canceled',
+        message:
+          'Google sign-in was canceled before finishing. Your existing progress stays safe on this device—try again anytime or use email and password.',
+        action: 'open_login',
+      };
+    }
+    return {
+      title: 'Google sign-in could not be completed',
+      message:
+        rawDetail ||
+        'Google sign-in could not finish. Please confirm Google OAuth is enabled in Supabase Auth and try again, or sign in with email and password.',
+      action: 'open_login',
+    };
+  }
 
   return {
     title: isRecovery
