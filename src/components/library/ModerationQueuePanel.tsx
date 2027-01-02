@@ -14,6 +14,7 @@ import type {
 } from '../../types/community';
 import { RESOURCE_TYPE_META } from '../../data/communityResources';
 import { communityRepository } from '../../services/communityRepository';
+import { useNotify } from '../ui/NotificationProvider';
 
 interface ModerationQueuePanelProps {
   queue: CommunityResource[];
@@ -28,6 +29,7 @@ export const ModerationQueuePanel: React.FC<ModerationQueuePanelProps> = ({
   onPreview,
   onRefresh,
 }) => {
+  const notify = useNotify();
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -40,9 +42,10 @@ export const ModerationQueuePanel: React.FC<ModerationQueuePanelProps> = ({
     setFeedback(null);
     const reason = (reasonDrafts[resource.id] ?? '').trim();
     if ((status === 'rejected' || status === 'removed') && reason.length < 5) {
-      setFeedback(
-        'Please enter a clear moderation reason (at least 5 characters) before rejecting or removing.'
-      );
+      const msg =
+        'Please enter a clear moderation reason (at least 5 characters) before rejecting or removing.';
+      setFeedback(msg);
+      notify.warning('Reason required', { message: msg });
       return;
     }
 
@@ -57,10 +60,13 @@ export const ModerationQueuePanel: React.FC<ModerationQueuePanelProps> = ({
 
     if (res.error) {
       setFeedback(res.error);
+      notify.error('Moderation failed', { message: res.error });
       return;
     }
 
-    setFeedback(`Updated "${resource.title}" → ${status}.`);
+    const msg = `Updated "${resource.title}" → ${status}${featured ? ' (featured)' : ''}.`;
+    setFeedback(msg);
+    notify.success(`Submission ${status}`, { message: resource.title });
     onRefresh();
   };
 
@@ -80,9 +86,11 @@ export const ModerationQueuePanel: React.FC<ModerationQueuePanelProps> = ({
     setBusyId(null);
     if (res.error) {
       setFeedback(res.error);
+      notify.error('Could not resolve report', { message: res.error });
       return;
     }
     setFeedback(`Report marked as ${status}.`);
+    notify.success('Report resolved', { message: `Marked as ${status}.` });
     onRefresh();
   };
 

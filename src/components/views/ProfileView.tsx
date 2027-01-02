@@ -76,7 +76,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     authUser?.profile.preferredLevel ?? 'Foundation'
   );
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileMessage, setProfileMessage] = useState<string | null>(null);
+  const [profileMessage, setProfileMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -100,7 +100,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setProfileMessage(null);
     const res = await onUpdateDisplayName(nameInput, levelInput);
     setSavingProfile(false);
-    setProfileMessage(res.ok ? 'Profile saved.' : res.error ?? 'Could not save profile.');
+    setProfileMessage(
+      res.ok
+        ? { text: 'Profile saved.', isError: false }
+        : { text: res.error ?? 'Could not save profile.', isError: true }
+    );
   };
 
   const handleSignOutClick = async () => {
@@ -347,11 +351,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {profileMessage ? (
               <p
-                role="status"
-                aria-live="polite"
-                className="text-xs font-semibold text-[#15803D] sm:col-span-12"
+                role={profileMessage.isError ? 'alert' : 'status'}
+                aria-live={profileMessage.isError ? 'assertive' : 'polite'}
+                className={`text-xs font-semibold sm:col-span-12 ${
+                  profileMessage.isError ? 'text-[#C23035]' : 'text-[#15803D]'
+                }`}
               >
-                {profileMessage}
+                {profileMessage.text}
               </p>
             ) : null}
           </form>

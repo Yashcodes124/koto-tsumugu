@@ -16,7 +16,7 @@ KOTO is a client-side **React 19 + TypeScript + Vite 8** single-page application
 | Icons | `lucide-react` | `^0.546.0` | Consistent vector UI iconography |
 | Spaced Repetition | `ts-fsrs` | `^6.0.1` | Deterministic FSRS memory scheduling |
 | Cloud Client | `@supabase/supabase-js` | `^2.120.0` | Direct PKCE auth, PostgREST RLS queries, RPCs, signed Storage URLs |
-| Tests | Node `node:test` via `tsx` | `tsx ^4.21.0` | Pure logic & controller unit/integration tests (13 files, 130 tests) |
+| Tests | Node `node:test` via `tsx` | `tsx ^4.21.0` | Pure logic & controller unit/integration tests (14 files, 135 tests) |
 
 There is **no custom Node.js backend, no ORM (Prisma/Drizzle/etc.), and no AI/LLM runtime dependency**. Static curriculum data lives under `src/data/` so learning views render without database round-trips.
 
@@ -54,7 +54,7 @@ There is **no custom Node.js backend, no ORM (Prisma/Drizzle/etc.), and no AI/LL
     │   ├── library/             # ResourceDetailModal, ResourceUploadModal, ModerationQueuePanel, SupplementaryResourcesBar
     │   ├── practice/            # KanaStudio, ReadingStudioPanel, StrokeTracingPad
     │   ├── character/           # CompanionAvatar
-    │   └── ui/                  # AdventureMotion, IllustrationIcons
+    │   └── ui/                  # AdventureMotion, IllustrationIcons, NotificationProvider
     ├── services/
     │   ├── authService.ts       # Email/password, Google OAuth, OTP, profile result classification
     │   ├── authHydration.ts     # AuthHydrationController (token-guarded state machine)
@@ -67,6 +67,7 @@ There is **no custom Node.js backend, no ORM (Prisma/Drizzle/etc.), and no AI/LL
         ├── communityValidation.ts # File extension/MIME/size & URL safety checks
         ├── fsrsEngine.ts        # ts-fsrs card scheduling wrapper
         ├── kanjiEngine.ts & kanjiVg.ts
+        ├── notificationQueue.ts # Deduplicated, capped toast queue state machine
         ├── optionOrder.ts       # FNV-1a seeded deterministic quiz option shuffling
         ├── progression*.ts      # Ranks, XP, streaks, daily goals, achievements, reviews
         ├── progressMigration.ts # Payload sanitization & guest/cloud merge
@@ -173,12 +174,12 @@ bun run test
 bun run build
 ```
 
-The 13 automated test files execute via `tsx --test` (**130 / 130** tests passing in the last verified run):
+The 14 automated test files execute via `tsx --test` (**135 / 135** tests passing in the last verified run):
 
 | Category | Test Files |
 | :--- | :--- |
 | **Curriculum & Assets** | `src/data/curriculum.test.ts`, `src/data/kanji.test.ts`, `src/utils/kanjiVg.test.ts`, `src/utils/learningResources.test.ts` |
-| **Core Engines** | `src/utils/fsrsEngine.test.ts`, `src/utils/progression.test.ts`, `src/utils/progressMigration.test.ts`, `src/utils/studyLogic.test.ts`, `src/utils/writingEvaluator.test.ts` |
+| **Core Engines & UI** | `src/utils/fsrsEngine.test.ts`, `src/utils/notificationQueue.test.ts`, `src/utils/progression.test.ts`, `src/utils/progressMigration.test.ts`, `src/utils/studyLogic.test.ts`, `src/utils/writingEvaluator.test.ts` |
 | **Auth & Sync** | `src/utils/authRedirect.test.ts`, `src/services/authHydration.test.ts`, `src/services/progressRepository.test.ts` |
 | **Community Library** | `src/services/communityLibrary.test.ts` |
 

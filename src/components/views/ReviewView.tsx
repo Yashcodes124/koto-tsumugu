@@ -42,6 +42,7 @@ import { getCatalogItem } from '../../utils/reviewCatalog';
 import { playFeedbackTone, speakJapanese } from '../../utils/audio';
 import { CharacterSpeechCard } from '../character/CompanionAvatar';
 import { AnimatedProgressBar, EASE_OUT_EXPO } from '../ui/AdventureMotion';
+import { useNotify } from '../ui/NotificationProvider';
 
 interface ReviewViewProps {
   progress: LearnerProgress;
@@ -92,6 +93,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onEnrollDomain,
   onGoToJourney,
 }) => {
+  const notify = useNotify();
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('due');
   const [domainFilter, setDomainFilter] = useState<DomainFilter>(initialDomainFilter);
   const [enrollTrack, setEnrollTrack] = useState<JlptTrack | 'All'>('All');
@@ -196,18 +198,25 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     const label = DOMAIN_LABELS[domainToAdd];
     const trackNote = enrollTrack === 'All' ? '' : ` (${enrollTrack})`;
     if (added > 0) {
-      setEnrollMessage(
-        `Added ${added} new ${label}${trackNote} card${added === 1 ? '' : 's'} into your FSRS review queue.`
-      );
+      const msg = `Added ${added} new ${label}${trackNote} card${added === 1 ? '' : 's'} into your FSRS review queue.`;
+      setEnrollMessage(msg);
+      notify.success(`Added ${added} review card${added === 1 ? '' : 's'}`, {
+        id: 'review-enroll',
+        message: `${label}${trackNote} cards are ready for recall.`,
+      });
       if (domainFilter !== 'all' && domainFilter !== domainToAdd) {
         setDomainFilter(domainToAdd);
       }
       setQueueFilter('due');
       setCardIndex(0);
     } else {
-      setEnrollMessage(
-        `All available ${label}${trackNote} items are already enrolled in your review deck.`
-      );
+      const msg = `All available ${label}${trackNote} items are already enrolled in your review deck.`;
+      setEnrollMessage(msg);
+      notify.info('Already enrolled', {
+        id: 'review-enroll',
+        message: msg,
+        durationMs: 3200,
+      });
     }
   };
 
@@ -263,9 +272,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   key={preset.label}
                   type="button"
                   aria-pressed={active}
-                  onClick={() =>
-                    onUpdateFsrsSettings({ desiredRetention: preset.value })
-                  }
+                  onClick={() => {
+                    onUpdateFsrsSettings({ desiredRetention: preset.value });
+                    notify.info('Retention target updated', {
+                      id: 'fsrs-retention',
+                      message: `FSRS intervals tuned to ${preset.label} (${preset.note}).`,
+                      durationMs: 2800,
+                    });
+                  }}
                   className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
                     active
                       ? 'bg-[#172033] text-white'

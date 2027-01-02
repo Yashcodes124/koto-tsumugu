@@ -43,6 +43,17 @@ KOTO uses a calm, sunlit **Daylight Adventure** visual language implemented with
 - **Reduced motion:** Global `@media (prefers-reduced-motion: reduce)` collapses animations, transitions, and smooth scrolling.
 - **Accessibility:** Keyboard `Skip to main content` link in `AppShell.tsx`, visible `:focus-visible` outline (`2px solid #2563EB`), semantic landmark regions, and high-contrast ink hierarchy.
 
+### Notifications & Toasts (`NotificationProvider.tsx`)
+
+Transient feedback uses a unified, accessible toast stack (`useNotify()`, backed by the pure `src/utils/notificationQueue.ts` queue) mounted at the root inside `<MotionConfig reducedMotion="user">`:
+
+- **Semantic tones:** `success` (`4.0s`), `info` (`4.2s`), `warning` (`5.5s`), and `error` (`6.5s`); `durationMs: 0` keeps actionable alerts (such as expired cloud sessions with an inline **Sign In** action) sticky until dismissed.
+- **Visual styling:** Elevated `#FFFFFF` cards with all-around hairline semantic borders (no heavy left accent stripe), icon badge + title + message, compositor-only `scaleX` countdown bar, and an accessible dismiss button.
+- **Behavior:** Capped at 4 visible toasts with ID and content deduplication; timers pause automatically on hover or keyboard focus.
+- **Responsive placement:** Bottom-right on desktop (`lg:bottom-6 lg:right-6`) and top-center `8px` below the `52px` mobile header (`top-[60px] inset-x-3`).
+- **Screen-reader semantics:** Live region (`role="region"`, `aria-label="Notifications"`) using `role="status"` / `aria-live="polite"` for `success`/`info` and `role="alert"` / `aria-live="assertive"` for `warning`/`error`.
+- **Scope:** Reserved for meaningful state changes (lesson/exam completion, achievements, FSRS enrollment/retention changes, community actions, moderation, sync/session errors, profile updates, and journey resets) — not per-keystroke or per-question quiz noise.
+
 ---
 
 ## 4. Responsive Shell (Desktop & Mobile)

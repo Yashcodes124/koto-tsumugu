@@ -24,7 +24,7 @@ jobs:
       - name: TypeScript typecheck
         run: bun run typecheck
 
-      - name: Run automated tests (13 test files)
+      - name: Run automated tests (14 test files)
         run: bun run test
 
       - name: Build production bundle

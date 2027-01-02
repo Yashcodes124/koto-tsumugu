@@ -41,6 +41,7 @@ import {
 } from '../../data/learningResources';
 import { GENERATED_ASSETS } from '../../data/assets';
 import { CompanionAvatar } from '../character/CompanionAvatar';
+import { useNotify } from '../ui/NotificationProvider';
 import {
   communityRepository,
   DEFAULT_COMMUNITY_PAGE_SIZE,
@@ -124,11 +125,11 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
   const [sessionPinnedIds, setSessionPinnedIds] = useState<Set<string>>(new Set());
   const [isModerator, setIsModerator] = useState(false);
 
+  const notify = useNotify();
   const [liveConnected, setLiveConnected] = useState(false);
   const [setupNotice, setSetupNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [activeResource, setActiveResource] = useState<CommunityResource | null>(null);
@@ -199,7 +200,9 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
       offset: liveResources.length,
     });
     if (!nextPage.liveDatabaseConnected && nextPage.setupNotice) {
-      setLoadError(`Could not load more uploads: ${nextPage.setupNotice}`);
+      const msg = `Could not load more uploads: ${nextPage.setupNotice}`;
+      setLoadError(msg);
+      notify.error('Could not load more uploads', { message: nextPage.setupNotice });
       setLoadingMoreLive(false);
       return;
     }
@@ -322,12 +325,23 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
 
   const handleToggleBookmark = async (resource: CommunityResource) => {
     if (resource.isCuratedShowcase) {
+      const wasPinned = sessionPinnedIds.has(resource.id);
       setSessionPinnedIds((prev) => {
         const next = new Set(prev);
-        if (next.has(resource.id)) next.delete(resource.id);
+        if (wasPinned) next.delete(resource.id);
         else next.add(resource.id);
         return next;
       });
+      notify.info(
+        wasPinned ? 'Unpinned reference' : 'Pinned for this session',
+        {
+          id: `pin-${resource.id}`,
+          message: wasPinned
+            ? `Removed "${resource.title}" from session pins.`
+            : `"${resource.title}" stays pinned until you leave or reload.`,
+          durationMs: 3200,
+        }
+      );
       return;
     }
 
@@ -344,7 +358,7 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
     );
 
     if (result.error) {
-      setToastMessage(result.error);
+      notify.error('Could not update bookmark', { message: result.error });
       return;
     }
 
@@ -368,15 +382,24 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
           : item
       )
     );
+
+    notify.success(result.bookmarked ? 'Saved to bookmarks' : 'Removed from bookmarks', {
+      id: `bm-${resource.id}`,
+      message: result.bookmarked
+        ? `"${resource.title}" is saved to your account.`
+        : `Removed "${resource.title}" from your saved list.`,
+      durationMs: 3200,
+    });
   };
 
   const handleSubmittedResource = (resource: CommunityResource) => {
     setShowUploadModal(false);
     setMyUploads((prev) => [resource, ...prev]);
     setActiveTab('my_uploads');
-    setToastMessage(
-      `"${resource.title}" was uploaded and placed in Pending Review. It will stay private until approved by a moderator.`
-    );
+    notify.success('Submitted for review', {
+      message: `"${resource.title}" stays private until approved by a moderator.`,
+      durationMs: 5500,
+    });
   };
 
   return (
@@ -531,19 +554,6 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
             className="text-[#B91C1C] font-extrabold hover:underline shrink-0 cursor-pointer"
           >
             Retry
-          </button>
-        </div>
-      )}
-
-      {toastMessage && (
-        <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#86EFAC] px-4 py-3 flex items-center justify-between gap-3 text-xs font-extrabold text-[#166534]">
-          <span>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-[#15803D] hover:underline cursor-pointer"
-          >
-            Dismiss
           </button>
         </div>
       )}
@@ -931,7 +941,9 @@ export const CommunityLibraryView: React.FC<CommunityLibraryViewProps> = ({
           onDeleted={(deletedId) => {
             setMyUploads((prev) => prev.filter((item) => item.id !== deletedId));
             setLiveResources((prev) => prev.filter((item) => item.id !== deletedId));
-            setToastMessage('Your resource was deleted.');
+            notify.success('Resource deleted', {
+              message: 'Your upload was removed from your library.',
+            });
           }}
         />
       )}

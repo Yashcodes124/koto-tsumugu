@@ -72,6 +72,7 @@ import {
 } from './utils/progressMigration';
 import { AppShell } from './components/layout/AppShell';
 import { EASE_OUT_EXPO } from './components/ui/AdventureMotion';
+import { useNotify } from './components/ui/NotificationProvider';
 import { HomeView } from './components/views/HomeView';
 import type { LessonCompletionOutcome } from './components/lesson/LessonRunnerView';
 import { AuthModal } from './components/auth/AuthModal';
@@ -90,6 +91,7 @@ import {
 } from './app/lazyViews';
 
 export default function App() {
+  const notify = useNotify();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [progress, setProgress] = useState<LearnerProgress>(() =>
     loadProgressSync()
@@ -125,23 +127,46 @@ export default function App() {
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
-  const handleRepositoryError = useCallback((err: unknown) => {
-    if (err instanceof RepositoryError) {
-      if (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED') {
-        hydrationControllerRef.current.clearHydratedUser();
-        setSyncStatus('session_expired');
+  const handleRepositoryError = useCallback(
+    (err: unknown) => {
+      if (err instanceof RepositoryError) {
+        if (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED') {
+          hydrationControllerRef.current.clearHydratedUser();
+          setSyncStatus('session_expired');
+          setSyncError(err.message);
+          notify.warning('Session expired', {
+            id: 'sync-error',
+            message: 'Sign in again to resume cloud sync. Local progress stays safe.',
+            durationMs: 0,
+            action: {
+              label: 'Sign In',
+              onClick: () => {
+                setAuthModalMode('login');
+                setAuthModalOpen(true);
+              },
+            },
+          });
+          return;
+        }
+        setSyncStatus('error');
         setSyncError(err.message);
+        notify.error('Sync paused', {
+          id: 'sync-error',
+          message: err.message,
+        });
         return;
       }
-      setSyncStatus('error');
-      setSyncError(err.message);
-      return;
-    }
-    setSyncStatus('offline');
-    setSyncError(
-      'Unable to reach the cloud right now. Your progress stays saved on this device.'
-    );
-  }, []);
+      setSyncStatus('offline');
+      setSyncError(
+        'Unable to reach the cloud right now. Your progress stays saved on this device.'
+      );
+      notify.warning('You appear offline', {
+        id: 'sync-error',
+        message: 'Changes are saved on this device until you reconnect.',
+      });
+    },
+    [notify]
+  );
 
   const applySyncedOrProfileWarning = useCallback(() => {
     const profileWarning = hydrationControllerRef.current.getProfileFallbackError();
@@ -404,6 +429,17 @@ export default function App() {
       hydrationControllerRef.current.markHydrated(pendingMigration.userId);
       setPendingMigration(null);
       applySyncedOrProfileWarning();
+      if (!hydrationControllerRef.current.getProfileFallbackError()) {
+        const message =
+          choice === 'merge'
+            ? 'Your guest and cloud progress have been merged.'
+            : choice === 'use_cloud'
+              ? 'Loaded your saved cloud progress.'
+              : choice === 'migrate_guest'
+                ? 'Your guest progress is now synced to your account.'
+                : 'Started a fresh journey synced to your account.';
+        notify.success('Account ready', { id: 'migration-resolved', message });
+      }
     } catch (err) {
       if (err instanceof RepositoryError) {
         setMigrationError(err.message);
@@ -474,6 +510,15 @@ export default function App() {
     const changedCards = collectChangedReviewEntries(progress, result.progress);
     setProgress(result.progress);
     void persistProgressUpdate(result.progress, { changedCards });
+    notify.success(`Lesson complete · +${result.xpEarned} XP`, {
+      message: `${lesson.title} (${result.accuracy}% accuracy).`,
+    });
+    for (const ach of result.newlyUnlockedAchievements) {
+      notify.success(`Achievement unlocked: ${ach.title}`, {
+        id: `ach-${ach.id}`,
+        message: ach.description,
+      });
+    }
     return {
       xpEarned: result.xpEarned,
       accuracy: result.accuracy,
@@ -702,9 +747,18 @@ export default function App() {
   };
 
   const handleCompleteJlptMock = (record: JlptMockRecord, xpDelta: number) => {
-    const updated = recordJlptMockResult(progress, record, xpDelta).progress;
-    setProgress(updated);
-    void persistProgressUpdate(updated);
+    const res = recordJlptMockResult(progress, record, xpDelta);
+    setProgress(res.progress);
+    void persistProgressUpdate(res.progress);
+    notify.success(`${record.level} Mock Exam saved`, {
+      message: `${record.bestPercent}% (${record.bestScore}/${record.totalQuestions})${res.xpAwarded > 0 ? ` · +${res.xpAwarded} XP` : ''}.`,
+    });
+    res.newlyUnlockedAchievements.forEach((ach) => {
+      notify.success(`Achievement unlocked: ${ach.title}`, {
+        id: `ach-${ach.id}`,
+        message: ach.description,
+      });
+    });
   };
 
   const handleRecordKanjiAttempt = (
@@ -727,6 +781,11 @@ export default function App() {
     const updated = setDailyKanjiTarget(progress, target);
     setProgress(updated);
     void persistProgressUpdate(updated);
+    notify.info('Daily Kanji goal updated', {
+      id: 'kanji-target',
+      message: `Target set to ${target} Kanji per day.`,
+      durationMs: 2800,
+    });
   };
 
   const handleRecordKanjiAssessment = (
@@ -742,6 +801,9 @@ export default function App() {
     );
     setProgress(res.progress);
     void persistProgressUpdate(res.progress);
+    notify.success(`${level} Kanji exam complete`, {
+      message: `Scored ${scorePercent}%${res.xpAwarded > 0 ? ` · +${res.xpAwarded} XP` : ''}.`,
+    });
     return res.xpAwarded;
   };
 
@@ -764,11 +826,19 @@ export default function App() {
           clearUserCache(authUser.id);
           setProgress(fresh);
           applySyncedOrProfileWarning();
+          notify.info('Journey reset', {
+            id: 'journey-reset',
+            message: 'Your cloud and local progress have been reset.',
+          });
         })
         .catch(handleRepositoryError);
     } else {
       void guestProgressRepository.reset().then((fresh) => {
         setProgress(fresh);
+        notify.info('Journey reset', {
+          id: 'journey-reset',
+          message: 'Your local guest progress has been cleared.',
+        });
       });
     }
   };
@@ -787,6 +857,11 @@ export default function App() {
       },
     });
     await signOutAccount();
+    notify.dismiss('sync-error');
+    notify.info('Signed out', {
+      id: 'signed-out',
+      message: 'Switched to guest mode. Your synced cloud progress stays safe.',
+    });
   };
 
   const handleUpdateDisplayName = async (
@@ -801,6 +876,10 @@ export default function App() {
       preferredLevel,
     });
     if (!res.ok || !res.data) {
+      notify.error('Could not save profile', {
+        id: 'profile-save',
+        message: res.error ?? 'Please try again.',
+      });
       return { ok: false, error: res.error };
     }
     const updatedProfile = res.data;
@@ -814,6 +893,10 @@ export default function App() {
     };
     setProgress(updatedProgress);
     void persistProgressUpdate(updatedProgress);
+    notify.success('Profile updated', {
+      id: 'profile-save',
+      message: `Saved as ${updatedProfile.displayName} (${updatedProfile.preferredLevel}).`,
+    });
     return { ok: true };
   };
 
@@ -838,6 +921,10 @@ export default function App() {
         );
         setSyncStatus('error');
         setSyncError(warning);
+        notify.warning('Cloud profile unavailable', {
+          id: 'sync-error',
+          message: warning,
+        });
       } else {
         hydrationControllerRef.current.setProfileFallbackState(
           profileRes.status ?? 'retrieved',
@@ -851,6 +938,13 @@ export default function App() {
       }
     }
     await persistProgressUpdate(progress, { fullSync: true });
+    if (!hydrationControllerRef.current.getProfileFallbackError()) {
+      notify.dismiss('sync-error');
+      notify.success('Synced to cloud', {
+        id: 'manual-sync',
+        message: 'Your latest progress and review cards are up to date.',
+      });
+    }
   };
 
   return (
@@ -999,14 +1093,18 @@ export default function App() {
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
         onAuthSuccess={() => setAuthNotice(null)}
-        onPasswordUpdated={() =>
+        onPasswordUpdated={() => {
           setAuthNotice({
             tone: 'success',
             title: 'Password updated',
             message:
               'Your KOTO password has been changed. Your Japanese journey remains safely synced.',
-          })
-        }
+          });
+          notify.success('Password updated', {
+            id: 'password-updated',
+            message: 'Your account password has been changed safely.',
+          });
+        }}
       />
 
       <MigrationModal

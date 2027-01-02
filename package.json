@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/utils/fsrsEngine.test.ts src/utils/progression.test.ts src/utils/progressMigration.test.ts src/utils/studyLogic.test.ts src/utils/authRedirect.test.ts src/utils/writingEvaluator.test.ts src/utils/learningResources.test.ts src/utils/kanjiVg.test.ts src/data/curriculum.test.ts src/data/kanji.test.ts src/services/communityLibrary.test.ts src/services/authHydration.test.ts src/services/progressRepository.test.ts"
+    "test": "tsx --test src/utils/fsrsEngine.test.ts src/utils/progression.test.ts src/utils/progressMigration.test.ts src/utils/studyLogic.test.ts src/utils/authRedirect.test.ts src/utils/writingEvaluator.test.ts src/utils/learningResources.test.ts src/utils/kanjiVg.test.ts src/utils/notificationQueue.test.ts src/data/curriculum.test.ts src/data/kanji.test.ts src/services/communityLibrary.test.ts src/services/authHydration.test.ts src/services/progressRepository.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

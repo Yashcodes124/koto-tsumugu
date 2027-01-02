@@ -19,6 +19,7 @@ import type {
 import { COMMUNITY_CATEGORIES, RESOURCE_TYPE_META } from '../../data/communityResources';
 import { formatBytes } from '../../utils/communityValidation';
 import { communityRepository } from '../../services/communityRepository';
+import { useNotify } from '../ui/NotificationProvider';
 
 interface ResourceDetailModalProps {
   resource: CommunityResource;
@@ -48,6 +49,7 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
   onRequireAuth,
   onDeleted,
 }) => {
+  const notify = useNotify();
   const [downloadHref, setDownloadHref] = useState<string | null>(
     resource.storagePath ? null : resource.externalUrl
   );
@@ -78,10 +80,16 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
     const res = await communityRepository.getSignedDownloadUrl(resource);
     setLoadingUrl(false);
     if (res.error || !res.url) {
-      setActionError(res.error ?? 'Could not prepare download link.');
+      const msg = res.error ?? 'Could not prepare download link.';
+      setActionError(msg);
+      notify.error('Download unavailable', { message: msg });
       return;
     }
     setDownloadHref(res.url);
+    notify.info('Download link ready', {
+      message: 'Click the download button to open your file securely.',
+      durationMs: 3200,
+    });
   };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
@@ -101,10 +109,14 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
     setReportSubmitting(false);
     if (res.error) {
       setActionError(res.error);
+      notify.error('Could not submit report', { message: res.error });
       return;
     }
     setReportSuccess(true);
     setReportDetails('');
+    notify.success('Report submitted', {
+      message: 'Moderators will review this resource.',
+    });
   };
 
   const handleDeleteOwn = async () => {
@@ -115,6 +127,7 @@ export const ResourceDetailModal: React.FC<ResourceDetailModalProps> = ({
     setDeleting(false);
     if (res.error) {
       setActionError(res.error);
+      notify.error('Could not delete resource', { message: res.error });
       return;
     }
     onDeleted?.(resource.id);

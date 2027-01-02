@@ -11,7 +11,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_PostgreSQL-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-130_Passing_(13_files)-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-135_Passing_(14_files)-16A34A?style=flat-square)
 
 [Quick Start](#quick-start) · [Documentation](./docs/README.md) · [Architecture](./docs/ARCHITECTURE.md) · [Database & Security](./docs/DATABASE.md) · [Status Matrix](#implementation--verification-status)
 
@@ -144,7 +144,7 @@ Only public browser credentials belong in `.env` (never secrets, `service_role` 
 
 ```bash
 bun run typecheck   # TypeScript check (tsc --noEmit)
-bun run test        # Automated suite (13 test files via tsx --test)
+bun run test        # Automated suite (14 test files via tsx --test)
 bun run build       # Production Vite bundle -> dist/
 ```
 
@@ -157,7 +157,7 @@ This matrix separates what exists in code from what has been executed on hosted 
 | Area | Local Code | Hosted / External | Live Manual Verification |
 | :--- | :---: | :---: | :---: |
 | **Core curriculum, Kana, Kanji, Practice, FSRS** | Complete | Bundled client-side | Verified locally in desktop & mobile Chromium |
-| **Automated CI pipeline (`.github/workflows/ci.yml`)** | Configured | Runs on `push` / `pull_request` | `typecheck`, `130/130` tests, `vite build` pass locally |
+| **Automated CI pipeline (`.github/workflows/ci.yml`)** | Configured | Runs on `push` / `pull_request` | `typecheck`, `135/135` tests, `vite build` pass locally |
 | **Raw SQL migrations `001`–`003` (Core schema & RLS)** | Intact | Applied | Baseline ACL remediation **proposed, not applied** ([Security](./docs/SECURITY.md)) |
 | **Raw SQL migrations `004`–`006` (Community Library)** | Intact (`005` self-only fix) | Applied + Storage 7-ext `INSERT` verified via `pg_policies` | Postflight SQL confirmation & **all** `02_live_rls_test_matrix.md` rows **pending** |
 | **Email/Password Auth & PKCE Redirects** | Complete | Site URL / Redirect URLs setup required | Live email delivery & link expiry checks **pending** |
